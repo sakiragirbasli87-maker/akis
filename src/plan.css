@@ -897,3 +897,6 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
 @keyframes arrive{0%{translate:var(--from) 0;opacity:0}60%{opacity:1}85%{translate:-2px 0}100%{translate:0 0}}
 .sq.cur{box-shadow:none}
 .sq.urg:not(.d):not(.cur) .sq-in{background:transparent!important;box-shadow:none}
+/* alevsiz bekleyen kareler: içi liste rengiyle dolu */
+.sq.u:not(.urg):not(.cur) .sq-in{background:var(--lc,var(--tx3));box-shadow:none}
+.sq.u:not(.urg):not(.cur) .sq-in svg{color:#fff!important;stroke:#fff}
