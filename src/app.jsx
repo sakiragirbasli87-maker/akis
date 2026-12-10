@@ -195,6 +195,12 @@ function App() {
       notify(`Eklendi: ${x.title}`, { label: "Düzenle", run: () => setSheet({ ...x }) }, "ok", x.date ? `${dayLabel(x.date, true)}${x.time ? " · " + x.time : ""}` : "Tarihsiz");
     },
     create: (pre = {}) => setSheet({ date: today(), ...pre }),
+    addNote: (text, d = today()) => {
+      const prev = notes;
+      setNotes((n) => ({ ...n, [d]: (n[d] ? n[d].replace(/\s+$/, "") + "\n" : "") + "• " + text }));
+      navigator.vibrate?.(8);
+      notify(text, { label: "Notlara Git", run: () => { setNoteDay(d); go("notlar"); } }, "ok", `Nota eklendi · ${dayLabel(d)}`);
+    },
     edit: (id) => { const x = st.current.tasks.find((y) => y.id === id); if (x) setSheet({ ...x }); },
     update: (id, patch, msg) => {
       const prev = st.current.tasks;

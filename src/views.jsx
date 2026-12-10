@@ -302,48 +302,75 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
   );
 }
 
-function QuickAdd({ lists, defList, act, date, placeholder = "Yeni görev — örn. “yarın 14:00 diş hekimi #kişisel !”" }) {
+function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni görev — örn. “yarın 14:00 diş hekimi #kişisel !”" }) {
   const [v, setV] = useState("");
   const [ov, setOv] = useState({});
+  const [kind, setKind] = useState(null); // null = otomatik; "not" ya da liste kimliği
+  const [focus, setFocus] = useState(false);
   const [menu, setMenu] = useState(null);
   const [shake, setShake] = useState(0);
   const box = useRef(null), inp = useRef(null);
   const p0 = v.trim() ? parseQuick(v, lists, defList) : null;
-  const p = p0 && { ...p0, date: p0.date || date || null, ...ov };
+  const hinted = !!p0 && (!!p0.date || !!p0.time || p0.prio !== 0 || p0.repeat !== "none" || /(^|\s)#\S/.test(v));
+  const k = kind ?? (noteFirst && !hinted ? "not" : p0?.list || defList);
+  const isNote = k === "not";
+  const p = { title: "", date: date || null, time: null, dur: null, prio: 0, repeat: "none", ...(p0 || {}), ...(p0 && !p0.date ? { date: date || null } : {}), ...ov, list: isNote ? defList : k };
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
-  useEffect(() => { if (!v.trim()) { setOv({}); setMenu(null); } }, [v]);
+  const shown = focus || !!v.trim() || !!menu;
+  useEffect(() => { if (!v.trim() && !focus) { setOv({}); setMenu(null); setKind(null); } }, [v, focus]);
   useEffect(() => {
     if (!menu) return;
     const off = (e) => !e.target.closest?.(".qa-menu,.chip") && setMenu(null);
     addEventListener("pointerdown", off); return () => removeEventListener("pointerdown", off);
   }, [menu]);
   const pick = (patch, keep) => { setOv((o) => ({ ...o, ...patch })); if (!keep) { setMenu(null); setTimeout(() => inp.current?.focus(), 0); } };
-  const open = (k) => (e) => {
-    const r = e.currentTarget.getBoundingClientRect(), b = box.current.getBoundingClientRect();
-    setMenu(menu?.k === k ? null : { k, left: Math.min(r.left - b.left, b.width - 236), top: r.bottom - b.top + 6 });
+  const open = (key) => (e) => {
+    const r = e.currentTarget.getBoundingClientRect(), bb = box.current.getBoundingClientRect();
+    setMenu(menu?.k === key ? null : { k: key, left: Math.min(r.left - bb.left, bb.width - 236), top: r.bottom - bb.top + 6 });
   };
+  const choose = (id) => { setKind(id); setMenu(null); setTimeout(() => inp.current?.focus(), 0); };
   const submit = () => {
-    if (!p || !p.title) { setShake((s) => s + 1); return; }
-    act.add({ ...p, dur: p.time ? p.dur || 30 : 0 });
-    setV(""); setOv({}); setMenu(null);
+    const title = isNote ? v.trim() : p.title;
+    if (!title) { setShake((s) => s + 1); inp.current?.focus(); return; }
+    if (isNote) act.addNote(v.trim(), date || today());
+    else act.add({ ...p, title, dur: p.time ? p.dur || 30 : 0 });
+    setV(""); setOv({}); setMenu(null); setKind(null);
   };
   const t = today();
   const days = [[t, "Bugün"], [addDays(t, 1), "Yarın"], [addDays(t, 2), "Öbür gün"], ...[3, 4, 5, 6].map((n) => [addDays(t, n), dayLabel(addDays(t, n), true)]), [addDays(t, 7), "Haftaya"]];
+  const kinds = [...(noteFirst ? [{ id: "not", name: "Not", color: "#E6B800", note: true }] : []), ...lists, ...(noteFirst ? [] : [{ id: "not", name: "Not", color: "#E6B800", note: true }])];
   return (
-    <div className="qa box" ref={box} key={shake} data-shake={shake ? 1 : 0}>
-      <LuPlus size={16} className="qa-i" />
-      <input ref={inp} value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") { if (menu) setMenu(null); else setV(""); } }} aria-label="Hızlı görev ekle" />
-      {p && (
-        <div className="qa-chips">
-          <button className={`chip btn-chip ${menu?.k === "date" ? "open" : ""}`} onClick={open("date")}><LuCalendar size={11} />{p.date ? dayLabel(p.date, true) : "Tarih yok"}<LuChevronDown size={10} className="cv" /></button>
-          <button className={`chip btn-chip ${p.time ? "" : "ghost"} ${menu?.k === "time" ? "open" : ""}`} onClick={open("time")}><LuClock size={11} />{p.time ? `${p.time} · ${relMin(p.dur || 30)}` : "Saat"}<LuChevronDown size={10} className="cv" /></button>
-          <button className={`chip btn-chip ${menu?.k === "list" ? "open" : ""}`} onClick={open("list")}><span className="dot" style={{ background: L[p.list]?.color }} />{L[p.list]?.name}<LuChevronDown size={10} className="cv" /></button>
-          <button className={`chip btn-chip ${menu?.k === "prio" ? "open" : ""}`} onClick={open("prio")}><PrioIcon n={p.prio} size={11} />{prioOf(p.prio)[1]}<LuChevronDown size={10} className="cv" /></button>
-          <button className={`chip btn-chip ${p.repeat !== "none" ? "" : "ghost"} ${menu?.k === "repeat" ? "open" : ""}`} onClick={open("repeat")}><LuRepeat size={11} />{p.repeat !== "none" ? REPEAT_L[p.repeat] : "Tekrar"}<LuChevronDown size={10} className="cv" /></button>
-          <button className="btn pri" onClick={submit}>Ekle</button>
+    <div className={`qa box ${shown ? "open" : ""}`} ref={box} key={shake} data-shake={shake ? 1 : 0}
+      onFocus={() => setFocus(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocus(false); }}>
+      <div className="qa-row">
+        {isNote ? <LuNotebookPen size={16} className="qa-i" style={{ color: "#E6B800" }} /> : <LuPlus size={16} className="qa-i" />}
+        <input ref={inp} value={v} onChange={(e) => setV(e.target.value)} placeholder={isNote && noteFirst ? "Not yaz ya da görev için bir liste seç…" : placeholder}
+          onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") { if (menu) setMenu(null); else { setV(""); inp.current?.blur(); } } }} aria-label={isNote ? "Hızlı not ekle" : "Hızlı görev ekle"} />
+      </div>
+      <div className={`qa-drawer ${shown ? "on" : ""}`}>
+        <div>
+          <div className="qa-kinds" role="radiogroup" aria-label="Tür">
+            {kinds.map((x) => (
+              <button key={x.id} role="radio" aria-checked={k === x.id} className={`kind ${k === x.id ? "on" : ""}`} style={{ "--kc": x.color }} onClick={() => choose(x.id)}>
+                {x.note ? <LuNotebookPen size={12} /> : <span className="dot" style={{ background: x.color }} />}{x.name}
+              </button>
+            ))}
+            <button className="btn pri qa-add d" onClick={submit}>{isNote ? "Nota Ekle" : "Ekle"}</button>
+          </div>
+          <div className={`qa-more ${!isNote ? "on" : ""}`}>
+            <div>
+              <div className="qa-fields">
+                <div className="qf"><span>Tarih</span><button className={`chip btn-chip ${menu?.k === "date" ? "open" : ""}`} onClick={open("date")}><LuCalendar size={11} />{p.date ? dayLabel(p.date, true) : "Tarih yok"}<LuChevronDown size={10} className="cv" /></button></div>
+                <div className="qf"><span>Saat</span><button className={`chip btn-chip ${p.time ? "" : "ghost"} ${menu?.k === "time" ? "open" : ""}`} onClick={open("time")}><LuClock size={11} />{p.time ? `${p.time} · ${relMin(p.dur || 30)}` : "Tüm gün"}<LuChevronDown size={10} className="cv" /></button></div>
+                <div className="qf"><span>Aciliyet</span><button className={`chip btn-chip ${menu?.k === "prio" ? "open" : ""}`} onClick={open("prio")}><PrioIcon n={p.prio} size={11} />{prioOf(p.prio)[1]}<LuChevronDown size={10} className="cv" /></button></div>
+                <div className="qf"><span>Tekrar</span><button className={`chip btn-chip ${p.repeat !== "none" ? "" : "ghost"} ${menu?.k === "repeat" ? "open" : ""}`} onClick={open("repeat")}><LuRepeat size={11} />{p.repeat !== "none" ? REPEAT_L[p.repeat] : "Yok"}<LuChevronDown size={10} className="cv" /></button></div>
+              </div>
+            </div>
+          </div>
+          <button className="btn pri qa-add m" onClick={submit}>{isNote ? "Nota Ekle" : "Ekle"}</button>
         </div>
-      )}
-      {p && menu && (
+      </div>
+      {menu && !isNote && (
         <div className="qa-menu" style={{ left: Math.max(0, menu.left), top: menu.top }}>
           {menu.k === "date" && <>
             {days.map(([d, l]) => <button key={d} className={p.date === d ? "on" : ""} onClick={() => pick({ date: d })}><span>{l}</span><em>{pd(d).getDate()} {AY[pd(d).getMonth()]}</em>{HOL[d] && <i className="hdot" title={HOL[d]} />}</button>)}
@@ -357,9 +384,8 @@ function QuickAdd({ lists, defList, act, date, placeholder = "Yeni görev — ö
             <div className="qm-grid">{[15, 30, 45, 60, 90, 120].map((m) => <button key={m} disabled={!p.time} className={p.time && (p.dur || 30) === m ? "on" : ""} onClick={() => pick({ dur: m }, true)}>{relMin(m)}</button>)}</div>
             <div className="qm-f"><button onClick={() => pick({ time: null, dur: null })}>Saati kaldır</button><button className="ok" onClick={() => pick({})}>Tamam</button></div>
           </>}
-          {menu.k === "list" && lists.map((l) => <button key={l.id} className={p.list === l.id ? "on" : ""} onClick={() => pick({ list: l.id })}><span className="dot" style={{ background: l.color }} /><span>{l.name}</span>{p.list === l.id && <LuCheck size={12} className="qm-ck" />}</button>)}
           {menu.k === "prio" && PRIOS.map(([n, l, , c]) => <button key={n} className={`pr-opt ${(p.prio || 0) === n ? "on" : ""}`} onClick={() => pick({ prio: n })}><PrioIcon n={n} size={13} /><span style={{ color: (p.prio || 0) === n ? undefined : c }}>{l}</span>{(p.prio || 0) === n && <LuCheck size={12} className="qm-ck" />}</button>)}
-          {menu.k === "repeat" && Object.entries(REPEAT_L).map(([k, l]) => <button key={k} className={p.repeat === k ? "on" : ""} onClick={() => pick({ repeat: k, ...(k !== "none" && !p.date ? { date: t } : {}) })}><span>{l}</span>{p.repeat === k && <LuCheck size={12} className="qm-ck" />}</button>)}
+          {menu.k === "repeat" && Object.entries(REPEAT_L).map(([key, l]) => <button key={key} className={p.repeat === key ? "on" : ""} onClick={() => pick({ repeat: key, ...(key !== "none" && !p.date ? { date: t } : {}) })}><span>{l}</span>{p.repeat === key && <LuCheck size={12} className="qm-ck" />}</button>)}
         </div>
       )}
     </div>
@@ -372,7 +398,7 @@ function TodayPage({ tasks, lists, act, go, counts, openDay }) {
     <>
       <h1 className="rise" style={dly(0.5)}>Bugün</h1>
       <p className="sub-h rise" style={dly(0.55)}>{GUN_L[dow(t)]}, {d.getDate()} {AY_L[d.getMonth()]}{HOL[t] ? <> · <span style={{ color: "var(--red)" }}>{HOL[t]}</span></> : null}</p>
-      <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
+      <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
       <div className="row1">
         <DayFlow tasks={tasks} lists={lists} act={act} go={go} />
         <UpNext tasks={tasks} lists={lists} act={act} />
