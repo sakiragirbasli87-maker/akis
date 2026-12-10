@@ -1,5 +1,5 @@
 // Akış service worker: uygulama kabuğunu önbelleğe alır, çevrimdışı açılır.
-const VERSION = "akis-2026-12-10-10";
+const VERSION = "akis-2026-12-10-11";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png", "./icons/favicon.png"];
 
 self.addEventListener("install", (e) => {

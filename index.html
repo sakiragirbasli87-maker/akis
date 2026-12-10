@@ -860,6 +860,8 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
   .fr{flex-wrap:wrap}
   .fr .l{min-width:60%}
   .rc .btn,.qa .btn{min-height:30px}
+  .rc .rc-h{margin-bottom:18px}
+  .rc .prog.thin{margin-bottom:0}
   .ck{width:22px;height:22px;border-radius:11px}
   .lrow{padding:11px 12px}
 }
@@ -876,7 +878,8 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
 @keyframes qfIn{from{opacity:0;transform:translateY(-4px)}}
 .prog.wait>span{background:var(--tx3);opacity:.55;transition:width 1s}
 .prog.wait.soon>span{background:var(--orange);opacity:1}
-.rc .prog.thin{margin-top:auto}
+.rc .prog.thin+.rc-f{margin-top:0;padding-top:14px}
+@media (min-width:861px){.rc .prog.thin{margin:auto 0}.rc .rc-h:has(+.prog){margin-bottom:16px}}
 /* ── netlik: buğu ve bulanıklık giderme ── */
 .theme-dark{--glass:rgba(38,38,42,.96);--side:rgba(40,38,46,.86)}
 .theme-light{--glass:rgba(248,248,250,.97);--side:rgba(236,234,242,.88)}
