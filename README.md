@@ -12,6 +12,13 @@ Türkçe, macOS tarzında kişisel ajanda ve planlayıcı. Tek bir `index.html` 
 - **Alışkanlıklar**, **Verimlilik** (etkinlik haritası, istatistikler), **Günlük notlar**
 - Açık / koyu görünüm, vurgu rengi, klavye kısayolları (⌘K, ⌘N, ⌘Z, ⌘1–8)
 
-Veriler yalnızca kullandığın tarayıcıda (localStorage) saklanır. Ayarlar'dan yedek alıp geri yükleyebilirsin.
+Veriler önce tarayıcıda (localStorage) saklanır. Google ya da e-postayla giriş yapınca Firebase Firestore üzerinden bütün cihazlarda eşitlenir (`akis/{uid}` belgesi).
+
+### Firestore kuralı
+```
+match /akis/{uid} {
+  allow read, write: if request.auth != null && request.auth.uid == uid;
+}
+```
 
 `src/` klasöründe React kaynak kodu ve stiller var; `index.html` bunların derlenmiş, tek dosyalık hâlidir.

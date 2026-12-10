@@ -4,7 +4,7 @@ import {
   LuSun, LuCalendar, LuListTodo, LuFlame, LuNotebookPen, LuList, LuLightbulb, LuSettings, LuCircleHelp,
   LuPanelLeft, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck,
   LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
-  LuCalendarDays, LuPartyPopper, LuActivity, LuCopy, LuDownload, LuUpload, LuPencil,
+  LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
 } from "react-icons/lu";
 
 /* ───────── utils ───────── */

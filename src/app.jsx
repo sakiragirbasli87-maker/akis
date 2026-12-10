@@ -1,5 +1,6 @@
 /* ═════════ SIDEBAR ═════════ */
-function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists, setOpenLists, lights, notify }) {
+function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists, setOpenLists, lights, notify, acct }) {
+  const [meMenu, setMeMenu] = useState(null);
   const [view, sub] = route.split(":");
   const t = today();
   const box = useRef(null);
@@ -66,12 +67,33 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
         <div className="side-foot">
           {row("ipuclari", 0.9)}
           {row("ayarlar", 0.95)}
-          <div className="me rise" style={dly(1.05)}>
-            <div className="av">MH</div>
-            <div style={{ minWidth: 0, lineHeight: 1.25 }}><div style={{ fontWeight: 600 }}>Mira Halden</div><div style={{ fontSize: 11, color: "var(--tx2)", whiteSpace: "nowrap" }}>Kişisel Planlayıcı</div></div>
-          </div>
+          {acct.user ? (
+            <button className="me rise" style={dly(1.05)} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMeMenu({ left: r.left + 8, top: r.top - 128 }); }}>
+              <div className="av">{acct.user.photo ? <img src={acct.user.photo} alt="" referrerPolicy="no-referrer" /> : initialsOf(acct.user)}</div>
+              <div style={{ minWidth: 0, lineHeight: 1.25, flex: 1 }}><div className="me-n">{acct.user.name || acct.user.email}</div><SyncLine status={acct.status} /></div>
+              <LuChevronUp size={13} style={{ color: "var(--tx3)", flex: "none" }} />
+            </button>
+          ) : (
+            <button className="me rise" style={dly(1.05)} onClick={acct.open}>
+              <div className="av guest"><LuCloud size={13} strokeWidth={2.4} /></div>
+              <div style={{ minWidth: 0, lineHeight: 1.25, flex: 1 }}><div className="me-n">{acct.user === undefined ? "Bağlanıyor…" : "Giriş yap"}</div><span className="syncl">Cihazlar arasında eşitle</span></div>
+            </button>
+          )}
         </div>
       </div>
+      {meMenu && acct.user && (
+        <>
+          <div className="spot-scrim" style={{ zIndex: 119 }} onMouseDown={() => setMeMenu(null)} />
+          <MenuList cls="ctx" style={meMenu} close={() => setMeMenu(null)} items={[
+            { label: acct.user.email || acct.user.name, disabled: true },
+            { sep: true },
+            { label: "Şimdi Eşitle", run: acct.push },
+            { label: "Hesap Ayarları…", run: () => go("ayarlar") },
+            { sep: true },
+            { label: "Çıkış Yap", danger: true, run: acct.signOut },
+          ]} />
+        </>
+      )}
       {ctx && <MenuList cls="ctx" style={{ left: Math.min(ctx.x, innerWidth - 220), top: ctx.y }} close={() => setCtx(null)} items={[
         ...LIST_COLORS.slice(0, 6).map((c) => ({ label: <><span className="dot" style={{ background: c, width: 10, height: 10 }} />{c === ctx.l.color ? "Geçerli renk" : "Bu renge boya"}</>, run: () => setLists((ls) => ls.map((x) => (x.id === ctx.l.id ? { ...x, color: c } : x))) })),
         { sep: true },
@@ -142,6 +164,12 @@ function App() {
     setNote({ m, action, kind, title, id: Date.now() });
     clearTimeout(nRef.current); nRef.current = setTimeout(() => setNote(null), action ? 6000 : 3200);
   }, []);
+  /* ── bulut eşitleme ── */
+  const bundle = useMemo(() => ({ tasks, lists, habits, notes }), [tasks, lists, habits, notes]);
+  const applyCloud = useCallback((m) => { setTasks(m.tasks || []); m.lists?.length && setLists(m.lists); setHabits(m.habits || []); setNotes(m.notes || {}); }, []);
+  const sync = useCloudSync({ state: bundle, apply: applyCloud, notify });
+  const [acctOpen, setAcctOpen] = useState(false);
+  const acct = { ...sync, open: () => setAcctOpen(true), signOut: async () => { try { await cloud.signOut(); notify("Çıkış yapıldı · veriler bu cihazda kalıyor", null, "ok"); } catch (e) { notify(fbErr(e), null, "err"); } } };
   const nav = useCallback((key) => {
     setHist((h) => {
       if (h.list[h.i] === key) return h;
@@ -297,7 +325,7 @@ function App() {
     verimlilik: <ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} />,
     notlar: <NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} />,
     ipuclari: <Tips />,
-    ayarlar: <Settings prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} />,
+    ayarlar: <Settings acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;
@@ -307,7 +335,7 @@ function App() {
     <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""}`} style={{ "--acc": prefs.accent }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
-        <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habits} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} />
+        <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habits} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} />
         <div className="scrim" onClick={() => setDrawer(false)} />
         <main className="main">
           <div className="toolbar">
@@ -327,6 +355,7 @@ function App() {
         </main>
       </div>
       {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon"><Glyph size={24} /></div><span className="run" /></button></div>}
+      {acctOpen && <AccountSheet close={() => setAcctOpen(false)} avail={sync.avail} notify={notify} />}
       {spot && <Spotlight close={() => setSpot(false)} tasks={tasks} lists={lists} go={go} act={act} />}
       {note && (
         <div className="notif" role="status" key={note.id}>

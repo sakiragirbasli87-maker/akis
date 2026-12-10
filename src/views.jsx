@@ -775,13 +775,31 @@ function Tips() {
   );
 }
 
-function Settings({ prefs, setPrefs, clearSample, exportData, importData, resetAll }) {
+function Settings({ acct, prefs, setPrefs, clearSample, exportData, importData, resetAll }) {
   const set = (k, v) => setPrefs({ ...prefs, [k]: v });
   const [imp, setImp] = useState(null);
   return (
     <>
       <h1 className="rise">Ayarlar</h1>
       <p className="sub-h rise" style={dly(0.05)}>Görünüm, hatırlatmalar ve veriler</p>
+      <h2 className="rise" style={dly(0.06)}>Hesap ve eşitleme</h2>
+      <div className="box form rise" style={dly(0.07)}>
+        {acct.user ? <>
+          <div className="fr"><div className="av big">{acct.user.photo ? <img src={acct.user.photo} alt="" referrerPolicy="no-referrer" /> : initialsOf(acct.user)}</div><div className="l">{acct.user.name || acct.user.email}<small>{acct.user.email}</small></div><SyncLine status={acct.status} /></div>
+          <div className="fr"><div className="l">Görevler, listeler, alışkanlıklar ve notlar<small>Bütün cihazlarında aynı hesapla giriş yaptığında otomatik eşitlenir</small></div><button className="btn" onClick={acct.push}><LuRefreshCw size={11} />Şimdi Eşitle</button><button className="btn" onClick={acct.signOut}><LuLogOut size={11} />Çıkış Yap</button></div>
+        </> : (
+          <div className="fr"><div className="l">Bulut eşitleme kapalı<small>{acct.avail === false ? "Bu sayfada Firebase yüklenemiyor; GitHub'daki Akış'ta giriş yapabilirsin." : "Giriş yapınca verilerin telefonla bilgisayar arasında eşitlenir."}</small></div><button className="btn pri" onClick={acct.open}><LuCloud size={12} />Giriş Yap</button></div>
+        )}
+        {acct.status.k === "err" && (
+          <div className="fr imp"><div className="acct-err" style={{ margin: 0 }}>{acct.status.m}</div>
+            {acct.status.code === "permission-denied" && <>
+              <small style={{ color: "var(--tx2)" }}>Firebase konsolunda Firestore → Kurallar bölümüne, <code>match /databases/{"{database}"}/documents</code> bloğunun içine şunu ekle ve yayınla:</small>
+              <pre className="rule">{RULE}</pre>
+              <div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={async () => { try { await navigator.clipboard.writeText(RULE); } catch {} }}><LuCopy size={11} />Kuralı Kopyala</button><button className="btn pri" onClick={acct.push}>Tekrar Dene</button></div>
+            </>}
+          </div>
+        )}
+      </div>
       <h2 className="rise" style={dly(0.08)}>Görünüm</h2>
       <div className="box form rise" style={dly(0.1)}>
         <div className="fr"><div className="l">Görünüm</div><div className="seg">{[["auto", "Otomatik"], ["light", "Açık"], ["dark", "Koyu"]].map(([k, l]) => <button key={k} className={prefs.theme === k ? "on" : ""} onClick={() => set("theme", k)}>{l}</button>)}</div></div>

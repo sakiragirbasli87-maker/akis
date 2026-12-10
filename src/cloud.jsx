@@ -1,0 +1,228 @@
+/* ═════════ FIREBASE: hesap + eşitleme ═════════
+   Her kullanıcının tek belgesi: akis/{uid} = { state: JSON metni, revision, updatedAt }.
+   Planlayıcı uygulamasıyla aynı Firebase projesi, ayrı koleksiyon. */
+const FIREBASE = {
+  apiKey: "AIzaSyC_8pVHnfkzeK2WXIQ43hFbH_W-Zd8xJ1g",
+  authDomain: "planlayici-e5f62.firebaseapp.com",
+  projectId: "planlayici-e5f62",
+  storageBucket: "planlayici-e5f62.firebasestorage.app",
+  messagingSenderId: "592059919250",
+  appId: "1:592059919250:web:cf2615bf29b17060d9ef4b",
+};
+const FB_SDK = "https://www.gstatic.com/firebasejs/13.4.0/";
+const COLL = "akis";
+const RULE = `match /akis/{uid} {\n  allow read, write: if request.auth != null && request.auth.uid == uid;\n}`;
+let fbP = null;
+const fbImport = (u) => import(/* @vite-ignore */ u);
+function fbLoad() {
+  return (fbP ??= (async () => {
+    const [{ initializeApp }, auth, fs] = await Promise.race([
+      Promise.all([fbImport(FB_SDK + "firebase-app.js"), fbImport(FB_SDK + "firebase-auth.js"), fbImport(FB_SDK + "firebase-firestore.js")]),
+      new Promise((_, rej) => setTimeout(() => rej(Object.assign(Error("timeout"), { code: "sdk/timeout" })), 9000)),
+    ]);
+    const app = initializeApp(FIREBASE);
+    return { auth, fs, a: auth.getAuth(app), db: fs.getFirestore(app) };
+  })().catch((e) => { fbP = null; throw Object.assign(e, { code: e.code || "sdk/unavailable" }); }));
+}
+const FB_MSG = {
+  "auth/invalid-email": "E-posta adresi geçersiz.", "auth/missing-password": "Şifreni yaz.", "auth/weak-password": "Şifre en az 6 karakter olmalı.",
+  "auth/email-already-in-use": "Bu e-postayla zaten bir hesap var; giriş yap.", "auth/invalid-credential": "E-posta ya da şifre hatalı.",
+  "auth/user-disabled": "Bu hesap devre dışı.", "auth/too-many-requests": "Çok fazla deneme yapıldı. Biraz sonra tekrar dene.",
+  "auth/network-request-failed": "Bağlantı kurulamadı. İnternetini kontrol et.", "auth/popup-closed-by-user": "Giriş penceresi kapatıldı.",
+  "auth/cancelled-popup-request": "Giriş penceresi kapatıldı.", "auth/unauthorized-domain": "Bu adres Firebase'de yetkili alan adı olarak ekli değil.",
+  "auth/operation-not-allowed": "Bu giriş yöntemi Firebase projesinde açık değil.", "auth/popup-blocked": "Tarayıcı giriş penceresini engelledi.",
+  "sdk/timeout": "Firebase yüklenemedi. Bu sayfada bulut eşitleme kullanılamıyor olabilir.", "sdk/unavailable": "Firebase yüklenemedi. Bu sayfada bulut eşitleme kullanılamıyor olabilir.",
+  "permission-denied": "Firebase kuralları akis koleksiyonuna izin vermiyor.",
+};
+const fbErr = (e) => FB_MSG[e?.code] || e?.message || "İşlem tamamlanamadı.";
+const cloud = {
+  watch: async (cb) => { const { auth, a } = await fbLoad(); return auth.onAuthStateChanged(a, (u) => cb(u ? { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "" } : null)); },
+  google: async () => { const { auth, a } = await fbLoad(); const p = new auth.GoogleAuthProvider(); try { await auth.signInWithPopup(a, p); } catch (e) { if (e.code === "auth/popup-blocked") await auth.signInWithRedirect(a, p); else throw e; } },
+  signIn: async (em, pw) => { const { auth, a } = await fbLoad(); await auth.signInWithEmailAndPassword(a, em, pw); },
+  signUp: async (em, pw) => { const { auth, a } = await fbLoad(); await auth.createUserWithEmailAndPassword(a, em, pw); },
+  reset: async (em) => { const { auth, a } = await fbLoad(); await auth.sendPasswordResetEmail(a, em); },
+  signOut: async () => { const { auth, a } = await fbLoad(); await auth.signOut(a); },
+  subscribe: async (uid, onData, onError) => {
+    const { fs, db } = await fbLoad();
+    return fs.onSnapshot(fs.doc(db, COLL, uid), (s) => onData(s.exists() ? { state: JSON.parse(s.data().state), revision: s.data().revision || 0, local: s.metadata.hasPendingWrites } : { state: null, revision: 0 }), onError);
+  },
+  // revision-checked write: succeeds only if the stored revision is still `rev`
+  write: async (uid, state, rev) => {
+    const { fs, db } = await fbLoad();
+    const ref = fs.doc(db, COLL, uid), payload = JSON.stringify(state);
+    if (payload.length > 950000) throw Object.assign(Error("Veriler bulut belge sınırına (1 MB) yaklaştı; eski tamamlananları temizle."), { code: "size" });
+    return fs.runTransaction(db, async (tx) => {
+      const s = await tx.get(ref);
+      const cur = s.exists() ? { state: JSON.parse(s.data().state), revision: s.data().revision || 0 } : { state: null, revision: 0 };
+      if (cur.revision !== rev) return { conflict: true, ...cur };
+      tx.set(ref, { state: payload, revision: rev + 1, updatedAt: fs.serverTimestamp() });
+      return { revision: rev + 1 };
+    });
+  },
+};
+
+/* ── three-way merge: base = last synced, local = this device, remote = cloud ── */
+const jeq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function mergeById(base = [], local = [], remote = [], key = "id") {
+  const B = new Map(base.map((x) => [x[key], x])), Lm = new Map(local.map((x) => [x[key], x])), R = new Map(remote.map((x) => [x[key], x]));
+  const order = [...remote.map((x) => x[key]), ...local.map((x) => x[key]).filter((k) => !R.has(k))];
+  const out = [];
+  for (const k of order) {
+    const b = B.get(k), l = Lm.get(k), r = R.get(k);
+    if (l && r) out.push(jeq(l, b) ? r : l);           // both have it: whoever changed it wins (local if both)
+    else if (l && !r) { if (!b || !jeq(l, b)) out.push(l); } // deleted remotely: keep only if local changed/new
+    else if (!l && r) { if (!b || !jeq(r, b)) out.push(r); } // deleted locally: keep only if remote changed/new
+  }
+  return out;
+}
+function mergeMap(base = {}, local = {}, remote = {}) {
+  const out = {};
+  for (const k of new Set([...Object.keys(local), ...Object.keys(remote)])) {
+    const b = base[k], l = local[k], r = remote[k];
+    if (l !== undefined && r !== undefined) out[k] = l === b ? r : l;
+    else if (l !== undefined) { if (b === undefined || l !== b) out[k] = l; }
+    else if (r !== undefined) { if (b === undefined || r !== b) out[k] = r; }
+  }
+  return out;
+}
+const mergeState = (b, l, r) => ({
+  tasks: mergeById(b?.tasks, l.tasks, r.tasks || []),
+  lists: mergeById(b?.lists, l.lists, r.lists || []),
+  habits: mergeById(b?.habits, l.habits, r.habits || []),
+  notes: mergeMap(b?.notes, l.notes, r.notes || {}),
+});
+
+/* ── hook: account state + live sync ── */
+function useCloudSync({ state, apply, notify }) {
+  const [user, setUser] = useState(undefined); // undefined = loading, null = signed out
+  const [status, setStatus] = useState({ k: "idle", m: "" });
+  const [avail, setAvail] = useState(null);
+  const r = useRef({ base: null, rev: 0, uid: null, busy: false, again: false, first: true });
+  const stRef = useRef(state); stRef.current = state;
+  const metaKey = (uid) => "cloud:" + uid;
+
+  useEffect(() => {
+    let off = null, alive = true;
+    cloud.watch((u) => { if (alive) setUser(u); }).then((f) => { off = f; setAvail(true); }).catch(() => { setAvail(false); setUser(null); });
+    return () => { alive = false; off?.(); };
+  }, []);
+
+  const push = useCallback(async () => {
+    const R = r.current;
+    if (!R.uid || R.busy) { R.again = true; return; }
+    if (R.base && jeq(stRef.current, R.base)) { setStatus({ k: "ok", m: hhmm(Date.now()) }); return; }
+    R.busy = true; setStatus({ k: "sync" });
+    try {
+      for (let tries = 0; tries < 4; tries++) {
+        const snap = structuredClone(stRef.current);
+        const res = await cloud.write(R.uid, snap, R.rev);
+        if (!res.conflict) { R.base = snap; R.rev = res.revision; store.set(metaKey(R.uid), { base: R.base, rev: R.rev }); break; }
+        const merged = mergeState(R.base, stRef.current, res.state || {});
+        R.base = res.state; R.rev = res.revision; apply(merged); stRef.current = merged;
+      }
+      setStatus({ k: "ok", m: hhmm(Date.now()) });
+    } catch (e) {
+      setStatus({ k: "err", m: fbErr(e), code: e?.code });
+    } finally {
+      R.busy = false;
+      if (R.again) { R.again = false; setTimeout(push, 300); }
+    }
+  }, [apply]);
+
+  // subscribe to the user's document
+  useEffect(() => {
+    if (!user) { r.current.uid = null; if (user === null) setStatus({ k: "idle" }); return; }
+    const R = r.current; R.uid = user.uid; R.first = true;
+    const meta = store.get(metaKey(user.uid), null);
+    R.base = meta?.base || null; R.rev = meta?.rev || 0;
+    setStatus({ k: "sync" });
+    let unsub = null, alive = true;
+    cloud.subscribe(user.uid, (d) => {
+      if (!alive || d.local) return;
+      const cur = stRef.current;
+      if (R.first) {
+        R.first = false;
+        if (!d.state) { R.base = null; R.rev = 0; push(); notify("Veriler buluta yükleniyor", null, "ok", "Hesap bağlandı"); return; }
+        const onlySample = cur.tasks.every((t) => t.seed);
+        const merged = onlySample ? d.state : mergeState(R.base, cur, d.state);
+        R.base = d.state; R.rev = d.revision; store.set(metaKey(R.uid), { base: R.base, rev: R.rev });
+        if (!jeq(merged, cur)) { apply(merged); stRef.current = merged; }
+        if (!jeq(merged, d.state)) push(); else setStatus({ k: "ok", m: hhmm(Date.now()) });
+        notify(onlySample ? "Buluttaki verilerin yüklendi" : "Bu cihaz hesabınla eşitlendi", null, "ok", "Hesap bağlandı");
+        return;
+      }
+      if (d.revision <= R.rev || !d.state) return;
+      const dirty = R.base && !jeq(cur, R.base);
+      const next = dirty ? mergeState(R.base, cur, d.state) : d.state;
+      R.base = d.state; R.rev = d.revision; store.set(metaKey(R.uid), { base: R.base, rev: R.rev });
+      if (!jeq(next, cur)) { apply(next); stRef.current = next; }
+      if (dirty && !jeq(next, d.state)) push(); else setStatus({ k: "ok", m: hhmm(Date.now()) });
+    }, (e) => setStatus({ k: "err", m: fbErr(e), code: e?.code })).then((u) => { unsub = u; }).catch((e) => setStatus({ k: "err", m: fbErr(e), code: e?.code }));
+    const on = () => push();
+    addEventListener("online", on);
+    return () => { alive = false; unsub?.(); removeEventListener("online", on); };
+  }, [user?.uid]);
+
+  // push local changes (debounced)
+  const sig = JSON.stringify(state);
+  useEffect(() => {
+    if (!user || r.current.first) return;
+    if (r.current.base && sig === JSON.stringify(r.current.base)) return;
+    setStatus((s) => (s.k === "err" ? s : { k: "wait" }));
+    const t = setTimeout(push, 800);
+    return () => clearTimeout(t);
+  }, [sig, user?.uid]);
+
+  return { user, status, avail, push };
+}
+
+/* ── UI: account sheet ── */
+function AccountSheet({ close, avail, notify }) {
+  const [mode, setMode] = useState("in");
+  const [em, setEm] = useState(""), [pw, setPw] = useState("");
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const run = async (fn, ok) => { setBusy(true); setErr(""); try { await fn(); if (ok) notify(ok, null, "ok"); close(); } catch (e) { setErr(fbErr(e)); } finally { setBusy(false); } };
+  const submit = () => run(() => (mode === "in" ? cloud.signIn(em.trim(), pw) : cloud.signUp(em.trim(), pw)), mode === "in" ? "Giriş yapıldı" : "Hesap oluşturuldu");
+  return (
+    <>
+      <div className="sheet-scrim" onMouseDown={close} />
+      <div className="sheet acct" role="dialog" onKeyDown={(e) => e.key === "Escape" && close()}>
+        <div className="sheet-b">
+          <h3><div className="appi" style={{ background: "linear-gradient(160deg,#ffca28,#ff8f00)" }}><LuCloud size={16} strokeWidth={2.4} /></div>{mode === "in" ? "Hesaba giriş yap" : "Hesap oluştur"}</h3>
+          <p>Görevlerin, notların ve alışkanlıkların bütün cihazlarında eşitlenir.</p>
+          {avail === false ? (
+            <div className="acct-warn"><LuTriangleAlert size={14} /><span>Bu sayfada bulut eşitleme kullanılamıyor. Akış'ı GitHub'daki adresinden aç: <a href="https://sakiragirbasli87-maker.github.io/akis/" target="_blank" rel="noreferrer"><b>sakiragirbasli87-maker.github.io/akis</b></a></span></div>
+          ) : (
+            <>
+              <button className="gbtn" disabled={busy} onClick={() => run(cloud.google, "Google ile giriş yapıldı")}>
+                <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>
+                Google ile devam et
+              </button>
+              <div className="or"><span>ya da e-postayla</span></div>
+              <div className="fld"><label>E-posta:</label><input type="email" autoComplete="email" value={em} onChange={(e) => setEm(e.target.value)} placeholder="ornek@eposta.com" /></div>
+              <div className="fld"><label>Şifre:</label><input type="password" autoComplete={mode === "in" ? "current-password" : "new-password"} value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder={mode === "in" ? "Şifren" : "En az 6 karakter"} /></div>
+              {err && <div className="acct-err">{err}</div>}
+              <div className="acct-links">
+                <button onClick={() => { setMode(mode === "in" ? "up" : "in"); setErr(""); }}>{mode === "in" ? "Hesabın yok mu? Hesap oluştur" : "Hesabın var mı? Giriş yap"}</button>
+                {mode === "in" && <button onClick={() => (em.trim() ? run(() => cloud.reset(em.trim()), "Şifre sıfırlama e-postası gönderildi") : setErr("Önce e-posta adresini yaz."))}>Şifremi unuttum</button>}
+              </div>
+            </>
+          )}
+        </div>
+        <div className="sheet-f">
+          <button className="btn" onClick={close}>Vazgeç</button>
+          {avail !== false && <button className="btn pri" disabled={busy || !em.trim() || !pw} onClick={submit}>{busy ? <span className="spin" /> : null}{mode === "in" ? "Giriş Yap" : "Hesap Oluştur"}</button>}
+        </div>
+      </div>
+    </>
+  );
+}
+
+const initialsOf = (u) => ((u?.name || u?.email || "?").split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("") || "?").toLocaleUpperCase("tr");
+function SyncLine({ status }) {
+  if (status.k === "sync") return <span className="syncl"><span className="spin" />Eşitleniyor…</span>;
+  if (status.k === "wait") return <span className="syncl"><i className="sd wait" />Eşitleme bekliyor</span>;
+  if (status.k === "err") return <span className="syncl err" title={status.m}><i className="sd err" />{status.code === "permission-denied" ? "Kural izni gerekli" : "Eşitlenemedi"}</span>;
+  if (status.k === "ok") return <span className="syncl"><i className="sd ok" />Eşitlendi · {status.m}</span>;
+  return <span className="syncl">Bağlanıyor…</span>;
+}
