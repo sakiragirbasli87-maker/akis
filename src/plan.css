@@ -872,3 +872,24 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
 .prog.wait>span{background:var(--tx3);opacity:.55;transition:width 1s}
 .prog.wait.soon>span{background:var(--orange);opacity:1}
 .rc .prog.thin{margin-top:auto}
+/* ── netlik: buğu ve bulanıklık giderme ── */
+.theme-dark{--glass:rgba(38,38,42,.96);--side:rgba(40,38,46,.86)}
+.theme-light{--glass:rgba(248,248,250,.97);--side:rgba(236,234,242,.88)}
+.desk{text-rendering:optimizeLegibility}
+.box::after{display:none}
+.strip{mask-image:none;-webkit-mask-image:none}
+.cell i{box-shadow:none}
+.sq-in{animation:none}
+.rc:hover,button.pc:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.2)}
+.rc:active,button.pc:active{transform:translateY(-1px)}
+@keyframes light{0%{background:var(--cell0)}100%{background:var(--c)}}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+@keyframes numBump{0%{color:inherit}35%{color:var(--acc)}100%{color:inherit}}
+@keyframes winOpen{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes spot{from{opacity:0;transform:translateX(-50%) translateY(-6px)}to{opacity:1;transform:translateX(-50%)}}
+@keyframes popIn{from{opacity:0;transform:translateX(-24px) translateY(-6px)}to{opacity:1;transform:translateX(-24px)}}
+@keyframes popIn2{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes mcIn{from{opacity:0;transform:translateY(4px)}}
+@keyframes chipIn{from{opacity:0;transform:translateY(3px)}}
+@keyframes arrive{0%{translate:var(--from) 0;opacity:0}60%{opacity:1}85%{translate:-2px 0}100%{translate:0 0}}
+.sq.cur{box-shadow:none}
