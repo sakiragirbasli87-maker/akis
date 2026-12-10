@@ -55,7 +55,7 @@ function DayFlow({ tasks, lists, act, go }) {
           const st = status(x, t, nm), leaving = idx < 0;
           const cur = !leaving && feed.indexOf(x) === pivot;
           return (
-            <button key={key} className={`sq ${st} ${cur ? "cur" : ""} arrive ${x.date !== t ? "other" : ""} ${hot === idx || pinIdx === idx ? "hot" : ""} ${leaving ? "leave" : ""}`}
+            <button key={key} className={`sq ${st} ${cur ? "cur" : ""} ${x.prio >= 2 ? "urg" : ""} arrive ${x.date !== t ? "other" : ""} ${hot === idx || pinIdx === idx ? "hot" : ""} ${leaving ? "leave" : ""}`}
               style={{ ...dly(tick > 0 ? 0 : 1.0 + Math.max(0, idx) * 0.07), left: idx * step, "--lc": L[x.list]?.color, "--from": `${(N - idx) * step + 40}px` }} tabIndex={leaving ? -1 : 0}
               aria-label={`${x.title} ${dayLabel(x.date, true)} ${x.time || ""}`} onMouseEnter={() => setHot(idx)} onFocus={() => setHot(idx)} onBlur={() => setHot(-1)} onClick={() => setPin(pin === key ? null : key)}>
               {(st === "r" || cur) && <span className="ring" />}
