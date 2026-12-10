@@ -7,6 +7,7 @@ function DayFlow({ tasks, lists, act, go }) {
   const [pin, setPin] = useState(null);
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
   const c = day.reduce((a, x) => { const s = status(x, t, nm); a[s] = (a[s] || 0) + 1; return a; }, {});
+  const late = tasks.filter((x) => !x.done && x.date && x.date <= t && status(x, t, nm) === "m").length;
   const pct = Math.round(((c.d || 0) / Math.max(1, day.length)) * 100);
   // rolling feed: plans from 3 days back to 3 days ahead, in time order; the window follows "now"
   const feed = tasks.filter((x) => x.date && x.date >= addDays(t, -3) && x.date <= addDays(t, 3)).sort(sortTasks);
@@ -73,7 +74,7 @@ function DayFlow({ tasks, lists, act, go }) {
       </div>
       <div className="stats rise" style={dly(2)}>
         <span style={{ color: "var(--acc)" }}><b style={{ color: "inherit" }}><Num v={c.d || 0} /></b> tamamlandı</span>·
-        <span style={{ color: "var(--orange)" }}><b style={{ color: "inherit" }}><Num v={c.m || 0} /></b> gecikti</span>·
+        <span style={{ color: "var(--orange)" }}><b style={{ color: "inherit" }}><Num v={late} /></b> gecikti</span>·
         <span><b><Num v={(c.u || 0) + (c.r || 0)} /></b> kaldı</span>
       </div>
       <div className="dayrow"><div className="dayprog"><span style={{ width: `${pct}%` }} /></div><em><Num v={pct} />%</em></div>
@@ -117,7 +118,8 @@ function UpNext({ tasks, lists, act }) {
         return (
           <div key={x.id} className={`box rc rise ${st === "r" ? "busy" : ""}`} style={dly(0.85 + i * 0.08)}>
             <div className="rc-h"><ListIcon color={L[x.list]?.color || "#8E8E93"} /><div style={{ minWidth: 0 }}><b>{x.title}</b><small>{x.time}–{mhm(s + x.dur)} · {L[x.list]?.name}</small></div></div>
-            {st === "r" && <div className="prog thin"><span style={{ width: `${Math.min(100, ((nm - s) / x.dur) * 100)}%` }} /></div>}
+            {st === "r" ? <div className="prog thin"><span style={{ width: `${Math.min(100, ((nm - s) / x.dur) * 100)}%` }} /></div>
+              : <div className={`prog thin wait ${until != null && until <= 30 ? "soon" : ""}`} title="Başlamasına kalan süre"><span style={{ width: `${until == null ? 0 : Math.max(4, Math.min(100, (1 - until / 240) * 100))}%` }} /></div>}
             <div className="rc-f">
               <span className="state"><span className={`dot ${st === "r" ? "blink" : ""}`} style={{ background: st === "r" ? "var(--green)" : until != null && until <= 30 ? "var(--orange)" : "var(--tx3)" }} />{sub}</span>
               <button className="btn pri" onClick={() => act.toggle(x.id)}><LuCheck size={11} strokeWidth={3} />Tamamla</button>
@@ -409,7 +411,7 @@ function ProductivityPage({ counts, tasks, lists, openDay }) {
   const lMax = Math.max(1, ...byList.map((l) => l.n + l.open));
   const stats = [
     ["Bugün", counts[t] || 0, "tamamlanan", null],
-    ["Bu hafta", thisWeek, diff == null ? "geçen hafta veri yok" : `geçen haftaya göre ${diff >= 0 ? "+" : ""}${diff}%`, diff == null ? null : diff >= 0 ? "up" : "down"],
+    ["Bu hafta", thisWeek, diff == null ? "geçen hafta veri yok" : `geçen haftaya göre ${diff >= 0 ? "+" : "−"}%${Math.abs(diff)}`, diff == null ? null : diff >= 0 ? "up" : "down"],
     ["Seri", streak, `gün · en uzun ${best} gün`, null],
     ["Günlük ortalama", Math.round(avg * 10) / 10, "son 30 gün", null],
   ];

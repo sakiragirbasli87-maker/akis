@@ -257,7 +257,7 @@ function Flame({ size = 12 }) {
   );
 }
 const PrioIcon = ({ n, size = 12 }) => { const [v, , I, c] = prioOf(n); if (v === 2) return <Flame size={size + 2} />; return <I size={size} strokeWidth={2.4} color={c} fill={v <= 0 ? c : "none"} fillOpacity={v <= 0 ? 0.25 : 0} />; };
-const Prio = ({ n }) => { const [, l] = prioOf(n); return <span className={`prio p${Math.max(-1, Math.min(2, n || 0))}`} title={`Öncelik: ${l}`}><PrioIcon n={n} size={12} /></span>; };
+const Prio = ({ n }) => { if (!n) return null; const [, l] = prioOf(n); return <span className={`prio p${Math.max(-1, Math.min(2, n || 0))}`} title={`Öncelik: ${l}`}><PrioIcon n={n} size={12} /></span>; };
 
 function MenuList({ items, close, style, cls = "mbmenu" }) {
   return (
@@ -628,6 +628,7 @@ function DayFlow({ tasks, lists, act, go }) {
   const [pin, setPin] = useState(null);
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
   const c = day.reduce((a, x) => { const s = status(x, t, nm); a[s] = (a[s] || 0) + 1; return a; }, {});
+  const late = tasks.filter((x) => !x.done && x.date && x.date <= t && status(x, t, nm) === "m").length;
   const pct = Math.round(((c.d || 0) / Math.max(1, day.length)) * 100);
   // rolling feed: plans from 3 days back to 3 days ahead, in time order; the window follows "now"
   const feed = tasks.filter((x) => x.date && x.date >= addDays(t, -3) && x.date <= addDays(t, 3)).sort(sortTasks);
@@ -694,7 +695,7 @@ function DayFlow({ tasks, lists, act, go }) {
       </div>
       <div className="stats rise" style={dly(2)}>
         <span style={{ color: "var(--acc)" }}><b style={{ color: "inherit" }}><Num v={c.d || 0} /></b> tamamlandı</span>·
-        <span style={{ color: "var(--orange)" }}><b style={{ color: "inherit" }}><Num v={c.m || 0} /></b> gecikti</span>·
+        <span style={{ color: "var(--orange)" }}><b style={{ color: "inherit" }}><Num v={late} /></b> gecikti</span>·
         <span><b><Num v={(c.u || 0) + (c.r || 0)} /></b> kaldı</span>
       </div>
       <div className="dayrow"><div className="dayprog"><span style={{ width: `${pct}%` }} /></div><em><Num v={pct} />%</em></div>
@@ -738,7 +739,8 @@ function UpNext({ tasks, lists, act }) {
         return (
           <div key={x.id} className={`box rc rise ${st === "r" ? "busy" : ""}`} style={dly(0.85 + i * 0.08)}>
             <div className="rc-h"><ListIcon color={L[x.list]?.color || "#8E8E93"} /><div style={{ minWidth: 0 }}><b>{x.title}</b><small>{x.time}–{mhm(s + x.dur)} · {L[x.list]?.name}</small></div></div>
-            {st === "r" && <div className="prog thin"><span style={{ width: `${Math.min(100, ((nm - s) / x.dur) * 100)}%` }} /></div>}
+            {st === "r" ? <div className="prog thin"><span style={{ width: `${Math.min(100, ((nm - s) / x.dur) * 100)}%` }} /></div>
+              : <div className={`prog thin wait ${until != null && until <= 30 ? "soon" : ""}`} title="Başlamasına kalan süre"><span style={{ width: `${until == null ? 0 : Math.max(4, Math.min(100, (1 - until / 240) * 100))}%` }} /></div>}
             <div className="rc-f">
               <span className="state"><span className={`dot ${st === "r" ? "blink" : ""}`} style={{ background: st === "r" ? "var(--green)" : until != null && until <= 30 ? "var(--orange)" : "var(--tx3)" }} />{sub}</span>
               <button className="btn pri" onClick={() => act.toggle(x.id)}><LuCheck size={11} strokeWidth={3} />Tamamla</button>
@@ -1030,7 +1032,7 @@ function ProductivityPage({ counts, tasks, lists, openDay }) {
   const lMax = Math.max(1, ...byList.map((l) => l.n + l.open));
   const stats = [
     ["Bugün", counts[t] || 0, "tamamlanan", null],
-    ["Bu hafta", thisWeek, diff == null ? "geçen hafta veri yok" : `geçen haftaya göre ${diff >= 0 ? "+" : ""}${diff}%`, diff == null ? null : diff >= 0 ? "up" : "down"],
+    ["Bu hafta", thisWeek, diff == null ? "geçen hafta veri yok" : `geçen haftaya göre ${diff >= 0 ? "+" : "−"}%${Math.abs(diff)}`, diff == null ? null : diff >= 0 ? "up" : "down"],
     ["Seri", streak, `gün · en uzun ${best} gün`, null],
     ["Günlük ortalama", Math.round(avg * 10) / 10, "son 30 gün", null],
   ];
@@ -1595,9 +1597,9 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
         {act && <div className="pill act" style={{ top: act.top, height: act.h }} />}
         <div className="sec rise" style={dly(0.3)}>Akış</div>
         {row("bugun", 0.35, <span className="badge">{late > 0 && <span className="bdg warn" title="Geciken"><Num v={late} /></span>}<Num v={todayLeft} /></span>)}
-        {row("takvim", 0.4, <span className="badge cal-badge">{pd(t).getDate()}</span>)}
+        {row("takvim", 0.4, null)}
         {row("gorevler", 0.45, <span className="badge"><Num v={open} /></span>, view === "gorevler" && !sub)}
-        {row("aliskanliklar", 0.5, <span className="badge"><Num v={hDone} />/{habits.length}</span>)}
+        {row("aliskanliklar", 0.5, <span className="badge">{`${hDone}/${habits.length}`}</span>)}
         {row("verimlilik", 0.52, <span className="badge"><Num v={counts[t] || 0} /></span>)}
         {row("notlar", 0.55)}
         <div className="sec rise" style={dly(0.6)}>
@@ -1899,7 +1901,7 @@ function App() {
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;
-  const subtitle = view === "bugun" ? `${pd(today()).getDate()} ${AY_L[pd(today()).getMonth()]} ${GUN_L[dow(today())]}` : view === "takvim" ? (calMode === "ay" ? "Ay görünümü" : "Hafta görünümü") : "Kişisel Planlayıcı";
+  const subtitle = view === "bugun" ? `${pd(today()).getDate()} ${AY_L[pd(today()).getMonth()]} ${GUN_L[dow(today())]}` : view === "takvim" ? (calMode === "ay" ? "Ay görünümü" : "Hafta görünümü") : "Akış";
 
   return (
     <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-${prefs.sideTone || "tint"} main-${prefs.mainTone || "black"}`} style={{ "--acc": prefs.accent }}>
@@ -1912,7 +1914,7 @@ function App() {
             {!side && <div className="hide-narrow" style={{ marginRight: 6 }}>{lights}</div>}
             <button className="tb menu-btn" onClick={() => setDrawer(true)} aria-label="Menü"><LuMenu size={17} /></button>
             <button className="tb hide-narrow" onClick={() => setSide((s) => !s)} aria-label="Kenar çubuğu"><LuPanelLeft size={16} /></button>
-            <button className="tb" onClick={back} disabled={hist.i === 0} aria-label="Geri"><LuChevronLeft size={18} /></button>
+            <button className={`tb ${hist.i === 0 ? "hide-narrow" : ""}`} onClick={back} disabled={hist.i === 0} aria-label="Geri"><LuChevronLeft size={18} /></button>
             <button className="tb hide-narrow" onClick={fwd} disabled={hist.i >= hist.list.length - 1} aria-label="İleri"><LuChevronRight size={18} /></button>
             <div className="ttl" key={title}><b>{title}</b><small>{subtitle}</small></div>
             <div className="tb-right">

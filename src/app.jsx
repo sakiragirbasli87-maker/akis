@@ -35,9 +35,9 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
         {act && <div className="pill act" style={{ top: act.top, height: act.h }} />}
         <div className="sec rise" style={dly(0.3)}>Akış</div>
         {row("bugun", 0.35, <span className="badge">{late > 0 && <span className="bdg warn" title="Geciken"><Num v={late} /></span>}<Num v={todayLeft} /></span>)}
-        {row("takvim", 0.4, <span className="badge cal-badge">{pd(t).getDate()}</span>)}
+        {row("takvim", 0.4, null)}
         {row("gorevler", 0.45, <span className="badge"><Num v={open} /></span>, view === "gorevler" && !sub)}
-        {row("aliskanliklar", 0.5, <span className="badge"><Num v={hDone} />/{habits.length}</span>)}
+        {row("aliskanliklar", 0.5, <span className="badge">{`${hDone}/${habits.length}`}</span>)}
         {row("verimlilik", 0.52, <span className="badge"><Num v={counts[t] || 0} /></span>)}
         {row("notlar", 0.55)}
         <div className="sec rise" style={dly(0.6)}>
@@ -339,7 +339,7 @@ function App() {
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;
-  const subtitle = view === "bugun" ? `${pd(today()).getDate()} ${AY_L[pd(today()).getMonth()]} ${GUN_L[dow(today())]}` : view === "takvim" ? (calMode === "ay" ? "Ay görünümü" : "Hafta görünümü") : "Kişisel Planlayıcı";
+  const subtitle = view === "bugun" ? `${pd(today()).getDate()} ${AY_L[pd(today()).getMonth()]} ${GUN_L[dow(today())]}` : view === "takvim" ? (calMode === "ay" ? "Ay görünümü" : "Hafta görünümü") : "Akış";
 
   return (
     <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-${prefs.sideTone || "tint"} main-${prefs.mainTone || "black"}`} style={{ "--acc": prefs.accent }}>
@@ -352,7 +352,7 @@ function App() {
             {!side && <div className="hide-narrow" style={{ marginRight: 6 }}>{lights}</div>}
             <button className="tb menu-btn" onClick={() => setDrawer(true)} aria-label="Menü"><LuMenu size={17} /></button>
             <button className="tb hide-narrow" onClick={() => setSide((s) => !s)} aria-label="Kenar çubuğu"><LuPanelLeft size={16} /></button>
-            <button className="tb" onClick={back} disabled={hist.i === 0} aria-label="Geri"><LuChevronLeft size={18} /></button>
+            <button className={`tb ${hist.i === 0 ? "hide-narrow" : ""}`} onClick={back} disabled={hist.i === 0} aria-label="Geri"><LuChevronLeft size={18} /></button>
             <button className="tb hide-narrow" onClick={fwd} disabled={hist.i >= hist.list.length - 1} aria-label="İleri"><LuChevronRight size={18} /></button>
             <div className="ttl" key={title}><b>{title}</b><small>{subtitle}</small></div>
             <div className="tb-right">

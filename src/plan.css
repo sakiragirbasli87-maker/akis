@@ -868,3 +868,6 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
 .nicon[data-k=app]{background:none;overflow:hidden}
 .qa-chips .chip{animation:qfIn .3s cubic-bezier(.2,.8,.2,1) backwards}
 @keyframes qfIn{from{opacity:0;transform:translateY(-4px)}}
+.prog.wait>span{background:var(--tx3);opacity:.55;transition:width 1s}
+.prog.wait.soon>span{background:var(--orange);opacity:1}
+.rc .prog.thin{margin-top:auto}
