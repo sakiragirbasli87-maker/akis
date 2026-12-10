@@ -310,7 +310,9 @@ function App() {
     { label: "Düzen", items: [{ label: "Geri Al", k: "⌘Z", disabled: !undo.current.length, run: restore }, { sep: true }, { label: "Ara…", k: "⌘K", run: () => setSpot(true) }] },
     { label: "Görünüm", items: [{ label: "Hafta", check: view === "takvim" && calMode === "hafta", run: () => { setCalMode("hafta"); go("takvim"); } }, { label: "Ay", check: view === "takvim" && calMode === "ay", run: () => { setCalMode("ay"); go("takvim"); } }, { sep: true },
       { label: side ? "Kenar Çubuğunu Gizle" : "Kenar Çubuğunu Göster", run: () => setSide((s) => !s) }, { sep: true },
-      { label: "Açık Görünüm", check: !dark, run: () => setPrefs({ ...prefs, theme: "light" }) }, { label: "Koyu Görünüm", check: dark, run: () => setPrefs({ ...prefs, theme: "dark" }) }] },
+      { label: "Açık Görünüm", check: !dark, run: () => setPrefs({ ...prefs, theme: "light" }) }, { label: "Koyu Görünüm", check: dark, run: () => setPrefs({ ...prefs, theme: "dark" }) }, { sep: true },
+      { label: "Kenar Çubuğu: Renkli", check: (prefs.sideTone || "tint") === "tint", run: () => setPrefs({ ...prefs, sideTone: "tint" }) }, { label: "Kenar Çubuğu: Siyah", check: prefs.sideTone === "black", run: () => setPrefs({ ...prefs, sideTone: "black" }) }, { sep: true },
+      { label: "Ana Alan: Siyah", check: (prefs.mainTone || "black") === "black", run: () => setPrefs({ ...prefs, mainTone: "black" }) }, { label: "Ana Alan: Renkli", check: prefs.mainTone === "tint", run: () => setPrefs({ ...prefs, mainTone: "tint" }) }] },
     { label: "Git", items: [{ label: "Geri", k: "⌘[", disabled: hist.i === 0, run: back }, { label: "İleri", k: "⌘]", disabled: hist.i >= hist.list.length - 1, run: fwd }, { sep: true },
       ...ORDER.slice(0, 6).map((k, i) => ({ label: VIEWS[k].label, k: `⌘${i + 1}`, check: view === k, run: () => go(k) }))] },
     { label: "Pencere", items: [{ label: "Küçült", k: "⌘M", run: () => setMin(true) }, { label: zoom ? "Önceki Boyuta Dön" : "Büyüt", run: () => setZoom((z) => !z) }] },
@@ -334,7 +336,7 @@ function App() {
   const subtitle = view === "bugun" ? `${pd(today()).getDate()} ${AY_L[pd(today()).getMonth()]} ${GUN_L[dow(today())]}` : view === "takvim" ? (calMode === "ay" ? "Ay görünümü" : "Hafta görünümü") : "Kişisel Planlayıcı";
 
   return (
-    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""}`} style={{ "--acc": prefs.accent }}>
+    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-${prefs.sideTone || "tint"} main-${prefs.mainTone || "black"}`} style={{ "--acc": prefs.accent }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
         <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habits} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} />

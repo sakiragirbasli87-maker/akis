@@ -806,6 +806,8 @@ function Settings({ pwa, acct, prefs, setPrefs, clearSample, exportData, importD
       <div className="box form rise" style={dly(0.1)}>
         <div className="fr"><div className="l">Görünüm</div><div className="seg">{[["auto", "Otomatik"], ["light", "Açık"], ["dark", "Koyu"]].map(([k, l]) => <button key={k} className={prefs.theme === k ? "on" : ""} onClick={() => set("theme", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Vurgu rengi<small>{ACCENTS.find((a) => a[1] === prefs.accent)?.[0]}</small></div><div className="accs">{ACCENTS.map(([n, c]) => <button key={c} className={`acc ${prefs.accent === c ? "on" : ""}`} style={{ background: c }} aria-label={n} title={n} onClick={() => set("accent", c)} />)}</div></div>
+        <div className="fr"><div className="l">Kenar çubuğu rengi<small>Soldaki menü</small></div><div className="seg">{[["tint", "Renkli"], ["black", "Siyah"]].map(([k, l]) => <button key={k} className={(prefs.sideTone || "tint") === k ? "on" : ""} onClick={() => set("sideTone", k)}>{l}</button>)}</div></div>
+        <div className="fr"><div className="l">Ana alan rengi<small>Sağdaki içerik alanı</small></div><div className="seg">{[["black", "Siyah"], ["tint", "Renkli"]].map(([k, l]) => <button key={k} className={(prefs.mainTone || "black") === k ? "on" : ""} onClick={() => set("mainTone", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Açılış animasyonu<small>Pencere açılırken bloklar sırayla gelir</small></div><button className={`sw ${prefs.motion ? "on" : ""}`} aria-pressed={prefs.motion} onClick={() => set("motion", !prefs.motion)} /></div>
       </div>
       <h2 className="rise" style={dly(0.12)}>Hatırlatmalar</h2>
