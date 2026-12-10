@@ -782,8 +782,8 @@ function Settings({ pwa, acct, prefs, setPrefs, clearSample, exportData, importD
     <>
       <h1 className="rise">Ayarlar</h1>
       <p className="sub-h rise" style={dly(0.05)}>Görünüm, hatırlatmalar ve veriler</p>
-      <h2 className="rise" style={dly(0.04)}>Uygulama</h2>
-      <div className="box form rise" style={dly(0.05)}><InstallCard pwa={pwa} /></div>
+      <h2 className="rise only-narrow" style={dly(0.04)}>Uygulama</h2>
+      <div className="box form rise only-narrow" style={dly(0.05)}><InstallCard pwa={pwa} /></div>
       <h2 className="rise" style={dly(0.06)}>Hesap ve eşitleme</h2>
       <div className="box form rise" style={dly(0.07)}>
         {acct.user ? <>

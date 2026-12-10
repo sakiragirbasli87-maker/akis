@@ -202,6 +202,24 @@ function Num({ v, fmt = (x) => x }) {
 const Glyph = ({ size = 14, color = "#fff" }) => (
   <svg width={size} height={size} viewBox="0 0 14 14"><rect x="1.5" y="2.5" width="11" height="10" rx="2.2" fill="none" stroke={color} strokeWidth="1.5" /><path d="M1.5 5.6h11M4.5 1.2v2.6M9.5 1.2v2.6" stroke={color} strokeWidth="1.5" strokeLinecap="round" /><circle cx="7" cy="9" r="1.4" fill={color} /></svg>
 );
+
+/* Akış logosu (Akan Kareler) */
+function AppLogo({ size = 48 }) {
+  const id = "al" + React.useId().replace(/:/g, "");
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ display: "block" }}>
+      <defs><linearGradient id={`${id}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a3a44"/><stop offset="1" stopColor="#111115"/></linearGradient>
+<radialGradient id={`${id}g`} cx="0.3" cy="0.9" r="0.8"><stop offset="0" stopColor="#0A84FF" stopOpacity="0.45"/><stop offset="1" stopColor="#0A84FF" stopOpacity="0"/></radialGradient></defs><rect width="100" height="100" rx="22.5" fill={`url(#${id}b)`}/><rect width="100" height="100" rx="22.5" fill={`url(#${id}g)`}/>
+
+<rect x="14.5" y="43" width="14" height="14" rx="4" fill="#0A84FF" opacity="0.55"/>
+<rect x="33.5" y="43" width="14" height="14" rx="4" fill="#0A84FF"/>
+<rect x="52.5" y="43" width="14" height="14" rx="4" fill="#FF9F0A"/>
+<line x1="69" y1="35" x2="69" y2="65" stroke="#FF453A" strokeWidth="2" strokeLinecap="round"/>
+<circle cx="69" cy="34" r="2.4" fill="#FF453A"/>
+<rect x="72.5" y="44" width="12" height="12" rx="3.2" fill="#24242b" stroke="#30D158" strokeWidth="2.6"/>
+    </svg>
+  );
+}
 const Lights = ({ onClose, onMin, onZoom }) => (
   <div className="lights">
     <button className="light r" onClick={onClose} aria-label="Kapat"><svg width="6" height="6" viewBox="0 0 6 6"><path d="M.8.8l4.4 4.4M5.2.8L.8 5.2" stroke="#4d0000" strokeWidth="1.2" /></svg></button>

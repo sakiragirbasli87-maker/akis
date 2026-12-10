@@ -359,12 +359,12 @@ function App() {
           {sheet && <TaskSheet init={sheet} lists={lists} close={() => setSheet(null)} onSave={saveSheet} onDelete={(id) => { act.remove(tasks.filter((x) => x.id === id)); setSheet(null); }} />}
         </main>
       </div>
-      {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon"><Glyph size={24} /></div><span className="run" /></button></div>}
+      {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon logo"><AppLogo size={48} /></div><span className="run" /></button></div>}
       {acctOpen && <AccountSheet close={() => setAcctOpen(false)} avail={sync.avail} notify={notify} />}
       {spot && <Spotlight close={() => setSpot(false)} tasks={tasks} lists={lists} go={go} act={act} />}
       {note && (
         <div className="notif" role="status" key={note.id}>
-          <div className="nicon" data-k={note.kind}>{note.kind === "err" ? <LuTriangleAlert size={17} /> : note.kind === "ok" ? <LuCheck size={18} strokeWidth={2.6} /> : note.kind === "bell" ? <LuBell size={17} /> : <Glyph size={18} />}</div>
+          <div className="nicon" data-k={note.kind}>{note.kind === "err" ? <LuTriangleAlert size={17} /> : note.kind === "ok" ? <LuCheck size={18} strokeWidth={2.6} /> : note.kind === "bell" ? <LuBell size={17} /> : <AppLogo size={34} />}</div>
           <div style={{ minWidth: 0, flex: 1 }}><b>{note.title}</b><span>{note.m}</span></div>
           {note.action ? <button className="btn" onClick={() => { note.action.run(); setNote(null); }}>{note.action.label}</button> : <small>şimdi</small>}
           <div className="ntimer" style={{ animationDuration: note.action ? "6s" : "3.2s" }} />

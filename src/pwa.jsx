@@ -43,17 +43,17 @@ function InstallCard({ pwa, compact }) {
     <div className="fr"><div className="appi" style={{ background: "linear-gradient(160deg,#4cd964,#22a447)" }}><LuCheck size={16} strokeWidth={3} /></div><div className="l">Akış uygulama olarak kurulu<small>Ana ekrandan açıyorsun; internet yokken de çalışır.</small></div></div>
   );
   if (pwa.canInstall) return (
-    <div className="fr"><img className="appimg" src="icons/icon-192.png" alt="" /><div className="l">Akış'ı uygulama olarak yükle<small>Ana ekrandan tam ekran açılır, internet yokken de çalışır.</small></div><button className="btn pri" onClick={pwa.install}><LuDownload size={12} />Yükle</button></div>
+    <div className="fr"><div className="appimg"><AppLogo size={36} /></div><div className="l">Akış'ı uygulama olarak yükle<small>Ana ekrandan tam ekran açılır, internet yokken de çalışır.</small></div><button className="btn pri" onClick={pwa.install}><LuDownload size={12} />Yükle</button></div>
   );
   if (pwa.ios) return (
-    <div className="fr ios-steps"><img className="appimg" src="icons/icon-192.png" alt="" />
+    <div className="fr ios-steps"><div className="appimg"><AppLogo size={36} /></div>
       <div className="l">iPhone'da ana ekrana ekle
         <small>Safari'de alttaki <b>Paylaş</b> <LuShare size={11} style={{ verticalAlign: -1 }} /> düğmesine bas, <b>Ana Ekrana Ekle</b>'yi seç, sonra <b>Ekle</b>.</small>
       </div>
     </div>
   );
   return compact ? null : (
-    <div className="fr"><img className="appimg" src="icons/icon-192.png" alt="" /><div className="l">Uygulama olarak yükle<small>Tarayıcının menüsünden “Ana ekrana ekle” ya da “Uygulamayı yükle”yi seç. Bu seçenek GitHub'daki Akış'ta görünür.</small></div></div>
+    <div className="fr"><div className="appimg"><AppLogo size={36} /></div><div className="l">Uygulama olarak yükle<small>Tarayıcının menüsünden “Ana ekrana ekle” ya da “Uygulamayı yükle”yi seç. Bu seçenek GitHub'daki Akış'ta görünür.</small></div></div>
   );
 }
 
