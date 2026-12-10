@@ -1,0 +1,17 @@
+# Akış
+
+Türkçe, macOS tarzında kişisel ajanda ve planlayıcı. Tek bir `index.html` dosyası; kurulum gerektirmez.
+
+**Canlı:** https://sakiragirbasli87-maker.github.io/akis/
+
+## Özellikler
+- **Bugün:** günün akış şeridi (kayan kareler, şimdiki planın etrafında dönen çerçeve), sıradaki planlar, görev tablosu
+- **Doğal dille ekleme:** “yarın 14:00 diş hekimi 45 dk #iş acil”
+- **Takvim:** hafta / ay görünümü, sürükle-bırak, süreyi kenardan uzatma, Türkiye resmî tatilleri
+- **Görevler:** listeler, öncelik (Acil · Yüksek · Normal · Düşük), tekrarlayan görevler
+- **Alışkanlıklar**, **Verimlilik** (etkinlik haritası, istatistikler), **Günlük notlar**
+- Açık / koyu görünüm, vurgu rengi, klavye kısayolları (⌘K, ⌘N, ⌘Z, ⌘1–8)
+
+Veriler yalnızca kullandığın tarayıcıda (localStorage) saklanır. Ayarlar'dan yedek alıp geri yükleyebilirsin.
+
+`src/` klasöründe React kaynak kodu ve stiller var; `index.html` bunların derlenmiş, tek dosyalık hâlidir.

@@ -1,0 +1,343 @@
+/* ═════════ SIDEBAR ═════════ */
+function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists, setOpenLists, lights, notify }) {
+  const [view, sub] = route.split(":");
+  const t = today();
+  const box = useRef(null);
+  const [act, setAct] = useState(null);
+  const [hov, setHov] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [ctx, setCtx] = useState(null);
+  const measure = useCallback(() => {
+    const el = box.current?.querySelector(".row.on");
+    if (!el || el.closest(".tree.closed")) { setAct(null); return; }
+    setAct({ top: el.offsetTop, h: el.offsetHeight });
+  }, []);
+  useLayoutEffect(measure, [route, openLists, lists, adding, measure]);
+  useEffect(() => { const x = setTimeout(measure, 400); return () => clearTimeout(x); }, [openLists, measure]);
+  useEffect(() => { addEventListener("resize", measure); return () => removeEventListener("resize", measure); }, [measure]);
+  useEffect(() => { if (!ctx) return; const off = () => setCtx(null); addEventListener("pointerdown", off); return () => removeEventListener("pointerdown", off); }, [ctx]);
+  const over = (e) => { const el = e.target.closest?.(".row"); if (el && box.current.contains(el) && !el.closest(".tree.closed")) setHov({ top: el.offsetTop, h: el.offsetHeight }); };
+  const nm = nowMin();
+  const todayLeft = tasks.filter((x) => x.date === t && !x.done).length;
+  const late = tasks.filter((x) => status(x, t, nm) === "m").length;
+  const open = tasks.filter((x) => !x.done).length;
+  const hDone = habits.filter((h) => h.log[t]).length;
+  const row = (k, delay, badge, on = view === k && !sub) => {
+    const V = VIEWS[k], I = V.icon;
+    return <button key={k} className={`row rise ${on ? "on" : ""}`} style={dly(delay)} onClick={() => go(k)}><I size={16} strokeWidth={1.8} /><span>{V.label}</span>{badge}</button>;
+  };
+  return (
+    <aside className="side">
+      {lights}
+      <div className="side-in" ref={box} onMouseOver={over} onMouseLeave={() => setHov(null)}>
+        {hov && <div className="pill hov" style={{ top: hov.top, height: hov.h }} />}
+        {act && <div className="pill act" style={{ top: act.top, height: act.h }} />}
+        <div className="sec rise" style={dly(0.3)}>Akış</div>
+        {row("bugun", 0.35, <span className="badge">{late > 0 && <span className="bdg warn" title="Geciken"><Num v={late} /></span>}<Num v={todayLeft} /></span>)}
+        {row("takvim", 0.4, <span className="badge cal-badge">{pd(t).getDate()}</span>)}
+        {row("gorevler", 0.45, <span className="badge"><Num v={open} /></span>, view === "gorevler" && !sub)}
+        {row("aliskanliklar", 0.5, <span className="badge"><Num v={hDone} />/{habits.length}</span>)}
+        {row("verimlilik", 0.52, <span className="badge"><Num v={counts[t] || 0} /></span>)}
+        {row("notlar", 0.55)}
+        <div className="sec rise" style={dly(0.6)}>
+          <span>Listeler</span>
+          <button className="sec-add" onClick={() => { setOpenLists(true); setAdding(true); }} aria-label="Yeni liste"><LuPlus size={13} /></button>
+          <button className={openLists ? "" : "closed"} onClick={() => setOpenLists((o) => !o)} aria-expanded={openLists} aria-label="Göster/Gizle"><LuChevronDown size={13} /></button>
+        </div>
+        <div className={`tree ${openLists ? "" : "closed"}`} onTransitionEnd={measure}>
+          <div>
+            {lists.map((l, i) => (
+              <button key={l.id} className={`row rise ${view === "gorevler" && sub === l.id ? "on" : ""}`} style={dly(0.65 + i * 0.05)} onClick={() => go("gorevler:" + l.id)}
+                onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, l }); }}>
+                <span className="ldot" style={{ background: l.color }} /><span>{l.name}</span><span className="badge"><Num v={tasks.filter((x) => x.list === l.id && !x.done).length} /></span>
+              </button>
+            ))}
+            {adding && (
+              <div className="row newlist">
+                <span className="ldot" style={{ background: LIST_COLORS[lists.length % LIST_COLORS.length] }} />
+                <input autoFocus placeholder="Liste adı" onBlur={() => setAdding(false)} onKeyDown={(e) => {
+                  if (e.key === "Escape") setAdding(false);
+                  if (e.key === "Enter" && e.target.value.trim()) { const name = e.target.value.trim(); const id = lower(name).replace(/[^a-z0-9çğıöşü]+/g, "-") + "-" + uid().slice(-3); setLists((ls) => [...ls, { id, name, color: LIST_COLORS[ls.length % LIST_COLORS.length] }]); setAdding(false); go("gorevler:" + id); }
+                }} />
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="side-foot">
+          {row("ipuclari", 0.9)}
+          {row("ayarlar", 0.95)}
+          <div className="me rise" style={dly(1.05)}>
+            <div className="av">MH</div>
+            <div style={{ minWidth: 0, lineHeight: 1.25 }}><div style={{ fontWeight: 600 }}>Mira Halden</div><div style={{ fontSize: 11, color: "var(--tx2)", whiteSpace: "nowrap" }}>Kişisel Planlayıcı</div></div>
+          </div>
+        </div>
+      </div>
+      {ctx && <MenuList cls="ctx" style={{ left: Math.min(ctx.x, innerWidth - 220), top: ctx.y }} close={() => setCtx(null)} items={[
+        ...LIST_COLORS.slice(0, 6).map((c) => ({ label: <><span className="dot" style={{ background: c, width: 10, height: 10 }} />{c === ctx.l.color ? "Geçerli renk" : "Bu renge boya"}</>, run: () => setLists((ls) => ls.map((x) => (x.id === ctx.l.id ? { ...x, color: c } : x))) })),
+        { sep: true },
+        { label: "Listeyi Sil", danger: true, disabled: lists.length <= 1 || tasks.some((x) => x.list === ctx.l.id && !x.done), run: () => { setLists((ls) => ls.filter((x) => x.id !== ctx.l.id)); notify(`“${ctx.l.name}” listesi silindi`); if (sub === ctx.l.id) go("gorevler"); } },
+      ]} />}
+    </aside>
+  );
+}
+
+/* ═════════ APP ═════════ */
+const readHash = () => { const h = location.hash.slice(1); return VIEWS[h.split(":")[0]] ? h : "bugun"; };
+const useClock = () => {
+  const f = () => { const d = new Date(); return `${GUN[(d.getDay() + 6) % 7]} ${d.getDate()} ${AY[d.getMonth()]} ${hhmm(d)}`; };
+  const [c, setC] = useState(f);
+  useEffect(() => { const t = setInterval(() => setC(f()), 15e3); return () => clearInterval(t); }, []);
+  return c;
+};
+const useSystemDark = () => {
+  const q = () => { try { return matchMedia("(prefers-color-scheme: dark)").matches; } catch { return true; } };
+  const [d, setD] = useState(q);
+  useEffect(() => { try { const m = matchMedia("(prefers-color-scheme: dark)"); const f = () => setD(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); } catch {} }, []);
+  return d;
+};
+const nextRepeat = (x) => {
+  if (!x.date || x.repeat === "none") return null;
+  let d = addDays(x.date, x.repeat === "weekly" ? 7 : 1);
+  if (x.repeat === "weekdays") while (dow(d) >= 5) d = addDays(d, 1);
+  return d;
+};
+function sampleHistory() {
+  const h = {}, t = today();
+  for (let i = 1; i < 480; i++) { const d = addDays(t, -i), v = hash(Math.floor(pd(d).getTime() / 864e5), 7, 3); const n = v < 0.62 ? 0 : v < 0.78 ? 1 + (v * 100 % 2 | 0) : v < 0.9 ? 3 + (v * 100 % 2 | 0) : v < 0.97 ? 5 + (v * 100 % 3 | 0) : 8 + (v * 100 % 4 | 0); if (n) h[d] = n; }
+  return h;
+}
+
+function App() {
+  const [hist, setHist] = useState({ list: [readHash()], i: 0, dir: 1 });
+  const route = hist.list[hist.i];
+  const [view, sub] = route.split(":");
+  const [tasks, setTasks] = usePersist("tasks", seedTasks);
+  useEffect(() => { if (tasks.some((t) => t.prio > 2)) setTasks((ts) => ts.map((t) => (t.prio > 2 ? { ...t, prio: 2 } : t))); }, []);
+  const [lists, setLists] = usePersist("lists", LISTS0);
+  const [habits, setHabits] = usePersist("habits", seedHabits);
+  const [notes, setNotes] = usePersist("notes", () => ({ [today()]: "Sabah koşusu iyi geçti. Öğleden sonraki sunum için son slaytları gözden geçir.\n\n— Haftaya: diş hekimi, atölye." }));
+  const [sample, setSample] = usePersist("sample", sampleHistory);
+  const [openLists, setOpenLists] = usePersist("openLists", true);
+  const [side, setSide] = usePersist("side", true);
+  const [zoom, setZoom] = usePersist("zoom", false);
+  const [calMode, setCalMode] = usePersist("calMode", "hafta");
+  const [prefs, setPrefs] = usePersist("prefs", { theme: "dark", accent: "#0A84FF", motion: true, remind: true, lead: 10 });
+  const [focus, setFocus] = useState(today());
+  const [noteDay, setNoteDay] = useState(null);
+  const [min, setMin] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [spot, setSpot] = useState(false);
+  const [sheet, setSheet] = useState(null);
+  const [note, setNote] = useState(null);
+  const [settled, setSettled] = useState(false);
+  const undo = useRef([]);
+  const sysDark = useSystemDark();
+  const clock = useClock();
+  const dark = prefs.theme === "auto" ? sysDark : prefs.theme === "dark";
+  const nRef = useRef();
+  const st = useRef({});
+  st.current = { tasks, prefs };
+
+  const notify = useCallback((m, action, kind = "app", title = "Akış") => {
+    setNote({ m, action, kind, title, id: Date.now() });
+    clearTimeout(nRef.current); nRef.current = setTimeout(() => setNote(null), action ? 6000 : 3200);
+  }, []);
+  const nav = useCallback((key) => {
+    setHist((h) => {
+      if (h.list[h.i] === key) return h;
+      const list = [...h.list.slice(0, h.i + 1), key];
+      const a = ORDER.indexOf(h.list[h.i].split(":")[0]), b = ORDER.indexOf(key.split(":")[0]);
+      return { list, i: list.length - 1, dir: b >= a ? 1 : -1 };
+    });
+    setDrawer(false);
+    try { history.replaceState(null, "", key === "bugun" ? location.pathname + location.search : "#" + key.split(":")[0]); } catch {}
+  }, []);
+  const go = (v) => nav(v);
+  const back = () => setHist((h) => ({ ...h, i: Math.max(0, h.i - 1), dir: -1 }));
+  const fwd = () => setHist((h) => ({ ...h, i: Math.min(h.list.length - 1, h.i + 1), dir: 1 }));
+
+  /* ── task actions ── */
+  const pushUndo = (label, prev) => undo.current.push({ label, prev });
+  const restore = () => { const u = undo.current.pop(); if (!u) return; setTasks(u.prev); notify(`Geri alındı: ${u.label}`, null, "ok"); };
+  const act = {
+    add: (p) => {
+      const x = { id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", note: p.note || "", done: false, doneAt: null };
+      setTasks((ts) => [...ts, x]);
+      notify(`Eklendi: ${x.title}`, { label: "Düzenle", run: () => setSheet({ ...x }) }, "ok", x.date ? `${dayLabel(x.date, true)}${x.time ? " · " + x.time : ""}` : "Tarihsiz");
+    },
+    create: (pre = {}) => setSheet({ date: today(), ...pre }),
+    edit: (id) => { const x = st.current.tasks.find((y) => y.id === id); if (x) setSheet({ ...x }); },
+    update: (id, patch, msg) => {
+      const prev = st.current.tasks;
+      setTasks((ts) => ts.map((x) => (x.id === id ? { ...x, ...patch, seed: false } : x)));
+      if (msg) { pushUndo("taşıma", prev); notify(msg, { label: "Geri Al", run: restore }); }
+    },
+    toggle: (id) => {
+      const prev = st.current.tasks;
+      const x = prev.find((y) => y.id === id); if (!x) return;
+      const done = !x.done;
+      let next = prev.map((y) => (y.id === id ? { ...y, done, doneAt: done ? Date.now() : null, seed: false } : y));
+      const nd = done && nextRepeat(x);
+      if (nd && !prev.some((y) => y.title === x.title && y.date === nd && y.list === x.list)) next = [...next, { ...x, id: uid(), date: nd, done: false, doneAt: null, seed: false }];
+      setTasks(next);
+      if (done) { navigator.vibrate?.(10); notify(nd ? `Tamamlandı · sonraki: ${dayLabel(nd, true)}` : "Tamamlandı", { label: "Geri Al", run: () => { setTasks(prev); } }, "ok", x.title); }
+    },
+    postpone: (list) => {
+      const prev = st.current.tasks, ids = new Set(list.map((x) => x.id));
+      setTasks((ts) => ts.map((x) => (ids.has(x.id) ? { ...x, date: addDays(x.date && x.date > today() ? x.date : today(), 1), seed: false } : x)));
+      pushUndo("erteleme", prev);
+      notify(list.length > 1 ? `${list.length} görev yarına ertelendi` : `“${list[0].title}” yarına ertelendi`, { label: "Geri Al", run: restore });
+    },
+    dup: (list) => {
+      const copies = list.map((x) => ({ ...x, id: uid(), title: x.title + " (kopya)", done: false, doneAt: null, seed: false }));
+      setTasks((ts) => [...ts, ...copies]);
+      notify(list.length > 1 ? `${list.length} görev çoğaltıldı` : `“${list[0].title}” çoğaltıldı`, null, "ok");
+    },
+    remove: (list) => {
+      if (!list.length) return;
+      const prev = st.current.tasks, ids = new Set(list.map((x) => x.id));
+      setTasks((ts) => ts.filter((x) => !ids.has(x.id)));
+      pushUndo("silme", prev); navigator.vibrate?.(12);
+      notify(list.length > 1 ? `${list.length} görev silindi` : `“${list[0].title}” silindi`, { label: "Geri Al", run: restore });
+    },
+  };
+  const saveSheet = (f) => {
+    if (f.id) {
+      const prev = st.current.tasks;
+      setTasks((ts) => ts.map((x) => (x.id === f.id ? { ...x, ...f, dur: f.time ? f.dur || 30 : 0, seed: false } : x)));
+      pushUndo("düzenleme", prev);
+      notify("Değişiklikler kaydedildi", { label: "Geri Al", run: restore }, "ok", f.title);
+    } else act.add({ ...f, dur: f.time ? f.dur : 0 });
+    setSheet(null);
+  };
+
+  /* ── productivity counts: sample history + real completions + habits ── */
+  const counts = useMemo(() => {
+    const c = { ...(sample || {}) };
+    tasks.forEach((x) => { if (x.done && x.doneAt) { const d = ymd(new Date(x.doneAt)); c[d] = (c[d] || 0) + 1; } });
+    habits.forEach((h) => Object.keys(h.log).forEach((d) => h.log[d] && (c[d] = (c[d] || 0) + 1)));
+    return c;
+  }, [tasks, habits, sample]);
+
+  /* ── reminders (while the page is open) ── */
+  const fired = useRef(new Set());
+  useEffect(() => {
+    const tick = () => {
+      const S = st.current; if (!S.prefs.remind) return;
+      const t = today(), nm = nowMin();
+      for (const x of S.tasks) {
+        if (x.done || x.date !== t || !x.time) continue;
+        const s = hm(x.time), lead = S.prefs.lead || 10;
+        const k1 = x.id + "@lead", k2 = x.id + "@start";
+        if (nm >= s - lead && nm < s && !fired.current.has(k1)) { fired.current.add(k1); notify(`${s - nm} dk sonra başlıyor · ${x.time}`, { label: "Ertele", run: () => act.postpone([x]) }, "bell", x.title); break; }
+        if (nm >= s && nm < s + 2 && !fired.current.has(k2)) { fired.current.add(k2); fired.current.add(k1); notify(`Şimdi başlıyor · ${relMin(x.dur)}`, { label: "Tamamla", run: () => act.toggle(x.id) }, "bell", x.title); break; }
+      }
+    };
+    // tasks already started at load shouldn't fire
+    const nm = nowMin(), t = today();
+    st.current.tasks.forEach((x) => { if (x.date === t && x.time && hm(x.time) <= nm) { fired.current.add(x.id + "@lead"); fired.current.add(x.id + "@start"); } });
+    const iv = setInterval(tick, 10000); const first = setTimeout(tick, 4500);
+    return () => { clearInterval(iv); clearTimeout(first); };
+  }, []);
+
+  /* ── data tools ── */
+  const clearSample = () => { const prev = tasks; setTasks((ts) => ts.filter((x) => !x.seed)); setSample({}); pushUndo("örnek verileri temizleme", prev); notify("Örnek veriler temizlendi", { label: "Geri Al", run: () => { setTasks(prev); setSample(sampleHistory()); } }); };
+  const exportData = async () => { const json = JSON.stringify({ v: 1, tasks, lists, habits, notes }); try { await navigator.clipboard.writeText(json); notify("Yedek panoya kopyalandı", null, "ok"); } catch { notify("Panoya kopyalanamadı"); } };
+  const importData = (txt) => { try { const d = JSON.parse(txt); if (!Array.isArray(d.tasks)) throw 0; setTasks(d.tasks); d.lists && setLists(d.lists); d.habits && setHabits(d.habits); d.notes && setNotes(d.notes); setSample({}); notify("Yedek geri yüklendi", null, "ok"); return true; } catch { notify("Bu metin geçerli bir yedek değil", null, "err"); return false; } };
+  const resetAll = () => { const prev = { tasks, lists, habits, notes }; setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); } }); };
+  const refresh = () => { setFocus(today()); notify("Güncellendi", null, "ok"); };
+
+  useEffect(() => {
+    const onK = (e) => {
+      const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+      const typing = /input|textarea|select/i.test(e.target.tagName);
+      if (mod && k === "k") { e.preventDefault(); setSpot((s) => !s); }
+      else if (mod && k === "n") { e.preventDefault(); act.create(); }
+      else if (mod && k === ",") { e.preventDefault(); go("ayarlar"); }
+      else if (mod && e.key === "[") { e.preventDefault(); back(); }
+      else if (mod && e.key === "]") { e.preventDefault(); fwd(); }
+      else if (mod && k === "z" && !typing) { e.preventDefault(); restore(); }
+      else if (mod && /^[1-8]$/.test(e.key)) { e.preventDefault(); go(ORDER[+e.key - 1]); }
+      else if (e.key === "Escape") { setSpot(false); setSheet(null); setDrawer(false); }
+    };
+    addEventListener("keydown", onK);
+    const onH = () => nav(readHash());
+    addEventListener("hashchange", onH);
+    const t = setTimeout(() => setSettled(true), 3500);
+    const pm = (e) => {
+      if (e.pointerType !== "mouse") return;
+      const b = e.target.closest?.(".box"); if (!b) return;
+      const r = b.getBoundingClientRect();
+      b.style.setProperty("--mx", `${e.clientX - r.left}px`); b.style.setProperty("--my", `${e.clientY - r.top}px`);
+    };
+    addEventListener("pointermove", pm, { passive: true });
+    return () => { removeEventListener("keydown", onK); removeEventListener("hashchange", onH); removeEventListener("pointermove", pm); clearTimeout(t); };
+  }, []);
+
+  const menus = [
+    { label: "Akış", items: [{ label: "Akış Hakkında", run: () => notify("Akış · Sürüm 1.0") }, { sep: true }, { label: "Ayarlar…", k: "⌘,", run: () => go("ayarlar") }, { sep: true }, { label: "Akış'ı Gizle", k: "⌘H", run: () => setMin(true) }] },
+    { label: "Dosya", items: [{ label: "Yeni Plan", k: "⌘N", run: () => act.create() }, { label: "Bugüne Plan Ekle", run: () => act.create({ date: today() }) }, { sep: true }, { label: "Yedeği Kopyala", run: exportData }] },
+    { label: "Düzen", items: [{ label: "Geri Al", k: "⌘Z", disabled: !undo.current.length, run: restore }, { sep: true }, { label: "Ara…", k: "⌘K", run: () => setSpot(true) }] },
+    { label: "Görünüm", items: [{ label: "Hafta", check: view === "takvim" && calMode === "hafta", run: () => { setCalMode("hafta"); go("takvim"); } }, { label: "Ay", check: view === "takvim" && calMode === "ay", run: () => { setCalMode("ay"); go("takvim"); } }, { sep: true },
+      { label: side ? "Kenar Çubuğunu Gizle" : "Kenar Çubuğunu Göster", run: () => setSide((s) => !s) }, { sep: true },
+      { label: "Açık Görünüm", check: !dark, run: () => setPrefs({ ...prefs, theme: "light" }) }, { label: "Koyu Görünüm", check: dark, run: () => setPrefs({ ...prefs, theme: "dark" }) }] },
+    { label: "Git", items: [{ label: "Geri", k: "⌘[", disabled: hist.i === 0, run: back }, { label: "İleri", k: "⌘]", disabled: hist.i >= hist.list.length - 1, run: fwd }, { sep: true },
+      ...ORDER.slice(0, 6).map((k, i) => ({ label: VIEWS[k].label, k: `⌘${i + 1}`, check: view === k, run: () => go(k) }))] },
+    { label: "Pencere", items: [{ label: "Küçült", k: "⌘M", run: () => setMin(true) }, { label: zoom ? "Önceki Boyuta Dön" : "Büyüt", run: () => setZoom((z) => !z) }] },
+    { label: "Yardım", items: [{ label: "İpuçları", run: () => go("ipuclari") }, { label: "Klavye Kısayolları", run: () => notify("⌘K Ara/Ekle · ⌘N Yeni · ⌘Z Geri Al · ⌘1–8 Sayfalar") }] },
+  ];
+
+  const lights = <Lights onClose={() => setMin(true)} onMin={() => setMin(true)} onZoom={() => setZoom((z) => !z)} />;
+  const openDay = (d) => { setFocus(d); setCalMode("hafta"); go("takvim"); };
+  const page = {
+    bugun: <TodayPage tasks={tasks} lists={lists} act={act} go={go} counts={counts} openDay={openDay} />,
+    takvim: <CalendarPage tasks={tasks} lists={lists} act={act} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
+    gorevler: <TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
+    aliskanliklar: <HabitsPage habits={habits} setHabits={setHabits} notify={notify} />,
+    verimlilik: <ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} />,
+    notlar: <NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} />,
+    ipuclari: <Tips />,
+    ayarlar: <Settings prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} />,
+  }[view];
+  const V = VIEWS[view];
+  const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;
+  const subtitle = view === "bugun" ? `${pd(today()).getDate()} ${AY_L[pd(today()).getMonth()]} ${GUN_L[dow(today())]}` : view === "takvim" ? (calMode === "ay" ? "Ay görünümü" : "Hafta görünümü") : "Kişisel Planlayıcı";
+
+  return (
+    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""}`} style={{ "--acc": prefs.accent }}>
+      <MenuBar menus={menus} clock={clock} />
+      <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
+        <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habits} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} />
+        <div className="scrim" onClick={() => setDrawer(false)} />
+        <main className="main">
+          <div className="toolbar">
+            {!side && <div className="hide-narrow" style={{ marginRight: 6 }}>{lights}</div>}
+            <button className="tb menu-btn" onClick={() => setDrawer(true)} aria-label="Menü"><LuMenu size={17} /></button>
+            <button className="tb hide-narrow" onClick={() => setSide((s) => !s)} aria-label="Kenar çubuğu"><LuPanelLeft size={16} /></button>
+            <button className="tb" onClick={back} disabled={hist.i === 0} aria-label="Geri"><LuChevronLeft size={18} /></button>
+            <button className="tb hide-narrow" onClick={fwd} disabled={hist.i >= hist.list.length - 1} aria-label="İleri"><LuChevronRight size={18} /></button>
+            <div className="ttl" key={title}><b>{title}</b><small>{subtitle}</small></div>
+            <div className="tb-right">
+              <button className="tb" onClick={() => act.create()} aria-label="Yeni plan" title="Yeni plan (⌘N)"><LuPlus size={18} /></button>
+              <button className="tsearch" onClick={() => setSpot(true)}><LuSearch size={14} /><span>Ara ya da ekle</span><span className="k hide-narrow">⌘K</span></button>
+            </div>
+          </div>
+          <Scroller key={view === "takvim" ? "takvim" : route} dir={hist.dir} onRefresh={refresh}>{page}</Scroller>
+          {sheet && <TaskSheet init={sheet} lists={lists} close={() => setSheet(null)} onSave={saveSheet} onDelete={(id) => { act.remove(tasks.filter((x) => x.id === id)); setSheet(null); }} />}
+        </main>
+      </div>
+      {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon"><Glyph size={24} /></div><span className="run" /></button></div>}
+      {spot && <Spotlight close={() => setSpot(false)} tasks={tasks} lists={lists} go={go} act={act} />}
+      {note && (
+        <div className="notif" role="status" key={note.id}>
+          <div className="nicon" data-k={note.kind}>{note.kind === "err" ? <LuTriangleAlert size={17} /> : note.kind === "ok" ? <LuCheck size={18} strokeWidth={2.6} /> : note.kind === "bell" ? <LuBell size={17} /> : <Glyph size={18} />}</div>
+          <div style={{ minWidth: 0, flex: 1 }}><b>{note.title}</b><span>{note.m}</span></div>
+          {note.action ? <button className="btn" onClick={() => { note.action.run(); setNote(null); }}>{note.action.label}</button> : <small>şimdi</small>}
+          <div className="ntimer" style={{ animationDuration: note.action ? "6s" : "3.2s" }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")).render(<App />);

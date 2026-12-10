@@ -1,0 +1,299 @@
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  LuSun, LuCalendar, LuListTodo, LuFlame, LuNotebookPen, LuList, LuLightbulb, LuSettings, LuCircleHelp,
+  LuPanelLeft, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck,
+  LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
+  LuCalendarDays, LuPartyPopper, LuActivity, LuCopy, LuDownload, LuUpload, LuPencil,
+} from "react-icons/lu";
+
+/* ───────── utils ───────── */
+const AY = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+const AY_L = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const GUN = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+const GUN_L = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+const hash = (a, b = 0, c = 0) => {
+  let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("plan:" + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("plan:" + k, JSON.stringify(v)); } catch {} },
+};
+const usePersist = (k, d) => {
+  const [v, setV] = useState(() => store.get(k, typeof d === "function" ? d() : d));
+  useEffect(() => store.set(k, v), [k, v]);
+  return [v, setV];
+};
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const pd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const today = () => ymd(new Date());
+const dow = (s) => (pd(s).getDay() + 6) % 7;
+const weekStart = (s) => addDays(s, -dow(s));
+const diffDays = (a, b) => Math.round((pd(b) - pd(a)) / 864e5);
+const hm = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+const mhm = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const hhmm = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const lower = (s) => s.toLocaleLowerCase("tr");
+const dly = (s) => ({ "--d": `${s}s` });
+const isTouch = () => { try { return matchMedia("(pointer:coarse)").matches; } catch { return false; } };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const dayLabel = (s, short) => {
+  const t = today(), n = diffDays(t, s);
+  if (n === 0) return "Bugün"; if (n === 1) return "Yarın"; if (n === -1) return "Dün";
+  const d = pd(s);
+  return short ? `${d.getDate()} ${AY[d.getMonth()]} ${GUN[dow(s)]}` : `${d.getDate()} ${AY_L[d.getMonth()]} ${GUN_L[dow(s)]}`;
+};
+const relMin = (m) => (m < 60 ? `${m} dk` : m % 60 ? `${Math.floor(m / 60)} sa ${m % 60} dk` : `${m / 60} sa`);
+
+/* ───────── Turkish official holidays (Diyanet takvimine göre dini bayramlar) ───────── */
+const HOL = (() => {
+  const h = {};
+  for (const y of [2025, 2026, 2027, 2028]) {
+    h[`${y}-01-01`] = "Yılbaşı";
+    h[`${y}-04-23`] = "Ulusal Egemenlik ve Çocuk Bayramı";
+    h[`${y}-05-01`] = "Emek ve Dayanışma Günü";
+    h[`${y}-05-19`] = "Atatürk'ü Anma, Gençlik ve Spor Bayramı";
+    h[`${y}-07-15`] = "Demokrasi ve Millî Birlik Günü";
+    h[`${y}-08-30`] = "Zafer Bayramı";
+    h[`${y}-10-28`] = "Cumhuriyet Bayramı Arifesi (yarım gün)";
+    h[`${y}-10-29`] = "Cumhuriyet Bayramı";
+  }
+  const rel = (arife, first, n, name) => {
+    h[arife] = `${name} Arifesi (yarım gün)`;
+    for (let i = 0; i < n; i++) { const k = addDays(first, i); h[k] = h[k] && !h[k].includes(name) ? `${name} ${i + 1}. Gün · ${h[k]}` : `${name} ${i + 1}. Gün`; }
+  };
+  rel("2026-03-19", "2026-03-20", 3, "Ramazan Bayramı");
+  rel("2026-05-26", "2026-05-27", 4, "Kurban Bayramı");
+  rel("2027-03-08", "2027-03-09", 3, "Ramazan Bayramı");
+  rel("2027-05-15", "2027-05-16", 4, "Kurban Bayramı");
+  return h;
+})();
+
+/* ───────── seed ───────── */
+const LISTS0 = [
+  { id: "kisisel", name: "Kişisel", color: "#0A84FF" },
+  { id: "is", name: "İş", color: "#FF9F0A" },
+  { id: "alisveris", name: "Alışveriş", color: "#30D158" },
+];
+function seedTasks() {
+  const t = today(), nm = nowMin();
+  const mk = (off, time, dur, title, list, extra = {}) => {
+    const date = off == null ? null : addDays(t, off);
+    const end = time ? hm(time) + dur : null;
+    const past = off != null && (off < 0 || (off === 0 && end != null && end < nm - 20));
+    return { id: uid() + title.length, title, date, time, dur, list, prio: 0, repeat: "none", note: "", done: past && hash(title.length, off + 9) < 0.85, doneAt: null, seed: true, ...extra };
+  };
+  const arr = [
+    mk(0, "08:30", 45, "Sabah koşusu", "kisisel", { repeat: "weekdays" }),
+    mk(0, "10:00", 30, "Ekip toplantısı", "is"),
+    mk(0, "11:30", 60, "Tasarım incelemesi", "is", { prio: 1 }),
+    mk(0, "13:00", 60, "Öğle yemeği · Deniz", "kisisel"),
+    mk(0, "15:00", 60, "Müşteri sunumu", "is", { prio: 2 }),
+    mk(0, "17:30", 30, "Market alışverişi", "alisveris"),
+    mk(0, "19:00", 60, "Spor salonu", "kisisel"),
+    mk(0, "21:30", 30, "Kitap · 30 sayfa", "kisisel", { repeat: "daily" }),
+    mk(0, null, 0, "Elektrik faturasını öde", "is", { prio: 2 }),
+    mk(0, null, 0, "Annemi ara", "kisisel"),
+    mk(1, "09:30", 60, "Haftalık planlama", "is"),
+    mk(1, "14:00", 45, "Diş hekimi", "kisisel", { prio: 1 }),
+    mk(1, null, 0, "Süt, ekmek, yumurta", "alisveris"),
+    mk(2, "11:00", 90, "Atölye çalışması", "is"),
+    mk(2, "20:00", 120, "Sinema", "kisisel"),
+    mk(3, "10:00", 30, "Bütçe gözden geçirme", "is"),
+    mk(4, "18:00", 60, "Arkadaşlarla yemek", "kisisel"),
+    mk(5, null, 0, "Kitaplığı düzenle", "kisisel"),
+    mk(-1, "16:00", 60, "Rapor taslağı", "is"),
+    mk(-1, null, 0, "Kargo gönder", "kisisel", { done: false }),
+    mk(-2, "09:00", 30, "Doktor randevusu al", "kisisel"),
+    mk(null, null, 0, "Yeni dil öğrenmeye başla", "kisisel"),
+    mk(null, null, 0, "Portfolyoyu güncelle", "is", { prio: 1 }),
+  ];
+  return arr.map((x) => (x.done ? { ...x, doneAt: x.date ? pd(x.date).getTime() + (x.time ? (hm(x.time) + x.dur) * 6e4 : 12 * 36e5) : Date.now() } : x));
+}
+function seedHabits() {
+  const t = today();
+  const mk = (name, color, rate, k) => {
+    const log = {};
+    for (let i = 1; i < 120; i++) if (hash(i, k, 3) < rate) log[addDays(t, -i)] = true;
+    return { id: uid() + k, name, color, log };
+  };
+  return [mk("8 bardak su", "#64D2FF", 0.8, 1), mk("Kitap oku", "#BF5AF2", 0.65, 2), mk("Yürüyüş", "#30D158", 0.55, 3), mk("Meditasyon", "#FF9F0A", 0.4, 4)];
+}
+const LVL = ["var(--cell0)", "color-mix(in srgb, var(--acc) 30%, var(--cell0))", "color-mix(in srgb, var(--acc) 60%, var(--cell0))", "var(--acc)", "var(--l4)"];
+const ACCENTS = [["Mavi", "#0A84FF"], ["Mor", "#BF5AF2"], ["Pembe", "#FF375F"], ["Kırmızı", "#FF453A"], ["Turuncu", "#FF9F0A"], ["Sarı", "#E6B800"], ["Yeşil", "#30D158"], ["Grafit", "#8E8E93"]];
+const LIST_COLORS = ["#0A84FF", "#FF9F0A", "#30D158", "#BF5AF2", "#FF375F", "#64D2FF", "#E6B800", "#8E8E93"];
+
+/* ───────── task status ───────── */
+function status(t, nowD = today(), nm = nowMin()) {
+  if (t.done) return "d";
+  if (!t.date) return "u";
+  if (t.date < nowD) return "m";
+  if (t.date > nowD) return "u";
+  if (t.time) { const s = hm(t.time), e = s + (t.dur || 30); if (nm >= e) return "m"; if (nm >= s) return "r"; }
+  return "u";
+}
+const ST_LABEL = { d: "Tamamlandı", m: "Gecikti", r: "Şimdi", u: "Bekliyor" };
+const ST_COLOR = { d: "var(--acc)", m: "var(--orange)", r: "var(--green)", u: "var(--tx2)" };
+const sortTasks = (a, b) => (a.date || "9999").localeCompare(b.date || "9999") || (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time || "").localeCompare(b.time || "") || b.prio - a.prio;
+
+/* ───────── quick-add parser (Türkçe doğal dil) ───────── */
+const GUN_TOK = ["pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"];
+const AY_TOK = ["ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık"];
+function parseQuick(text, lists, defList) {
+  let s = " " + text + " ";
+  const out = { date: null, time: null, dur: null, list: defList, prio: 0, repeat: "none" };
+  const take = (re, fn) => { const m = s.match(re); if (m) { fn(m); s = s.replace(m[0], " "); } return !!m; };
+  const t = today();
+  take(/\s(!{1,3})(?=\s)/, (m) => (out.prio = m[1].length >= 2 ? 2 : 1));
+  take(/\s(acil)(?=\s)/i, () => (out.prio = 2));
+  take(/\s(önemli|yüksek)(?=\s)/i, () => (out.prio = Math.max(out.prio, 1)));
+  take(/\s(düşük|önemsiz)(?=\s)/i, () => (out.prio = -1));
+  take(/\s#(\S+)/, (m) => { const l = lists.find((x) => lower(x.name).startsWith(lower(m[1])) || x.id.startsWith(lower(m[1]))); if (l) out.list = l.id; });
+  take(/\sher\s+gün(?=\s)/i, () => (out.repeat = "daily"));
+  take(/\sher\s+hafta(?=\s)/i, () => (out.repeat = "weekly"));
+  take(/\shafta\s+içi(?=\s)/i, () => (out.repeat = "weekdays"));
+  take(/\s(\d+(?:[.,]\d)?)\s*(dk|dakika|saat|sa)(?=\s)(?!\s*\d)/i, (m) => { const v = parseFloat(m[1].replace(",", ".")); out.dur = /^(dk|dakika)$/i.test(m[2]) ? Math.round(v) : Math.round(v * 60); });
+  take(/\s(?:saat\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)(?:'?(?:de|da|te|ta))?(?=\s)/i, (m) => (out.time = `${pad(+m[1])}:${m[2]}`)) ||
+    take(/\ssaat\s*([01]?\d|2[0-3])(?:'?(?:de|da|te|ta))?(?=\s)/i, (m) => (out.time = `${pad(+m[1])}:00`));
+  take(/\s(bugün|bu\s+akşam|akşam)(?=\s)/i, (m) => { out.date = t; if (/akşam/i.test(m[1]) && !out.time) out.time = "19:00"; }) ||
+    take(/\s(yarın)(?=\s)/i, () => (out.date = addDays(t, 1))) ||
+    take(/\s(öbür\s+gün|ertesi\s+gün)(?=\s)/i, () => (out.date = addDays(t, 2))) ||
+    take(/\shaftaya(?=\s)/i, () => (out.date = addDays(t, 7))) ||
+    take(new RegExp(`\\s(\\d{1,2})\\s+(${AY_TOK.join("|")}|${AY.map(lower).join("|")})[a-zçğıöşü]*(?=\\s)`, "i"), (m) => {
+      const mi = AY_TOK.findIndex((a) => lower(m[2]).startsWith(a.slice(0, 3)));
+      let y = new Date().getFullYear(); let d = `${y}-${pad(mi + 1)}-${pad(+m[1])}`; if (d < t) d = `${y + 1}-${pad(mi + 1)}-${pad(+m[1])}`; out.date = d;
+    }) ||
+    take(/\s(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?(?=\s)/, (m) => {
+      const y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear(); out.date = `${y}-${pad(+m[2])}-${pad(+m[1])}`;
+    }) ||
+    take(new RegExp(`\\s(${GUN_TOK.join("|")})(?:\\s*günü)?(?=\\s)`, "i"), (m) => {
+      const i = GUN_TOK.indexOf(lower(m[1])); let n = (i - dow(t) + 7) % 7; out.date = addDays(t, n);
+    });
+  if (out.time && !out.date) out.date = t;
+  if (out.time && !out.dur) out.dur = 30;
+  out.title = s.replace(/\s+/g, " ").trim();
+  return out;
+}
+
+/* ───────── shared bits ───────── */
+function useNow(ms = 1000, on = true) {
+  const [n, setN] = useState(Date.now());
+  useEffect(() => { if (!on) return; const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms, on]);
+  return n;
+}
+function Num({ v, fmt = (x) => x }) {
+  const [shown, setShown] = useState(v);
+  const [bump, setBump] = useState(0);
+  const from = useRef(v);
+  useEffect(() => {
+    if (from.current === v) return;
+    const a = from.current, t0 = performance.now(); let raf;
+    const step = (t) => { const p = Math.min(1, (t - t0) / 550), e = 1 - Math.pow(1 - p, 3); setShown(a + (v - a) * e); if (p < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step); from.current = v; setBump((b) => b + 1);
+    return () => cancelAnimationFrame(raf);
+  }, [v]);
+  return <span className="num" key={bump}>{fmt(Math.round(shown))}</span>;
+}
+const Glyph = ({ size = 14, color = "#fff" }) => (
+  <svg width={size} height={size} viewBox="0 0 14 14"><rect x="1.5" y="2.5" width="11" height="10" rx="2.2" fill="none" stroke={color} strokeWidth="1.5" /><path d="M1.5 5.6h11M4.5 1.2v2.6M9.5 1.2v2.6" stroke={color} strokeWidth="1.5" strokeLinecap="round" /><circle cx="7" cy="9" r="1.4" fill={color} /></svg>
+);
+const Lights = ({ onClose, onMin, onZoom }) => (
+  <div className="lights">
+    <button className="light r" onClick={onClose} aria-label="Kapat"><svg width="6" height="6" viewBox="0 0 6 6"><path d="M.8.8l4.4 4.4M5.2.8L.8 5.2" stroke="#4d0000" strokeWidth="1.2" /></svg></button>
+    <button className="light y" onClick={onMin} aria-label="Küçült"><svg width="7" height="2" viewBox="0 0 7 2"><path d="M.5 1h6" stroke="#5a3a00" strokeWidth="1.3" /></svg></button>
+    <button className="light g" onClick={onZoom} aria-label="Büyüt"><svg width="6" height="6" viewBox="0 0 6 6"><path d="M.6 2.6V.6h2zM5.4 3.4v2h-2z" fill="#0a4a00" /></svg></button>
+  </div>
+);
+const ListIcon = ({ color, sm }) => (
+  <div className={`appi ${sm ? "sm" : ""}`} style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${color} 75%, #fff), ${color})` }}><LuList size={sm ? 12 : 16} strokeWidth={2.4} /></div>
+);
+const Check = ({ on, color = "var(--acc)", onClick, label }) => (
+  <button className={`ck ${on ? "on" : ""}`} style={{ "--cc": color }} onClick={(e) => { e.stopPropagation(); onClick?.(); }} aria-label={label || (on ? "Tamamlanmadı olarak işaretle" : "Tamamla")} aria-pressed={on}>
+    <LuCheck size={11} strokeWidth={3.6} />
+  </button>
+);
+/* öncelik: 2 Acil · 1 Yüksek · 0 Normal · -1 Düşük */
+const PRIOS = [
+  [2, "Acil", LuFlame, "var(--red)"],
+  [1, "Yüksek", LuTriangleAlert, "var(--orange)"],
+  [0, "Normal", LuFlag, "#0A84FF"],
+  [-1, "Düşük", LuFlag, "#8E8E93"],
+];
+const prioOf = (n) => PRIOS.find((p) => p[0] === Math.max(-1, Math.min(2, n || 0)));
+function Flame({ size = 12 }) {
+  const id = React.useId().replace(/:/g, "");
+  return (
+    <svg className="fire" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <defs>
+        <linearGradient id={`fo${id}`} x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#ff2d1a" /><stop offset=".55" stopColor="#ff6a13" /><stop offset="1" stopColor="#ffb020" /></linearGradient>
+        <linearGradient id={`fi${id}`} x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#fff3b0" /><stop offset="1" stopColor="#ffc93a" /></linearGradient>
+      </defs>
+      <path className="fo" fill={`url(#fo${id})`} d="M12.3 1.5c.6 3.1 2.6 4.6 4.4 6.9 1.6 2.1 2.6 4.4 2.3 7-.4 3.9-3.4 7-7.2 7-3.9 0-7-3-7.1-6.9-.1-2.6 1-4.7 2.6-6.6.3 1.7 1 2.9 2.2 3.6-.5-3.6.6-7 2.8-11z" />
+      <path className="fi" fill={`url(#fi${id})`} d="M12.2 11.2c1.5 1.5 3.1 3.3 2.9 5.6-.2 1.9-1.5 3.3-3.1 3.3s-3-1.3-3.1-3.1c-.1-1.5.7-2.7 1.6-3.7.1.9.5 1.6 1.2 2-.3-1.4 0-2.8.5-4.1z" />
+    </svg>
+  );
+}
+const PrioIcon = ({ n, size = 12 }) => { const [v, , I, c] = prioOf(n); if (v === 2) return <Flame size={size + 2} />; return <I size={size} strokeWidth={2.4} color={c} fill={v <= 0 ? c : "none"} fillOpacity={v <= 0 ? 0.25 : 0} />; };
+const Prio = ({ n }) => { const [, l] = prioOf(n); return <span className={`prio p${Math.max(-1, Math.min(2, n || 0))}`} title={`Öncelik: ${l}`}><PrioIcon n={n} size={12} /></span>; };
+
+function MenuList({ items, close, style, cls = "mbmenu" }) {
+  return (
+    <div className={cls} style={style} onMouseDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+      {items.map((it, i) => it.sep ? <hr key={i} /> : (
+        <button key={i} disabled={it.disabled} className={it.danger ? "danger" : ""} onClick={() => { close(); it.run && it.run(); }}>
+          {it.check && <LuCheck className="ck2" size={12} />}{it.label}{it.k && <span className="k">{it.k}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+function MenuBar({ menus, clock }) {
+  const [open, setOpen] = useState(null);
+  const refs = useRef({});
+  useEffect(() => { if (!open) return; const off = () => setOpen(null); addEventListener("mousedown", off); return () => removeEventListener("mousedown", off); }, [open]);
+  const pos = (k) => { const r = refs.current[k]?.getBoundingClientRect(); return r ? { left: r.left, top: 26 } : {}; };
+  return (
+    <div className="menubar">
+      {menus.map((m, i) => (
+        <button key={m.label} ref={(el) => (refs.current[m.label] = el)} className={`mb-item ${i === 0 ? "app" : ""} ${open === m.label ? "open" : ""}`}
+          onMouseDown={(e) => { e.stopPropagation(); setOpen(open === m.label ? null : m.label); }} onMouseEnter={() => open && setOpen(m.label)}>{m.label}</button>
+      ))}
+      {open && <MenuList items={menus.find((m) => m.label === open).items} close={() => setOpen(null)} style={pos(open)} />}
+      <div className="mb-right"><LuBell size={13} /><span>{clock}</span></div>
+    </div>
+  );
+}
+
+/* scroller with pull-to-refresh on touch */
+function Scroller({ children, onRefresh, dir, innerRef }) {
+  const ref = useRef(null);
+  const st = useRef(null);
+  const [pull, setPull] = useState(0);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (innerRef) innerRef.current = ref.current; });
+  const start = (e) => { if (ref.current.scrollTop <= 0 && !busy && !e.target.closest(".cal-body,.no-ptr")) st.current = e.touches[0].clientY; };
+  const move = (e) => {
+    if (st.current == null) return;
+    const dy = e.touches[0].clientY - st.current;
+    if (dy <= 0 || ref.current.scrollTop > 0) { setPull(0); return; }
+    const p = Math.min(100, dy * 0.45);
+    if (p >= 64 && pull < 64) navigator.vibrate?.(10);
+    setPull(p);
+  };
+  const end = () => {
+    st.current = null;
+    if (pull >= 64) { setBusy(true); setPull(56); onRefresh(); setTimeout(() => { setBusy(false); setPull(0); }, 800); } else setPull(0);
+  };
+  return (
+    <>
+      <div className={`ptr ${busy ? "busy" : ""}`} style={{ opacity: Math.min(1, pull / 50), transform: `translate(-50%, ${pull - 36}px) rotate(${busy ? 0 : pull * 4}deg)` }}><span /></div>
+      <div className="content page" ref={ref} style={{ "--dx": `${dir * 16}px`, transform: pull ? `translateY(${pull}px)` : undefined, transition: st.current != null ? "none" : "transform .35s cubic-bezier(.2,.8,.2,1)" }}
+        onTouchStart={start} onTouchMove={move} onTouchEnd={end}>{children}</div>
+    </>
+  );
+}
