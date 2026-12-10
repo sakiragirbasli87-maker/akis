@@ -314,7 +314,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni gÃ
   const k = kind ?? (noteFirst && !hinted ? "not" : null);
   const isNote = k === "not";
   const p = p0 && { ...p0, date: p0.date || date || null, ...ov, ...(k && !isNote ? { list: k } : {}) };
-  const NOTE = { id: "not", name: "Not", color: "#E6B800" };
+  const NOTE = { id: "not", name: "Not", color: "var(--red)" };
   const kinds = noteFirst ? [NOTE, ...lists] : [...lists, NOTE];
   const L = Object.fromEntries([...lists, NOTE].map((l) => [l.id, l]));
   const curK = isNote ? "not" : p?.list;
