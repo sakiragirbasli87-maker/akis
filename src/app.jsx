@@ -164,6 +164,7 @@ function App() {
     setNote({ m, action, kind, title, id: Date.now() });
     clearTimeout(nRef.current); nRef.current = setTimeout(() => setNote(null), action ? 6000 : 3200);
   }, []);
+  const pwa = usePWA(notify);
   /* ── bulut eşitleme ── */
   const bundle = useMemo(() => ({ tasks, lists, habits, notes }), [tasks, lists, habits, notes]);
   const applyCloud = useCallback((m) => { setTasks(m.tasks || []); m.lists?.length && setLists(m.lists); setHabits(m.habits || []); setNotes(m.notes || {}); }, []);
@@ -275,6 +276,7 @@ function App() {
   const resetAll = () => { const prev = { tasks, lists, habits, notes }; setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); } }); };
   const refresh = () => { setFocus(today()); notify("Güncellendi", null, "ok"); };
 
+  useEffect(() => { try { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#1b1b1d" : "#f6f6f6"); } catch {} }, [dark]);
   useEffect(() => {
     const onK = (e) => {
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
@@ -325,14 +327,14 @@ function App() {
     verimlilik: <ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} />,
     notlar: <NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} />,
     ipuclari: <Tips />,
-    ayarlar: <Settings acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} />,
+    ayarlar: <Settings pwa={pwa} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;
   const subtitle = view === "bugun" ? `${pd(today()).getDate()} ${AY_L[pd(today()).getMonth()]} ${GUN_L[dow(today())]}` : view === "takvim" ? (calMode === "ay" ? "Ay görünümü" : "Hafta görünümü") : "Kişisel Planlayıcı";
 
   return (
-    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""}`} style={{ "--acc": prefs.accent }}>
+    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""}`} style={{ "--acc": prefs.accent }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
         <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habits} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} />
@@ -351,6 +353,7 @@ function App() {
             </div>
           </div>
           <Scroller key={view === "takvim" ? "takvim" : route} dir={hist.dir} onRefresh={refresh}>{page}</Scroller>
+          <TabBar view={view} go={go} badge={tasks.filter((x) => x.date === today() && !x.done).length} />
           {sheet && <TaskSheet init={sheet} lists={lists} close={() => setSheet(null)} onSave={saveSheet} onDelete={(id) => { act.remove(tasks.filter((x) => x.id === id)); setSheet(null); }} />}
         </main>
       </div>

@@ -1,0 +1,26 @@
+{
+  "name": "Akış — Planlayıcı",
+  "short_name": "Akış",
+  "description": "Türkçe, macOS tarzı kişisel ajanda ve planlayıcı",
+  "lang": "tr",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#121214",
+  "theme_color": "#1b1b1d",
+  "categories": ["productivity", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Bugün", "url": "./#bugun", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Takvim", "url": "./#takvim", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Görevler", "url": "./#gorevler", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
