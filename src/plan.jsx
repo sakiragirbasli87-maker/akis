@@ -339,7 +339,7 @@ function fbLoad() {
       new Promise((_, rej) => setTimeout(() => rej(Object.assign(Error("timeout"), { code: "sdk/timeout" })), 9000)),
     ]);
     const app = initializeApp(FIREBASE);
-    return { auth, fs, a: auth.getAuth(app), db: fs.getFirestore(app) };
+    return { app, auth, fs, a: auth.getAuth(app), db: fs.getFirestore(app) };
   })().catch((e) => { fbP = null; throw Object.assign(e, { code: e.code || "sdk/unavailable" }); }));
 }
 const FB_MSG = {
@@ -351,6 +351,39 @@ const FB_MSG = {
   "auth/operation-not-allowed": "Bu giriş yöntemi Firebase projesinde açık değil.", "auth/popup-blocked": "Tarayıcı giriş penceresini engelledi.",
   "sdk/timeout": "Firebase yüklenemedi. Bu sayfada bulut eşitleme kullanılamıyor olabilir.", "sdk/unavailable": "Firebase yüklenemedi. Bu sayfada bulut eşitleme kullanılamıyor olabilir.",
   "permission-denied": "Firebase kuralları akis koleksiyonuna izin vermiyor.",
+};
+/* ── anlık bildirim (Web Push / FCM): sunucu tarafı Cloudflare Worker, görev saati gelince gönderir ── */
+// Firebase Console → Proje ayarları → Cloud Messaging → Web Push sertifikaları → anahtar çifti (açık anahtar, gizli değildir)
+const VAPID = "";
+const PUSH = "akisPush";
+const tokHash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return "t" + (h >>> 0).toString(36); };
+const msgLoad = () => fbImport(FB_SDK + "firebase-messaging.js");
+const pushApi = {
+  supported: async () => {
+    try { if (!VAPID || !("Notification" in window) || !canSW()) return false; const m = await msgLoad(); return await m.isSupported(); } catch { return false; }
+  },
+  perm: () => ("Notification" in window ? Notification.permission : "unsupported"),
+  enable: async (uid, ask) => {
+    if (Notification.permission !== "granted") {
+      if (!ask) return null;
+      if ((await Notification.requestPermission()) !== "granted") throw Object.assign(Error("Bildirim izni verilmedi. Tarayıcı ya da telefon ayarlarından Akış'a bildirim izni ver."), { code: "push/denied" });
+    }
+    const [{ app, fs, db }, m, reg] = await Promise.all([fbLoad(), msgLoad(), navigator.serviceWorker.ready]);
+    const token = await m.getToken(m.getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+    if (!token) throw Object.assign(Error("Bildirim anahtarı alınamadı."), { code: "push/token" });
+    const h = tokHash(token);
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Istanbul";
+    await fs.setDoc(fs.doc(db, PUSH, uid), { tokens: { [h]: { t: token, ua: navigator.userAgent.slice(0, 140), at: Date.now() } }, tz }, { merge: true });
+    store.set("pushTok", h);
+    return h;
+  },
+  disable: async (uid) => {
+    const [{ app, fs, db }, m] = await Promise.all([fbLoad(), msgLoad()]);
+    const h = store.get("pushTok", null);
+    try { await m.deleteToken(m.getMessaging(app)); } catch {}
+    if (h) await fs.updateDoc(fs.doc(db, PUSH, uid), { ["tokens." + h]: fs.deleteField() }).catch(() => {});
+    store.set("pushTok", null);
+  },
 };
 const fbErr = (e) => FB_MSG[e?.code] || e?.message || "İşlem tamamlanamadı.";
 const cloud = {
@@ -1408,7 +1441,7 @@ function Tips() {
   );
 }
 
-function Settings({ pwa, acct, prefs, setPrefs, clearSample, exportData, importData, resetAll }) {
+function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, importData, resetAll }) {
   const set = (k, v) => setPrefs({ ...prefs, [k]: v });
   const [imp, setImp] = useState(null);
   return (
@@ -1445,7 +1478,8 @@ function Settings({ pwa, acct, prefs, setPrefs, clearSample, exportData, importD
       </div>
       <h2 className="rise" style={dly(0.12)}>Hatırlatmalar</h2>
       <div className="box form rise" style={dly(0.14)}>
-        <div className="fr"><div className="l">Saatli planlardan önce haber ver<small>Sayfa açıkken, başlamadan önce ve başladığında bildirim gösterir</small></div><button className={`sw ${prefs.remind ? "on" : ""}`} aria-pressed={prefs.remind} onClick={() => set("remind", !prefs.remind)} /></div>
+        <div className="fr"><div className="l">Uygulama içi hatırlatma<small>Sayfa açıkken, başlamadan önce ve başladığında uyarı gösterir</small></div><button className={`sw ${prefs.remind ? "on" : ""}`} aria-pressed={prefs.remind} onClick={() => set("remind", !prefs.remind)} /></div>
+        <div className="fr"><div className="l">Uygulama kapalıyken de bildir<small>{!VAPID ? "Bildirim servisi kuruluyor; birazdan açılabilecek." : !push.user ? "Önce hesabınla giriş yap; bildirimler hesabına bağlı çalışır." : push.ios ? "iPhone'da önce Akış'ı ana ekrana ekle, oradan açıp bunu aç." : push.ok === false ? "Bu tarayıcı ya da sayfa anlık bildirimi desteklemiyor; GitHub'daki Akış'ı Chrome ile aç." : push.perm === "denied" ? "Bildirim izni kapalı; tarayıcı ya da telefon ayarlarından Akış'a izin ver." : "Görevin saati gelince telefonuna bildirim gelir, uygulama kapalı olsa bile."}</small></div><button className={`sw ${push.on ? "on" : ""}`} aria-pressed={push.on} disabled={!VAPID || push.busy || (push.user && push.ok === false)} onClick={() => push.set(!push.on)} /></div>
         <div className="fr"><div className="l">Ne kadar önce</div><div className="seg">{[5, 10, 15, 30].map((m) => <button key={m} className={prefs.lead === m ? "on" : ""} onClick={() => set("lead", m)}>{m} dk</button>)}</div></div>
       </div>
       <h2 className="rise" style={dly(0.16)}>Veriler</h2>
@@ -1837,6 +1871,36 @@ function App() {
     return () => { clearInterval(iv); clearTimeout(first); };
   }, []);
 
+  /* ── anlık bildirim: uygulama kapalıyken de görev saatinde haber ver ── */
+  const uidNow = sync.user?.uid;
+  const [pushOk, setPushOk] = useState(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  useEffect(() => { pushApi.supported().then(setPushOk); }, []);
+  useEffect(() => { if (prefs.push && uidNow && pushOk) pushApi.enable(uidNow, false).catch(() => {}); }, [uidNow, pushOk]);
+  const setPush = async (on) => {
+    if (!uidNow) { notify("Önce hesabınla giriş yap", { label: "Giriş Yap", run: () => setAcctOpen(true) }, "err"); return; }
+    setPushBusy(true);
+    try {
+      if (on) { await pushApi.enable(uidNow, true); setPrefs((p) => ({ ...p, push: true })); notify("Görev saati gelince bu cihaza bildirim gelecek", null, "ok", "Bildirimler açıldı"); }
+      else { await pushApi.disable(uidNow); setPrefs((p) => ({ ...p, push: false })); notify("Bu cihaza bildirim gönderilmeyecek", null, "ok", "Bildirimler kapatıldı"); }
+    } catch (e) { notify(fbErr(e), null, "err"); }
+    setPushBusy(false);
+  };
+  const push = { ok: pushOk, on: !!prefs.push && !!uidNow, busy: pushBusy, user: !!uidNow, perm: pushApi.perm(), set: setPush, ios: /iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone() };
+  // bildirimdeki "Tamamla" düğmesi
+  const pendingDone = useRef(null);
+  useEffect(() => {
+    try { const u = new URL(location.href); const id = u.searchParams.get("tamamla"); if (id) { pendingDone.current = id; u.searchParams.delete("tamamla"); history.replaceState(null, "", u.pathname + u.search + u.hash); } } catch {}
+    const onMsg = (e) => { if (e.data?.type === "tamamla" && e.data.id) { const x = st.current.tasks.find((y) => y.id === e.data.id); if (x) { if (!x.done) act.toggle(x.id); } else pendingDone.current = e.data.id; } };
+    navigator.serviceWorker?.addEventListener?.("message", onMsg);
+    return () => navigator.serviceWorker?.removeEventListener?.("message", onMsg);
+  }, []);
+  useEffect(() => {
+    const id = pendingDone.current; if (!id) return;
+    const x = tasks.find((y) => y.id === id); if (!x) return;
+    pendingDone.current = null; if (!x.done) act.toggle(id);
+  });
+
   /* ── data tools ── */
   const clearSample = () => { const prev = tasks; setTasks((ts) => ts.filter((x) => !x.seed)); setSample({}); pushUndo("örnek verileri temizleme", prev); notify("Örnek veriler temizlendi", { label: "Geri Al", run: () => { setTasks(prev); setSample(sampleHistory()); } }); };
   const exportData = async () => { const json = JSON.stringify({ v: 1, tasks, lists, habits, notes }); try { await navigator.clipboard.writeText(json); notify("Yedek panoya kopyalandı", null, "ok"); } catch { notify("Panoya kopyalanamadı"); } };
@@ -1897,7 +1961,7 @@ function App() {
     verimlilik: <ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} />,
     notlar: <NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} />,
     ipuclari: <Tips />,
-    ayarlar: <Settings pwa={pwa} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} />,
+    ayarlar: <Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;

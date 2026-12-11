@@ -787,7 +787,7 @@ function Tips() {
   );
 }
 
-function Settings({ pwa, acct, prefs, setPrefs, clearSample, exportData, importData, resetAll }) {
+function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, importData, resetAll }) {
   const set = (k, v) => setPrefs({ ...prefs, [k]: v });
   const [imp, setImp] = useState(null);
   return (
@@ -824,7 +824,8 @@ function Settings({ pwa, acct, prefs, setPrefs, clearSample, exportData, importD
       </div>
       <h2 className="rise" style={dly(0.12)}>Hatırlatmalar</h2>
       <div className="box form rise" style={dly(0.14)}>
-        <div className="fr"><div className="l">Saatli planlardan önce haber ver<small>Sayfa açıkken, başlamadan önce ve başladığında bildirim gösterir</small></div><button className={`sw ${prefs.remind ? "on" : ""}`} aria-pressed={prefs.remind} onClick={() => set("remind", !prefs.remind)} /></div>
+        <div className="fr"><div className="l">Uygulama içi hatırlatma<small>Sayfa açıkken, başlamadan önce ve başladığında uyarı gösterir</small></div><button className={`sw ${prefs.remind ? "on" : ""}`} aria-pressed={prefs.remind} onClick={() => set("remind", !prefs.remind)} /></div>
+        <div className="fr"><div className="l">Uygulama kapalıyken de bildir<small>{!VAPID ? "Bildirim servisi kuruluyor; birazdan açılabilecek." : !push.user ? "Önce hesabınla giriş yap; bildirimler hesabına bağlı çalışır." : push.ios ? "iPhone'da önce Akış'ı ana ekrana ekle, oradan açıp bunu aç." : push.ok === false ? "Bu tarayıcı ya da sayfa anlık bildirimi desteklemiyor; GitHub'daki Akış'ı Chrome ile aç." : push.perm === "denied" ? "Bildirim izni kapalı; tarayıcı ya da telefon ayarlarından Akış'a izin ver." : "Görevin saati gelince telefonuna bildirim gelir, uygulama kapalı olsa bile."}</small></div><button className={`sw ${push.on ? "on" : ""}`} aria-pressed={push.on} disabled={!VAPID || push.busy || (push.user && push.ok === false)} onClick={() => push.set(!push.on)} /></div>
         <div className="fr"><div className="l">Ne kadar önce</div><div className="seg">{[5, 10, 15, 30].map((m) => <button key={m} className={prefs.lead === m ? "on" : ""} onClick={() => set("lead", m)}>{m} dk</button>)}</div></div>
       </div>
       <h2 className="rise" style={dly(0.16)}>Veriler</h2>

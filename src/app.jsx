@@ -275,6 +275,36 @@ function App() {
     return () => { clearInterval(iv); clearTimeout(first); };
   }, []);
 
+  /* ── anlık bildirim: uygulama kapalıyken de görev saatinde haber ver ── */
+  const uidNow = sync.user?.uid;
+  const [pushOk, setPushOk] = useState(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  useEffect(() => { pushApi.supported().then(setPushOk); }, []);
+  useEffect(() => { if (prefs.push && uidNow && pushOk) pushApi.enable(uidNow, false).catch(() => {}); }, [uidNow, pushOk]);
+  const setPush = async (on) => {
+    if (!uidNow) { notify("Önce hesabınla giriş yap", { label: "Giriş Yap", run: () => setAcctOpen(true) }, "err"); return; }
+    setPushBusy(true);
+    try {
+      if (on) { await pushApi.enable(uidNow, true); setPrefs((p) => ({ ...p, push: true })); notify("Görev saati gelince bu cihaza bildirim gelecek", null, "ok", "Bildirimler açıldı"); }
+      else { await pushApi.disable(uidNow); setPrefs((p) => ({ ...p, push: false })); notify("Bu cihaza bildirim gönderilmeyecek", null, "ok", "Bildirimler kapatıldı"); }
+    } catch (e) { notify(fbErr(e), null, "err"); }
+    setPushBusy(false);
+  };
+  const push = { ok: pushOk, on: !!prefs.push && !!uidNow, busy: pushBusy, user: !!uidNow, perm: pushApi.perm(), set: setPush, ios: /iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone() };
+  // bildirimdeki "Tamamla" düğmesi
+  const pendingDone = useRef(null);
+  useEffect(() => {
+    try { const u = new URL(location.href); const id = u.searchParams.get("tamamla"); if (id) { pendingDone.current = id; u.searchParams.delete("tamamla"); history.replaceState(null, "", u.pathname + u.search + u.hash); } } catch {}
+    const onMsg = (e) => { if (e.data?.type === "tamamla" && e.data.id) { const x = st.current.tasks.find((y) => y.id === e.data.id); if (x) { if (!x.done) act.toggle(x.id); } else pendingDone.current = e.data.id; } };
+    navigator.serviceWorker?.addEventListener?.("message", onMsg);
+    return () => navigator.serviceWorker?.removeEventListener?.("message", onMsg);
+  }, []);
+  useEffect(() => {
+    const id = pendingDone.current; if (!id) return;
+    const x = tasks.find((y) => y.id === id); if (!x) return;
+    pendingDone.current = null; if (!x.done) act.toggle(id);
+  });
+
   /* ── data tools ── */
   const clearSample = () => { const prev = tasks; setTasks((ts) => ts.filter((x) => !x.seed)); setSample({}); pushUndo("örnek verileri temizleme", prev); notify("Örnek veriler temizlendi", { label: "Geri Al", run: () => { setTasks(prev); setSample(sampleHistory()); } }); };
   const exportData = async () => { const json = JSON.stringify({ v: 1, tasks, lists, habits, notes }); try { await navigator.clipboard.writeText(json); notify("Yedek panoya kopyalandı", null, "ok"); } catch { notify("Panoya kopyalanamadı"); } };
@@ -335,7 +365,7 @@ function App() {
     verimlilik: <ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} />,
     notlar: <NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} />,
     ipuclari: <Tips />,
-    ayarlar: <Settings pwa={pwa} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} />,
+    ayarlar: <Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;

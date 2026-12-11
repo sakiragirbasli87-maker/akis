@@ -21,7 +21,7 @@ function fbLoad() {
       new Promise((_, rej) => setTimeout(() => rej(Object.assign(Error("timeout"), { code: "sdk/timeout" })), 9000)),
     ]);
     const app = initializeApp(FIREBASE);
-    return { auth, fs, a: auth.getAuth(app), db: fs.getFirestore(app) };
+    return { app, auth, fs, a: auth.getAuth(app), db: fs.getFirestore(app) };
   })().catch((e) => { fbP = null; throw Object.assign(e, { code: e.code || "sdk/unavailable" }); }));
 }
 const FB_MSG = {
@@ -33,6 +33,39 @@ const FB_MSG = {
   "auth/operation-not-allowed": "Bu giriş yöntemi Firebase projesinde açık değil.", "auth/popup-blocked": "Tarayıcı giriş penceresini engelledi.",
   "sdk/timeout": "Firebase yüklenemedi. Bu sayfada bulut eşitleme kullanılamıyor olabilir.", "sdk/unavailable": "Firebase yüklenemedi. Bu sayfada bulut eşitleme kullanılamıyor olabilir.",
   "permission-denied": "Firebase kuralları akis koleksiyonuna izin vermiyor.",
+};
+/* ── anlık bildirim (Web Push / FCM): sunucu tarafı Cloudflare Worker, görev saati gelince gönderir ── */
+// Firebase Console → Proje ayarları → Cloud Messaging → Web Push sertifikaları → anahtar çifti (açık anahtar, gizli değildir)
+const VAPID = "";
+const PUSH = "akisPush";
+const tokHash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return "t" + (h >>> 0).toString(36); };
+const msgLoad = () => fbImport(FB_SDK + "firebase-messaging.js");
+const pushApi = {
+  supported: async () => {
+    try { if (!VAPID || !("Notification" in window) || !canSW()) return false; const m = await msgLoad(); return await m.isSupported(); } catch { return false; }
+  },
+  perm: () => ("Notification" in window ? Notification.permission : "unsupported"),
+  enable: async (uid, ask) => {
+    if (Notification.permission !== "granted") {
+      if (!ask) return null;
+      if ((await Notification.requestPermission()) !== "granted") throw Object.assign(Error("Bildirim izni verilmedi. Tarayıcı ya da telefon ayarlarından Akış'a bildirim izni ver."), { code: "push/denied" });
+    }
+    const [{ app, fs, db }, m, reg] = await Promise.all([fbLoad(), msgLoad(), navigator.serviceWorker.ready]);
+    const token = await m.getToken(m.getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+    if (!token) throw Object.assign(Error("Bildirim anahtarı alınamadı."), { code: "push/token" });
+    const h = tokHash(token);
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Istanbul";
+    await fs.setDoc(fs.doc(db, PUSH, uid), { tokens: { [h]: { t: token, ua: navigator.userAgent.slice(0, 140), at: Date.now() } }, tz }, { merge: true });
+    store.set("pushTok", h);
+    return h;
+  },
+  disable: async (uid) => {
+    const [{ app, fs, db }, m] = await Promise.all([fbLoad(), msgLoad()]);
+    const h = store.get("pushTok", null);
+    try { await m.deleteToken(m.getMessaging(app)); } catch {}
+    if (h) await fs.updateDoc(fs.doc(db, PUSH, uid), { ["tokens." + h]: fs.deleteField() }).catch(() => {});
+    store.set("pushTok", null);
+  },
 };
 const fbErr = (e) => FB_MSG[e?.code] || e?.message || "İşlem tamamlanamadı.";
 const cloud = {
