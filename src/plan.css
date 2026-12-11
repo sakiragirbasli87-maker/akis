@@ -901,3 +901,7 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
 .sq.u:not(.urg):not(.cur) .sq-in{background:var(--lc,var(--tx3));box-shadow:none}
 .sq.u:not(.urg):not(.cur) .sq-in svg{color:#fff!important;stroke:#fff}
 .sq.other:not(.d){opacity:1}
+/* uzun görev adları: sütuna taşmasın, üç noktayla kısalsın */
+.nm{min-width:0;overflow:hidden}
+.nm .nmt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm>:not(.nmt){flex:none}
