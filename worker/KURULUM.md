@@ -36,3 +36,16 @@ yazmaz; yalnızca `akisPush/{uid}` içindeki gönderim işaretlerini günceller.
 
 Akış → Ayarlar → Hatırlatmalar → **Uygulama kapalıyken de bildir**'i aç, izin ver.
 iPhone'da önce Akış'ı ana ekrana ekleyip oradan açman gerekir (iOS 16.4+).
+
+## 4. E-posta doğrulama kodu (Brevo)
+
+Yeni üyelere 6 haneli kod e-postayla gider; kod girilmeden hesap açılmaz.
+
+1. brevo.com'da ücretsiz hesap aç.
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: ad `Akış`, e-posta: kendi Gmail adresin. Gelen e-postadaki bağlantıyla göndericiyi doğrula.
+3. **SMTP & API → API Keys → Generate a new API key** → anahtarı kopyala.
+4. Cloudflare → akis-bildirim → **Settings → Variables and Secrets → Add**:
+   - Tür *Secret*, ad `BREVO_KEY`, değer: Brevo API anahtarı
+   - Tür *Text*, ad `MAIL_FROM`, değer: 2. adımda doğruladığın Gmail adresi
+   → **Deploy**.
+5. Worker kodunu bu dosyanın güncel hâliyle değiştir (Edit code → yapıştır → Deploy).

@@ -18,6 +18,7 @@ export default {
   },
   async fetch(req, env) {
     const u = new URL(req.url);
+    if (u.pathname.startsWith("/kod/")) return kodRoute(req, env, u);
     if (u.pathname === "/kontrol") return new Response(kontrol(), { headers: { "content-type": "text/plain" } });
     if (u.pathname === "/durum") {
       try { const r = await run(env, true); return json(r); } catch (e) { return json({ hata: String(e && e.message || e) }, 500); }
@@ -69,7 +70,7 @@ export async function run(env, dry = false, now = new Date()) {
         else { report.hatali++; if (r.gone) dead.add(h); console.warn("fcm", uid, h, r.status, r.err); }
       }
       sent[x.key] = Date.now();
-      report.ayrinti.push({ uid: uid.slice(0, 6) + "…", gorev: x.title, saat: x.time });
+      report.ayrinti.push({ saat: x.time });
     }
     pruneSent(sent, tz, now);
     const upd = { sent }, mask = ["sent"];
@@ -175,7 +176,7 @@ async function accessToken(sa) {
   const b64u = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
   const enc = (o) => b64u(new TextEncoder().encode(JSON.stringify(o)));
   const head = enc({ alg: "RS256", typ: "JWT" });
-  const body = enc({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 });
+  const body = enc({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/identitytoolkit", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 });
   const pem = sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
   const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
   const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
@@ -192,7 +193,127 @@ async function accessToken(sa) {
 
 /* ── kurulum kontrolü: kodun eksiksiz yapıştırıldığını doğrulamak için ── */
 export function kontrol() {
-  const t = [run, dueTasks, pruneSent, localNow, sendFcm, listDocs, getDoc, patch, decode, encode, accessToken].map((f) => f.toString()).join("|");
+  const t = [run, dueTasks, pruneSent, localNow, sendFcm, listDocs, getDoc, patch, decode, encode, accessToken, kodRoute, sendCode, verifyCode, sendMail, patchDoc, emailTaken, ctxOf].map((f) => f.toString()).join("|");
   let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
   return "akis-" + h.toString(36) + "-" + t.length;
+}
+
+/* ── e-posta doğrulama kodu ile üyelik ──
+   POST /kod/gonder  {email, password}        → 6 haneli kodu e-postaya gönderir (Brevo)
+   POST /kod/dogrula {email, password, code}  → kod doğruysa Firebase hesabını doğrulanmış olarak oluşturur
+   Kodlar Firestore'da akisCodes/{e-posta özeti} belgesinde yalnızca özet (hash) olarak durur; istemciler bu koleksiyona erişemez.
+   Gerekli ayarlar: BREVO_KEY (Secret), MAIL_FROM (Brevo'da doğrulanmış gönderici adresi). */
+const CODE_TTL = 10 * 60 * 1000, CODE_GAP = 60 * 1000, CODE_HOURLY = 5, CODE_TRIES = 5, DAILY_CAP = 250;
+const ORIGINS = ["https://sakiragirbasli87-maker.github.io", "http://localhost:8080", "http://127.0.0.1:8080"];
+
+async function kodRoute(req, env, u) {
+  const origin = req.headers.get("origin") || "";
+  const cors = { "access-control-allow-origin": ORIGINS.includes(origin) ? origin : ORIGINS[0], "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400", vary: "origin" };
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "content-type": "application/json; charset=utf-8" } });
+  if (req.method !== "POST") return out({ ok: false, hata: "Geçersiz istek." }, 405);
+  let b; try { b = await req.json(); } catch { return out({ ok: false, hata: "Geçersiz istek." }, 400); }
+  try {
+    if (u.pathname === "/kod/gonder") return out(await sendCode(env, b));
+    if (u.pathname === "/kod/dogrula") return out(await verifyCode(env, b));
+    return out({ ok: false, hata: "Bulunamadı." }, 404);
+  } catch (e) {
+    if (e && e.kullanici) return out({ ok: false, hata: e.message, kod: e.kod || "hata" }, 400);
+    console.error("kod", e && e.stack || e);
+    return out({ ok: false, hata: "Sunucuda bir sorun oluştu, biraz sonra tekrar dene." }, 500);
+  }
+}
+const userErr = (message, kod) => Object.assign(new Error(message), { kullanici: true, kod });
+const normEmail = (e) => String(e || "").trim().toLowerCase();
+const validEmail = (e) => /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 254;
+async function sha(t) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+function sixDigits() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 1000000).padStart(6, "0"); }
+
+async function ctxOf(env) {
+  const sa = JSON.parse(env.FIREBASE_SA);
+  const token = await accessToken(sa);
+  return { project: sa.project_id, H: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    fsBase: `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents` };
+}
+async function emailTaken(c, email) {
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${c.project}/accounts:lookup`, { method: "POST", headers: c.H, body: JSON.stringify({ email: [email] }) });
+  if (!r.ok) throw new Error(`hesap sorgusu ${r.status}: ${await r.text()}`);
+  const j = await r.json(); return !!(j.users && j.users.length);
+}
+
+export async function sendCode(env, b, now = Date.now()) {
+  const email = normEmail(b.email), pw = String(b.password || "");
+  if (!validEmail(email)) throw userErr("Geçerli bir e-posta adresi yaz.", "email");
+  if (pw.length < 6) throw userErr("Şifre en az 6 karakter olmalı.", "sifre");
+  if (!env.BREVO_KEY || !env.MAIL_FROM) throw userErr("E-posta servisi henüz kurulmadı. Şimdilik Google ile giriş yapabilirsin.", "kurulum");
+  const c = await ctxOf(env);
+  if (await emailTaken(c, email)) throw userErr("Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı dene.", "var");
+  const id = await sha("akis:" + email);
+  const url = `${c.fsBase}/akisCodes/${id}`;
+  const prev = await getDoc(url, c.H);
+  const p = prev && prev.fields ? decode({ mapValue: { fields: prev.fields } }) : {};
+  if (p.sentAt && now - p.sentAt < CODE_GAP) throw userErr(`Yeni kod için ${Math.ceil((CODE_GAP - (now - p.sentAt)) / 1000)} saniye bekle.`, "bekle");
+  const hour = (p.hour && now - p.hour.start < 3600000) ? p.hour : { start: now, n: 0 };
+  if (hour.n >= CODE_HOURLY) throw userErr("Bu adrese çok fazla kod istendi. Bir saat sonra tekrar dene.", "limit");
+  // günlük genel sınır (kötüye kullanıma karşı)
+  const day = new Date(now).toISOString().slice(0, 10);
+  const capUrl = `${c.fsBase}/akisCodes/_gunluk`;
+  const capDoc = await getDoc(capUrl, c.H);
+  const cap = capDoc && capDoc.fields ? decode({ mapValue: { fields: capDoc.fields } }) : {};
+  const used = cap.gun === day ? cap.n || 0 : 0;
+  if (used >= DAILY_CAP) throw userErr("Bugünkü kod gönderim sınırına ulaşıldı. Yarın tekrar dene ya da Google ile giriş yap.", "gunluk");
+  const code = sixDigits();
+  await sendMail(env, email, code);
+  await patchDoc(capUrl, c.H, { gun: day, n: used + 1 });
+  await patchDoc(url, c.H, { hash: await sha(id + ":" + code), exp: now + CODE_TTL, tries: 0, sentAt: now, hour: { start: hour.start, n: hour.n + 1 } });
+  return { ok: true, sure: CODE_TTL / 60000 };
+}
+
+export async function verifyCode(env, b, now = Date.now()) {
+  const email = normEmail(b.email), pw = String(b.password || ""), code = String(b.code || "").replace(/\D/g, "");
+  if (!validEmail(email) || pw.length < 6) throw userErr("E-posta ya da şifre eksik.", "eksik");
+  if (code.length !== 6) throw userErr("Kod 6 haneli olmalı.", "kod");
+  const c = await ctxOf(env);
+  const id = await sha("akis:" + email);
+  const url = `${c.fsBase}/akisCodes/${id}`;
+  const doc = await getDoc(url, c.H);
+  const p = doc && doc.fields ? decode({ mapValue: { fields: doc.fields } }) : null;
+  if (!p || !p.hash) throw userErr("Bu adres için geçerli bir kod yok. Yeni kod iste.", "yok");
+  if (now > p.exp) throw userErr("Kodun süresi doldu. Yeni kod iste.", "sure");
+  if ((p.tries || 0) >= CODE_TRIES) throw userErr("Çok fazla yanlış deneme yapıldı. Yeni kod iste.", "deneme");
+  if (await sha(id + ":" + code) !== p.hash) {
+    await patchDoc(url, c.H, { tries: (p.tries || 0) + 1 }, ["tries"]);
+    const left = CODE_TRIES - (p.tries || 0) - 1;
+    throw userErr(left > 0 ? `Kod yanlış. ${left} deneme hakkın kaldı.` : "Kod yanlış. Deneme hakkın bitti, yeni kod iste.", "yanlis");
+  }
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${c.project}/accounts`, { method: "POST", headers: c.H, body: JSON.stringify({ email, password: pw, emailVerified: true }) });
+  if (!r.ok) {
+    const t = await r.text();
+    if (/EMAIL_EXISTS/.test(t)) throw userErr("Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı dene.", "var");
+    if (/WEAK_PASSWORD/.test(t)) throw userErr("Şifre çok zayıf; en az 6 karakter kullan.", "sifre");
+    throw new Error(`hesap oluşturma ${r.status}: ${t}`);
+  }
+  await fetch(url, { method: "DELETE", headers: c.H });
+  return { ok: true };
+}
+
+async function sendMail(env, email, code) {
+  const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:0 auto;padding:28px 24px;color:#1d1d1f">
+<div style="font-size:20px;font-weight:700;margin-bottom:6px">Akış</div>
+<p style="font-size:15px;line-height:1.5;margin:0 0 18px">Üyeliğini tamamlamak için bu kodu uygulamaya yaz:</p>
+<div style="font-size:34px;font-weight:700;letter-spacing:10px;background:#f2f2f7;border-radius:12px;padding:16px 0;text-align:center">${code}</div>
+<p style="font-size:13px;color:#6e6e73;line-height:1.5;margin:18px 0 0">Kod 10 dakika geçerli. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; kod girilmeden hesap açılmaz.</p></div>`;
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": env.BREVO_KEY, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { name: "Akış", email: env.MAIL_FROM }, to: [{ email }], subject: `Akış doğrulama kodun: ${code}`, htmlContent: html, textContent: `Akış doğrulama kodun: ${code}\nKod 10 dakika geçerli. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.` }),
+  });
+  if (!r.ok) { const t = await r.text(); console.error("brevo", r.status, t); throw userErr("Kod e-postası gönderilemedi. Biraz sonra tekrar dene.", "posta"); }
+}
+async function patchDoc(url, H, obj, mask) {
+  const m = mask || Object.keys(obj);
+  const qs = m.map((f) => "updateMask.fieldPaths=" + encodeURIComponent(f)).join("&");
+  const fields = Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, encode(v)]));
+  const res = await fetch(`${url}?${qs}`, { method: "PATCH", headers: H, body: JSON.stringify({ fields }) });
+  if (!res.ok) throw new Error(`Firestore yazma ${res.status}: ${await res.text()}`);
 }

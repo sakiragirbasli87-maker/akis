@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 import {
   LuSun, LuCalendar, LuListTodo, LuFlame, LuNotebookPen, LuList, LuLightbulb, LuSettings, LuCircleHelp,
-  LuPanelLeft, LuUser, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck,
+  LuPanelLeft, LuUser, LuMail, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck,
   LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
   LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
 } from "react-icons/lu";
@@ -388,6 +388,15 @@ const pushApi = {
 };
 // Google ile girişte e-posta Google tarafından doğrulanmış sayılır; e-posta/şifre hesapları bağlantıyla doğrulanmalı
 const userOf = (u) => u ? { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "", verified: !!u.emailVerified || u.providerData.some((p) => p.providerId !== "password") } : null;
+const AUTH_API = "https://akis-bildirim.sakiragirbasli87.workers.dev";
+async function kodApi(path, body) {
+  let r;
+  try { r = await fetch(AUTH_API + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); }
+  catch { throw Object.assign(Error("Sunucuya ulaşılamadı. İnternet bağlantını kontrol et."), { code: "kod/ag" }); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw Object.assign(Error(j.hata || "İşlem tamamlanamadı."), { code: "kod/" + (j.kod || r.status) });
+  return j;
+}
 const fbErr = (e) => FB_MSG[e?.code] || e?.message || "İşlem tamamlanamadı.";
 const cloud = {
   watch: async (cb) => { const { auth, a } = await fbLoad(); return auth.onAuthStateChanged(a, (u) => cb(userOf(u))); },
@@ -396,7 +405,13 @@ const cloud = {
   checkVerify: async () => { const { auth, a } = await fbLoad(); const u = a.currentUser; if (!u) return null; await auth.reload(u); if (u.emailVerified) await u.getIdToken(true); return userOf(a.currentUser); },
   google: async () => { const { auth, a } = await fbLoad(); const p = new auth.GoogleAuthProvider(); try { await auth.signInWithPopup(a, p); } catch (e) { if (e.code === "auth/popup-blocked") await auth.signInWithRedirect(a, p); else throw e; } },
   signIn: async (em, pw) => { const { auth, a } = await fbLoad(); await auth.signInWithEmailAndPassword(a, em, pw); },
-  signUp: async (em, pw) => { const { auth, a } = await fbLoad(); const c = await auth.createUserWithEmailAndPassword(a, em, pw); a.languageCode = "tr"; await auth.sendEmailVerification(c.user, { url: location.origin + location.pathname }).catch(() => {}); },
+  // e-posta ile üyelik: önce kod gönderilir, kod doğrulanınca hesabı servis oluşturur, sonra giriş yapılır
+  sendCode: (em, pw) => kodApi("/kod/gonder", { email: em, password: pw }),
+  verifyCode: async (em, pw, code) => {
+    await kodApi("/kod/dogrula", { email: em, password: pw, code });
+    try { await cloud.signIn(em, pw); }
+    catch { throw Object.assign(Error("Üyeliğin oluşturuldu ama otomatik giriş yapılamadı. Şifrenle giriş yap."), { code: "kod/giris" }); }
+  },
   reset: async (em) => { const { auth, a } = await fbLoad(); await auth.sendPasswordResetEmail(a, em); },
   signOut: async () => { const { auth, a } = await fbLoad(); await auth.signOut(a); },
   subscribe: async (uid, onData, onError) => {
@@ -557,39 +572,68 @@ function useCloudSync({ state, apply, notify }) {
 /* ── UI: account sheet ── */
 function AccountSheet({ close, avail, notify }) {
   const [mode, setMode] = useState("in");
-  const [em, setEm] = useState(""), [pw, setPw] = useState("");
-  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  const run = async (fn, ok) => { setBusy(true); setErr(""); try { await fn(); if (ok) notify(ok, null, "ok"); close(); } catch (e) { setErr(fbErr(e)); } finally { setBusy(false); } };
-  const submit = () => run(() => (mode === "in" ? cloud.signIn(em.trim(), pw) : cloud.signUp(em.trim(), pw)), mode === "in" ? "Giriş yapıldı" : "Hesap oluşturuldu · e-postana gelen bağlantıyla adresini doğrula");
+  const [step, setStep] = useState("form"); // form → code (yalnızca hesap oluştururken)
+  const [em, setEm] = useState(""), [pw, setPw] = useState(""), [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(""), [wait, setWait] = useState(0);
+  const codeRef = useRef(null);
+  useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait((w) => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
+  useEffect(() => { if (step === "code") setTimeout(() => codeRef.current?.focus(), 60); }, [step]);
+  const run = async (fn, ok, keepOpen) => { setBusy(true); setErr(""); try { await fn(); if (ok) notify(ok, null, "ok"); if (!keepOpen) close(); return true; } catch (e) { setErr(fbErr(e)); return false; } finally { setBusy(false); } };
+  const sendCode = async () => { const ok = await run(() => cloud.sendCode(em.trim(), pw), null, true); if (ok) { setStep("code"); setCode(""); setWait(60); } };
+  const verify = async () => {
+    if (code.length !== 6) return;
+    setBusy(true); setErr("");
+    try { await cloud.verifyCode(em.trim(), pw, code); notify("Üyeliğin tamamlandı, hoş geldin!", null, "ok"); close(); }
+    catch (e) { if (e.code === "kod/giris") { setMode("in"); setStep("form"); } setErr(fbErr(e)); }
+    finally { setBusy(false); }
+  };
+  const submit = () => (mode === "in" ? run(() => cloud.signIn(em.trim(), pw), "Giriş yapıldı") : step === "form" ? sendCode() : verify());
+  const sw = (m) => { setMode(m); setStep("form"); setErr(""); setCode(""); };
+  const canSubmit = !busy && (step === "code" ? code.length === 6 : em.trim() && pw);
   return (
     <>
-      <div className="sheet-scrim" onMouseDown={close} />
-      <div className="sheet acct" role="dialog" onKeyDown={(e) => e.key === "Escape" && close()}>
+      <div className="sheet-scrim" onMouseDown={() => step !== "code" && close()} />
+      <div className="sheet acct" role="dialog" onKeyDown={(e) => e.key === "Escape" && step !== "code" && close()}>
         <div className="sheet-b">
-          <h3><div className="appi" style={{ background: "linear-gradient(160deg,#ffca28,#ff8f00)" }}><LuCloud size={16} strokeWidth={2.4} /></div>{mode === "in" ? "Hesaba giriş yap" : "Hesap oluştur"}</h3>
-          <p>Görevlerin, notların ve alışkanlıkların bütün cihazlarında eşitlenir.</p>
-          {avail === false ? (
-            <div className="acct-warn"><LuTriangleAlert size={14} /><span>Bu sayfada bulut eşitleme kullanılamıyor. Akış'ı GitHub'daki adresinden aç: <a href="https://sakiragirbasli87-maker.github.io/akis/" target="_blank" rel="noreferrer"><b>sakiragirbasli87-maker.github.io/akis</b></a></span></div>
-          ) : (
+          <h3><div className="appi" style={{ background: "linear-gradient(160deg,#ffca28,#ff8f00)" }}>{step === "code" ? <LuMail size={16} strokeWidth={2.4} /> : <LuCloud size={16} strokeWidth={2.4} />}</div>{step === "code" ? "E-postanı doğrula" : mode === "in" ? "Hesaba giriş yap" : "Hesap oluştur"}</h3>
+          {step === "code" ? (
             <>
-              <button className="gbtn" disabled={busy} onClick={() => run(cloud.google, "Google ile giriş yapıldı")}>
-                <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>
-                Google ile devam et
-              </button>
-              <div className="or"><span>ya da e-postayla</span></div>
-              <div className="fld"><label>E-posta:</label><input type="email" autoComplete="email" value={em} onChange={(e) => setEm(e.target.value)} placeholder="ornek@eposta.com" /></div>
-              <div className="fld"><label>Şifre:</label><input type="password" autoComplete={mode === "in" ? "current-password" : "new-password"} value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder={mode === "in" ? "Şifren" : "En az 6 karakter"} /></div>
+              <p><b>{em.trim()}</b> adresine 6 haneli bir doğrulama kodu gönderdik. Kodu girmeden üyelik tamamlanmaz. Gelen kutunda yoksa istenmeyen klasörüne bak.</p>
+              <input ref={codeRef} className="otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} aria-label="Doğrulama kodu" placeholder="••••••"
+                value={code} onChange={(e) => { setCode(e.target.value.replace(/\D/g, "").slice(0, 6)); setErr(""); }} onKeyDown={(e) => e.key === "Enter" && verify()} />
               {err && <div className="acct-err">{err}</div>}
               <div className="acct-links">
-                <button onClick={() => { setMode(mode === "in" ? "up" : "in"); setErr(""); }}>{mode === "in" ? "Hesabın yok mu? Hesap oluştur" : "Hesabın var mı? Giriş yap"}</button>
-                {mode === "in" && <button onClick={() => (em.trim() ? run(() => cloud.reset(em.trim()), "Şifre sıfırlama e-postası gönderildi") : setErr("Önce e-posta adresini yaz."))}>Şifremi unuttum</button>}
+                <button disabled={wait > 0 || busy} onClick={sendCode}>{wait > 0 ? `Kodu tekrar gönder (${wait} sn)` : "Kodu tekrar gönder"}</button>
+                <button onClick={() => { setStep("form"); setErr(""); }}>E-postayı değiştir</button>
               </div>
+            </>
+          ) : (
+            <>
+              <p>Görevlerin, notların ve alışkanlıkların bütün cihazlarında eşitlenir.</p>
+              {avail === false ? (
+                <div className="acct-warn"><LuTriangleAlert size={14} /><span>Bu sayfada bulut eşitleme kullanılamıyor. Akış'ı GitHub'daki adresinden aç: <a href="https://sakiragirbasli87-maker.github.io/akis/" target="_blank" rel="noreferrer"><b>sakiragirbasli87-maker.github.io/akis</b></a></span></div>
+              ) : (
+                <>
+                  <button className="gbtn" disabled={busy} onClick={() => run(cloud.google, "Google ile giriş yapıldı")}>
+                    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>
+                    Google ile devam et
+                  </button>
+                  <div className="or"><span>ya da e-postayla</span></div>
+                  <div className="fld"><label>E-posta:</label><input type="email" autoComplete="email" value={em} onChange={(e) => setEm(e.target.value)} placeholder="ornek@eposta.com" /></div>
+                  <div className="fld"><label>Şifre:</label><input type="password" autoComplete={mode === "in" ? "current-password" : "new-password"} value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder={mode === "in" ? "Şifren" : "En az 6 karakter"} /></div>
+                  {err && <div className="acct-err">{err}</div>}
+                  <div className="acct-links">
+                    <button onClick={() => sw(mode === "in" ? "up" : "in")}>{mode === "in" ? "Hesabın yok mu? Hesap oluştur" : "Hesabın var mı? Giriş yap"}</button>
+                    {mode === "in" && <button onClick={() => (em.trim() ? run(() => cloud.reset(em.trim()), "Şifre sıfırlama e-postası gönderildi") : setErr("Önce e-posta adresini yaz."))}>Şifremi unuttum</button>}
+                  </div>
+                </>
+              )}
             </>
           )}
         </div>
         <div className="sheet-f">
-          <button className="btn" onClick={close}>Vazgeç</button>
-          {avail !== false && <button className="btn pri" disabled={busy || !em.trim() || !pw} onClick={submit}>{busy ? <span className="spin" /> : null}{mode === "in" ? "Giriş Yap" : "Hesap Oluştur"}</button>}
+          <button className="btn" onClick={() => (step === "code" ? (setStep("form"), setErr("")) : close())}>{step === "code" ? "Geri" : "Vazgeç"}</button>
+          {avail !== false && <button className="btn pri" disabled={!canSubmit} onClick={submit}>{busy ? <span className="spin" /> : null}{step === "code" ? "Doğrula ve Üye Ol" : mode === "in" ? "Giriş Yap" : "Kod Gönder"}</button>}
         </div>
       </div>
     </>

@@ -964,3 +964,8 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
   .spot.inline .spot-r{border-top:0}
   .spot-scrim.inline{top:calc(52px + var(--sat))}
 }
+/* doğrulama kodu alanı */
+.otp{display:block;width:100%;height:56px;margin:4px 0 10px;border-radius:12px;border:1px solid var(--sep);background:var(--fill);color:var(--tx);text-align:center;font:600 28px/1 var(--mono);letter-spacing:.5em;padding-left:.5em;outline:none;font-variant-numeric:tabular-nums}
+.otp:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent)}
+.otp::placeholder{color:var(--tx3);letter-spacing:.5em}
+.acct-links button:disabled{opacity:.5;cursor:default}
