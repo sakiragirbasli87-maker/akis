@@ -36,7 +36,7 @@ const FB_MSG = {
 };
 /* ── anlık bildirim (Web Push / FCM): sunucu tarafı Cloudflare Worker, görev saati gelince gönderir ── */
 // Firebase Console → Proje ayarları → Cloud Messaging → Web Push sertifikaları → anahtar çifti (açık anahtar, gizli değildir)
-const VAPID = "";
+const VAPID = "BJtr51eRQ3vKNIYinEYCSSUGMXwnGWaITrU7JloIa-Lo7oHuFgwgwbxjTcqavlYn-HaVF1jJRGIdyZkUvV2HbAg";
 const PUSH = "akisPush";
 const tokHash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return "t" + (h >>> 0).toString(36); };
 const msgLoad = () => fbImport(FB_SDK + "firebase-messaging.js");

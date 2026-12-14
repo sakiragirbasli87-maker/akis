@@ -9,8 +9,8 @@ yazmaz; yalnızca `akisPush/{uid}` içindeki gönderim işaretlerini günceller.
 
 1. **Web Push anahtarı:** Proje ayarları → Cloud Messaging → *Web yapılandırması* →
    *Web Push sertifikaları* → **Anahtar çifti oluştur**. Çıkan açık anahtar
-   `src/cloud.jsx` içindeki `VAPID` sabitine yazılır (gizli değildir).
-2. **Firestore kuralı:** mevcut kurallara ekle:
+   `src/cloud.jsx` içindeki `VAPID` sabitine yazılır (gizli değildir). ✅ yapıldı
+2. **Firestore kuralı:** ✅ yayınlandı (14 Aralık). Eklenen kural:
 
    ```
    match /akisPush/{userId} {
