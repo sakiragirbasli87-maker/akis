@@ -386,12 +386,17 @@ const pushApi = {
     store.set("pushTok", null);
   },
 };
+// Google ile girişte e-posta Google tarafından doğrulanmış sayılır; e-posta/şifre hesapları bağlantıyla doğrulanmalı
+const userOf = (u) => u ? { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "", verified: !!u.emailVerified || u.providerData.some((p) => p.providerId !== "password") } : null;
 const fbErr = (e) => FB_MSG[e?.code] || e?.message || "İşlem tamamlanamadı.";
 const cloud = {
-  watch: async (cb) => { const { auth, a } = await fbLoad(); return auth.onAuthStateChanged(a, (u) => cb(u ? { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "" } : null)); },
+  watch: async (cb) => { const { auth, a } = await fbLoad(); return auth.onAuthStateChanged(a, (u) => cb(userOf(u))); },
+  // zorunlu e-posta doğrulaması: doğrulama bağlantısı gönder, doğrulandı mı yeniden kontrol et
+  sendVerify: async () => { const { auth, a } = await fbLoad(); if (!a.currentUser) return; a.languageCode = "tr"; await auth.sendEmailVerification(a.currentUser, { url: location.origin + location.pathname }); },
+  checkVerify: async () => { const { auth, a } = await fbLoad(); const u = a.currentUser; if (!u) return null; await auth.reload(u); if (u.emailVerified) await u.getIdToken(true); return userOf(a.currentUser); },
   google: async () => { const { auth, a } = await fbLoad(); const p = new auth.GoogleAuthProvider(); try { await auth.signInWithPopup(a, p); } catch (e) { if (e.code === "auth/popup-blocked") await auth.signInWithRedirect(a, p); else throw e; } },
   signIn: async (em, pw) => { const { auth, a } = await fbLoad(); await auth.signInWithEmailAndPassword(a, em, pw); },
-  signUp: async (em, pw) => { const { auth, a } = await fbLoad(); await auth.createUserWithEmailAndPassword(a, em, pw); },
+  signUp: async (em, pw) => { const { auth, a } = await fbLoad(); const c = await auth.createUserWithEmailAndPassword(a, em, pw); a.languageCode = "tr"; await auth.sendEmailVerification(c.user, { url: location.origin + location.pathname }).catch(() => {}); },
   reset: async (em) => { const { auth, a } = await fbLoad(); await auth.sendPasswordResetEmail(a, em); },
   signOut: async () => { const { auth, a } = await fbLoad(); await auth.signOut(a); },
   subscribe: async (uid, onData, onError) => {
@@ -484,6 +489,7 @@ function useCloudSync({ state, apply, notify }) {
   // subscribe to the user's document
   useEffect(() => {
     if (!user) { r.current.uid = null; if (user === null) setStatus({ k: "idle" }); return; }
+    if (!user.verified) { r.current.uid = null; setStatus({ k: "verify" }); return; }
     const R = r.current; R.uid = user.uid; R.first = true;
     const meta = store.get(metaKey(user.uid), null);
     R.base = meta?.base || null; R.rev = meta?.rev || 0;
@@ -513,19 +519,39 @@ function useCloudSync({ state, apply, notify }) {
     const on = () => push();
     addEventListener("online", on);
     return () => { alive = false; unsub?.(); removeEventListener("online", on); };
-  }, [user?.uid]);
+  }, [user?.uid, user?.verified]);
+
+  // doğrulanmamış hesap: sekmeye dönüldüğünde ve 20 sn'de bir doğrulandı mı kontrol et
+  const checkVerify = useCallback(async (manual) => {
+    try {
+      const u = await cloud.checkVerify();
+      if (u?.verified) { setUser(u); notify("E-posta adresin doğrulandı, eşitleme başlıyor", null, "ok", "Hesap doğrulandı"); }
+      else if (manual) notify("Henüz doğrulanmamış görünüyor. E-postandaki bağlantıya tıkladıktan sonra tekrar dene.", null, "err");
+    } catch (e) { if (manual) notify(fbErr(e), null, "err"); }
+  }, [notify]);
+  useEffect(() => {
+    if (!user || user.verified) return;
+    const on = () => document.visibilityState === "visible" && checkVerify(false);
+    document.addEventListener("visibilitychange", on); addEventListener("focus", on);
+    const iv = setInterval(() => checkVerify(false), 20000);
+    return () => { document.removeEventListener("visibilitychange", on); removeEventListener("focus", on); clearInterval(iv); };
+  }, [user?.uid, user?.verified]);
+  const resendVerify = useCallback(async () => {
+    try { await cloud.sendVerify(); notify(`Doğrulama bağlantısı ${user?.email || "e-postana"} adresine gönderildi`, null, "ok", "E-posta gönderildi"); }
+    catch (e) { notify(fbErr(e), null, "err"); }
+  }, [user?.email, notify]);
 
   // push local changes (debounced)
   const sig = JSON.stringify(state);
   useEffect(() => {
-    if (!user || r.current.first) return;
+    if (!user || !user.verified || r.current.first) return;
     if (r.current.base && sig === JSON.stringify(r.current.base)) return;
     setStatus((s) => (s.k === "err" ? s : { k: "wait" }));
     const t = setTimeout(push, 800);
     return () => clearTimeout(t);
   }, [sig, user?.uid]);
 
-  return { user, status, avail, push };
+  return { user, status, avail, push, checkVerify, resendVerify };
 }
 
 /* ── UI: account sheet ── */
@@ -534,7 +560,7 @@ function AccountSheet({ close, avail, notify }) {
   const [em, setEm] = useState(""), [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const run = async (fn, ok) => { setBusy(true); setErr(""); try { await fn(); if (ok) notify(ok, null, "ok"); close(); } catch (e) { setErr(fbErr(e)); } finally { setBusy(false); } };
-  const submit = () => run(() => (mode === "in" ? cloud.signIn(em.trim(), pw) : cloud.signUp(em.trim(), pw)), mode === "in" ? "Giriş yapıldı" : "Hesap oluşturuldu");
+  const submit = () => run(() => (mode === "in" ? cloud.signIn(em.trim(), pw) : cloud.signUp(em.trim(), pw)), mode === "in" ? "Giriş yapıldı" : "Hesap oluşturuldu · e-postana gelen bağlantıyla adresini doğrula");
   return (
     <>
       <div className="sheet-scrim" onMouseDown={close} />
@@ -575,6 +601,7 @@ function SyncLine({ status }) {
   if (status.k === "sync") return <span className="syncl"><span className="spin" />Eşitleniyor…</span>;
   if (status.k === "wait") return <span className="syncl"><i className="sd wait" />Eşitleme bekliyor</span>;
   if (status.k === "err") return <span className="syncl err" title={status.m}><i className="sd err" />{status.code === "permission-denied" ? "Kural izni gerekli" : "Eşitlenemedi"}</span>;
+  if (status.k === "verify") return <span className="syncl err"><i className="sd wait" />E-posta doğrulanmadı</span>;
   if (status.k === "ok") return <span className="syncl"><i className="sd ok" />Eşitlendi · {status.m}</span>;
   return <span className="syncl">Bağlanıyor…</span>;
 }
@@ -1522,7 +1549,18 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
       <div className="box form rise" style={dly(0.07)}>
         {acct.user ? <>
           <div className="fr"><div className="av big">{acct.user.photo ? <img src={acct.user.photo} alt="" referrerPolicy="no-referrer" /> : initialsOf(acct.user)}</div><div className="l">{acct.user.name || acct.user.email}<small>{acct.user.email}</small></div><SyncLine status={acct.status} /></div>
-          <div className="fr"><div className="l">Görevler, listeler, alışkanlıklar ve notlar<small>Bütün cihazlarında aynı hesapla giriş yaptığında otomatik eşitlenir</small></div><button className="btn" onClick={acct.push}><LuRefreshCw size={11} />Şimdi Eşitle</button><button className="btn" onClick={acct.signOut}><LuLogOut size={11} />Çıkış Yap</button></div>
+          {acct.user.verified ? (
+            <div className="fr"><div className="l">Görevler, listeler, alışkanlıklar ve notlar<small>Bütün cihazlarında aynı hesapla giriş yaptığında otomatik eşitlenir</small></div><button className="btn" onClick={acct.push}><LuRefreshCw size={11} />Şimdi Eşitle</button><button className="btn" onClick={acct.signOut}><LuLogOut size={11} />Çıkış Yap</button></div>
+          ) : (
+            <div className="fr imp verify">
+              <div className="l">E-posta adresini doğrula<small><b>{acct.user.email}</b> adresine bir doğrulama bağlantısı gönderdik. Bağlantıya tıklayana kadar verilerin yalnızca bu cihazda kalır, bulutla eşitlenmez ve bildirimler açılamaz. Gelen kutunda yoksa istenmeyen klasörüne bak.</small></div>
+              <div className="verify-b">
+                <button className="btn pri" onClick={() => acct.checkVerify(true)}><LuCheck size={12} />Doğruladım</button>
+                <button className="btn" onClick={acct.resendVerify}><LuRefreshCw size={11} />Tekrar Gönder</button>
+                <button className="btn" onClick={acct.signOut}><LuLogOut size={11} />Çıkış Yap</button>
+              </div>
+            </div>
+          )}
         </> : (
           <div className="fr"><div className="l">Bulut eşitleme kapalı<small>{acct.avail === false ? "Bu sayfada Firebase yüklenemiyor; GitHub'daki Akış'ta giriş yapabilirsin." : "Giriş yapınca verilerin telefonla bilgisayar arasında eşitlenir."}</small></div><button className="btn pri" onClick={acct.open}><LuCloud size={12} />Giriş Yap</button></div>
         )}
@@ -1547,7 +1585,7 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
       <h2 className="rise" style={dly(0.12)}>Hatırlatmalar</h2>
       <div className="box form rise" style={dly(0.14)}>
         <div className="fr"><div className="l">Uygulama içi hatırlatma<small>Sayfa açıkken, başlamadan önce ve başladığında uyarı gösterir</small></div><button className={`sw ${prefs.remind ? "on" : ""}`} aria-pressed={prefs.remind} onClick={() => set("remind", !prefs.remind)} /></div>
-        <div className="fr"><div className="l">Uygulama kapalıyken de bildir<small>{!VAPID ? "Bildirim servisi kuruluyor; birazdan açılabilecek." : !push.user ? "Önce hesabınla giriş yap; bildirimler hesabına bağlı çalışır." : push.ios ? "iPhone'da önce Akış'ı ana ekrana ekle, oradan açıp bunu aç." : push.ok === false ? "Bu tarayıcı ya da sayfa anlık bildirimi desteklemiyor; GitHub'daki Akış'ı Chrome ile aç." : push.perm === "denied" ? "Bildirim izni kapalı; tarayıcı ya da telefon ayarlarından Akış'a izin ver." : "Görevin saati gelince telefonuna bildirim gelir, uygulama kapalı olsa bile."}</small></div><button className={`sw ${push.on ? "on" : ""}`} aria-pressed={push.on} disabled={!VAPID || push.busy || (push.user && push.ok === false)} onClick={() => push.set(!push.on)} /></div>
+        <div className="fr"><div className="l">Uygulama kapalıyken de bildir<small>{!VAPID ? "Bildirim servisi kuruluyor; birazdan açılabilecek." : !push.user ? "Önce hesabınla giriş yap ve e-posta adresini doğrula; bildirimler hesabına bağlı çalışır." : push.ios ? "iPhone'da önce Akış'ı ana ekrana ekle, oradan açıp bunu aç." : push.ok === false ? "Bu tarayıcı ya da sayfa anlık bildirimi desteklemiyor; GitHub'daki Akış'ı Chrome ile aç." : push.perm === "denied" ? "Bildirim izni kapalı; tarayıcı ya da telefon ayarlarından Akış'a izin ver." : "Görevin saati gelince telefonuna bildirim gelir, uygulama kapalı olsa bile."}</small></div><button className={`sw ${push.on ? "on" : ""}`} aria-pressed={push.on} disabled={!VAPID || push.busy || (push.user && push.ok === false)} onClick={() => push.set(!push.on)} /></div>
         <div className="fr"><div className="l">Varsayılan görev süresi<small>Saat seçilen yeni görevler bu süreyle eklenir; görevi düzenlerken değiştirebilirsin</small></div><div className="seg">{[15, 30, 45, 60].map((m) => <button key={m} className={(prefs.dur || 30) === m ? "on" : ""} onClick={() => set("dur", m)}>{relMin(m)}</button>)}</div></div>
         <div className="fr"><div className="l">Ne kadar önce</div><div className="seg">{[5, 10, 15, 30].map((m) => <button key={m} className={prefs.lead === m ? "on" : ""} onClick={() => set("lead", m)}>{m} dk</button>)}</div></div>
       </div>
@@ -1942,7 +1980,7 @@ function App() {
   }, []);
 
   /* ── anlık bildirim: uygulama kapalıyken de görev saatinde haber ver ── */
-  const uidNow = sync.user?.uid;
+  const uidNow = sync.user?.verified ? sync.user.uid : undefined;
   const [pushOk, setPushOk] = useState(null);
   const [pushBusy, setPushBusy] = useState(false);
   useEffect(() => { pushApi.supported().then(setPushOk); }, []);

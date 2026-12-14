@@ -277,7 +277,7 @@ function App() {
   }, []);
 
   /* ── anlık bildirim: uygulama kapalıyken de görev saatinde haber ver ── */
-  const uidNow = sync.user?.uid;
+  const uidNow = sync.user?.verified ? sync.user.uid : undefined;
   const [pushOk, setPushOk] = useState(null);
   const [pushBusy, setPushBusy] = useState(false);
   useEffect(() => { pushApi.supported().then(setPushOk); }, []);

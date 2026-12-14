@@ -67,12 +67,17 @@ const pushApi = {
     store.set("pushTok", null);
   },
 };
+// Google ile girişte e-posta Google tarafından doğrulanmış sayılır; e-posta/şifre hesapları bağlantıyla doğrulanmalı
+const userOf = (u) => u ? { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "", verified: !!u.emailVerified || u.providerData.some((p) => p.providerId !== "password") } : null;
 const fbErr = (e) => FB_MSG[e?.code] || e?.message || "İşlem tamamlanamadı.";
 const cloud = {
-  watch: async (cb) => { const { auth, a } = await fbLoad(); return auth.onAuthStateChanged(a, (u) => cb(u ? { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "" } : null)); },
+  watch: async (cb) => { const { auth, a } = await fbLoad(); return auth.onAuthStateChanged(a, (u) => cb(userOf(u))); },
+  // zorunlu e-posta doğrulaması: doğrulama bağlantısı gönder, doğrulandı mı yeniden kontrol et
+  sendVerify: async () => { const { auth, a } = await fbLoad(); if (!a.currentUser) return; a.languageCode = "tr"; await auth.sendEmailVerification(a.currentUser, { url: location.origin + location.pathname }); },
+  checkVerify: async () => { const { auth, a } = await fbLoad(); const u = a.currentUser; if (!u) return null; await auth.reload(u); if (u.emailVerified) await u.getIdToken(true); return userOf(a.currentUser); },
   google: async () => { const { auth, a } = await fbLoad(); const p = new auth.GoogleAuthProvider(); try { await auth.signInWithPopup(a, p); } catch (e) { if (e.code === "auth/popup-blocked") await auth.signInWithRedirect(a, p); else throw e; } },
   signIn: async (em, pw) => { const { auth, a } = await fbLoad(); await auth.signInWithEmailAndPassword(a, em, pw); },
-  signUp: async (em, pw) => { const { auth, a } = await fbLoad(); await auth.createUserWithEmailAndPassword(a, em, pw); },
+  signUp: async (em, pw) => { const { auth, a } = await fbLoad(); const c = await auth.createUserWithEmailAndPassword(a, em, pw); a.languageCode = "tr"; await auth.sendEmailVerification(c.user, { url: location.origin + location.pathname }).catch(() => {}); },
   reset: async (em) => { const { auth, a } = await fbLoad(); await auth.sendPasswordResetEmail(a, em); },
   signOut: async () => { const { auth, a } = await fbLoad(); await auth.signOut(a); },
   subscribe: async (uid, onData, onError) => {
@@ -165,6 +170,7 @@ function useCloudSync({ state, apply, notify }) {
   // subscribe to the user's document
   useEffect(() => {
     if (!user) { r.current.uid = null; if (user === null) setStatus({ k: "idle" }); return; }
+    if (!user.verified) { r.current.uid = null; setStatus({ k: "verify" }); return; }
     const R = r.current; R.uid = user.uid; R.first = true;
     const meta = store.get(metaKey(user.uid), null);
     R.base = meta?.base || null; R.rev = meta?.rev || 0;
@@ -194,19 +200,39 @@ function useCloudSync({ state, apply, notify }) {
     const on = () => push();
     addEventListener("online", on);
     return () => { alive = false; unsub?.(); removeEventListener("online", on); };
-  }, [user?.uid]);
+  }, [user?.uid, user?.verified]);
+
+  // doğrulanmamış hesap: sekmeye dönüldüğünde ve 20 sn'de bir doğrulandı mı kontrol et
+  const checkVerify = useCallback(async (manual) => {
+    try {
+      const u = await cloud.checkVerify();
+      if (u?.verified) { setUser(u); notify("E-posta adresin doğrulandı, eşitleme başlıyor", null, "ok", "Hesap doğrulandı"); }
+      else if (manual) notify("Henüz doğrulanmamış görünüyor. E-postandaki bağlantıya tıkladıktan sonra tekrar dene.", null, "err");
+    } catch (e) { if (manual) notify(fbErr(e), null, "err"); }
+  }, [notify]);
+  useEffect(() => {
+    if (!user || user.verified) return;
+    const on = () => document.visibilityState === "visible" && checkVerify(false);
+    document.addEventListener("visibilitychange", on); addEventListener("focus", on);
+    const iv = setInterval(() => checkVerify(false), 20000);
+    return () => { document.removeEventListener("visibilitychange", on); removeEventListener("focus", on); clearInterval(iv); };
+  }, [user?.uid, user?.verified]);
+  const resendVerify = useCallback(async () => {
+    try { await cloud.sendVerify(); notify(`Doğrulama bağlantısı ${user?.email || "e-postana"} adresine gönderildi`, null, "ok", "E-posta gönderildi"); }
+    catch (e) { notify(fbErr(e), null, "err"); }
+  }, [user?.email, notify]);
 
   // push local changes (debounced)
   const sig = JSON.stringify(state);
   useEffect(() => {
-    if (!user || r.current.first) return;
+    if (!user || !user.verified || r.current.first) return;
     if (r.current.base && sig === JSON.stringify(r.current.base)) return;
     setStatus((s) => (s.k === "err" ? s : { k: "wait" }));
     const t = setTimeout(push, 800);
     return () => clearTimeout(t);
   }, [sig, user?.uid]);
 
-  return { user, status, avail, push };
+  return { user, status, avail, push, checkVerify, resendVerify };
 }
 
 /* ── UI: account sheet ── */
@@ -215,7 +241,7 @@ function AccountSheet({ close, avail, notify }) {
   const [em, setEm] = useState(""), [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const run = async (fn, ok) => { setBusy(true); setErr(""); try { await fn(); if (ok) notify(ok, null, "ok"); close(); } catch (e) { setErr(fbErr(e)); } finally { setBusy(false); } };
-  const submit = () => run(() => (mode === "in" ? cloud.signIn(em.trim(), pw) : cloud.signUp(em.trim(), pw)), mode === "in" ? "Giriş yapıldı" : "Hesap oluşturuldu");
+  const submit = () => run(() => (mode === "in" ? cloud.signIn(em.trim(), pw) : cloud.signUp(em.trim(), pw)), mode === "in" ? "Giriş yapıldı" : "Hesap oluşturuldu · e-postana gelen bağlantıyla adresini doğrula");
   return (
     <>
       <div className="sheet-scrim" onMouseDown={close} />
@@ -256,6 +282,7 @@ function SyncLine({ status }) {
   if (status.k === "sync") return <span className="syncl"><span className="spin" />Eşitleniyor…</span>;
   if (status.k === "wait") return <span className="syncl"><i className="sd wait" />Eşitleme bekliyor</span>;
   if (status.k === "err") return <span className="syncl err" title={status.m}><i className="sd err" />{status.code === "permission-denied" ? "Kural izni gerekli" : "Eşitlenemedi"}</span>;
+  if (status.k === "verify") return <span className="syncl err"><i className="sd wait" />E-posta doğrulanmadı</span>;
   if (status.k === "ok") return <span className="syncl"><i className="sd ok" />Eşitlendi · {status.m}</span>;
   return <span className="syncl">Bağlanıyor…</span>;
 }
