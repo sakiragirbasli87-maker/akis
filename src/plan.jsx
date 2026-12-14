@@ -352,6 +352,8 @@ const FB_MSG = {
   "auth/operation-not-allowed": "Bu giriş yöntemi Firebase projesinde açık değil.", "auth/popup-blocked": "Tarayıcı giriş penceresini engelledi.",
   "sdk/timeout": "Firebase yüklenemedi. Bu sayfada bulut eşitleme kullanılamıyor olabilir.", "sdk/unavailable": "Firebase yüklenemedi. Bu sayfada bulut eşitleme kullanılamıyor olabilir.",
   "permission-denied": "Firebase kuralları akis koleksiyonuna izin vermiyor.",
+  "auth/wrong-password": "Mevcut şifren yanlış.", "pw/wrong": "Mevcut şifren yanlış.", "auth/requires-recent-login": "Güvenlik için çıkış yapıp yeniden giriş yaptıktan sonra tekrar dene.",
+  "pw/mismatch": "Yeni şifreler birbiriyle aynı değil.", "pw/same": "Yeni şifre mevcut şifreyle aynı olamaz.",
 };
 /* ── anlık bildirim (Web Push / FCM): sunucu tarafı Cloudflare Worker, görev saati gelince gönderir ── */
 // Firebase Console → Proje ayarları → Cloud Messaging → Web Push sertifikaları → anahtar çifti (açık anahtar, gizli değildir)
@@ -387,7 +389,7 @@ const pushApi = {
   },
 };
 // Google ile girişte e-posta Google tarafından doğrulanmış sayılır; e-posta/şifre hesapları bağlantıyla doğrulanmalı
-const userOf = (u) => u ? { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "", verified: !!u.emailVerified || u.providerData.some((p) => p.providerId !== "password") } : null;
+const userOf = (u) => u ? { uid: u.uid, email: u.email || "", name: u.displayName || "", photo: u.photoURL || "", hasPw: u.providerData.some((p) => p.providerId === "password"), google: u.providerData.some((p) => p.providerId === "google.com"), verified: !!u.emailVerified || u.providerData.some((p) => p.providerId !== "password") } : null;
 const AUTH_API = "https://akis-bildirim.sakiragirbasli87.workers.dev";
 async function kodApi(path, body) {
   let r;
@@ -413,6 +415,13 @@ const cloud = {
     catch { throw Object.assign(Error("Üyeliğin oluşturuldu ama otomatik giriş yapılamadı. Şifrenle giriş yap."), { code: "kod/giris" }); }
   },
   reset: async (em) => { const { auth, a } = await fbLoad(); await auth.sendPasswordResetEmail(a, em); },
+  // şifre değiştirme: önce mevcut şifreyle kimlik yeniden doğrulanır, sonra yeni şifre kaydedilir
+  changePassword: async (cur, next) => {
+    const { auth, a } = await fbLoad(); const u = a.currentUser; if (!u) throw Object.assign(Error("Oturum bulunamadı."), { code: "pw/none" });
+    try { await auth.reauthenticateWithCredential(u, auth.EmailAuthProvider.credential(u.email, cur)); }
+    catch (e) { if (e.code === "auth/invalid-credential" || e.code === "auth/wrong-password") throw Object.assign(Error(), { code: "pw/wrong" }); throw e; }
+    await auth.updatePassword(u, next);
+  },
   signOut: async () => { const { auth, a } = await fbLoad(); await auth.signOut(a); },
   subscribe: async (uid, onData, onError) => {
     const { fs, db } = await fbLoad();
@@ -649,6 +658,51 @@ function AccountSheet({ close, avail, notify }) {
   );
 }
 
+/* ── hesap ayarları: hesap bilgisi, şifre değiştirme, çıkış ── */
+function AccountSettingsSheet({ user, close, notify, signOut }) {
+  const [cur, setCur] = useState(""), [n1, setN1] = useState(""), [n2, setN2] = useState("");
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(""), [show, setShow] = useState(false);
+  const save = async () => {
+    setErr("");
+    if (n1.length < 6) return setErr(FB_MSG["auth/weak-password"]);
+    if (n1 !== n2) return setErr(FB_MSG["pw/mismatch"]);
+    if (n1 === cur) return setErr(FB_MSG["pw/same"]);
+    setBusy(true);
+    try { await cloud.changePassword(cur, n1); notify("Şifren değiştirildi", null, "ok"); close(); }
+    catch (e) { setErr(fbErr(e)); } finally { setBusy(false); }
+  };
+  const canSave = !busy && cur && n1 && n2;
+  return (
+    <>
+      <div className="sheet-scrim" onMouseDown={close} />
+      <div className="sheet acct" role="dialog" aria-label="Hesap ayarları" onKeyDown={(e) => e.key === "Escape" && close()}>
+        <div className="sheet-b">
+          <h3><div className="av big" style={{ width: 34, height: 34, borderRadius: 17 }}>{user.photo ? <img src={user.photo} alt="" referrerPolicy="no-referrer" /> : initialsOf(user)}</div>Hesap ayarları</h3>
+          <div className="acct-info"><b>{user.name || user.email}</b><span>{user.email}</span><span className="acct-prov">{user.google ? "Google hesabıyla giriş" : "E-posta ve şifreyle giriş"}</span></div>
+          {user.hasPw ? (
+            <>
+              <div className="acct-sec">Şifre değiştir</div>
+              <div className="fld"><label>Mevcut şifre:</label><input type={show ? "text" : "password"} autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></div>
+              <div className="fld"><label>Yeni şifre:</label><input type={show ? "text" : "password"} autoComplete="new-password" placeholder="En az 6 karakter" value={n1} onChange={(e) => setN1(e.target.value)} /></div>
+              <div className="fld"><label>Yeni şifre (tekrar):</label><input type={show ? "text" : "password"} autoComplete="new-password" value={n2} onChange={(e) => setN2(e.target.value)} onKeyDown={(e) => e.key === "Enter" && canSave && save()} /></div>
+              <label className="acct-show"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />Şifreleri göster</label>
+              {err && <div className="acct-err">{err}</div>}
+              <div className="acct-links"><button onClick={async () => { try { await cloud.reset(user.email); notify("Şifre sıfırlama bağlantısı e-postana gönderildi", null, "ok"); } catch (e) { setErr(fbErr(e)); } }}>Mevcut şifremi hatırlamıyorum</button></div>
+            </>
+          ) : (
+            <p className="acct-note">Google hesabınla giriş yaptığın için Akış'ta ayrı bir şifren yok. Şifreni Google hesabının ayarlarından değiştirebilirsin.</p>
+          )}
+        </div>
+        <div className="sheet-f">
+          <button className="btn danger-t" onClick={() => { close(); signOut(); }}>Çıkış Yap</button>
+          <span style={{ flex: 1 }} />
+          <button className="btn" onClick={close}>Kapat</button>
+          {user.hasPw && <button className="btn pri" disabled={!canSave} onClick={save}>{busy ? <span className="spin" /> : null}Şifreyi Değiştir</button>}
+        </div>
+      </div>
+    </>
+  );
+}
 const initialsOf = (u) => ((u?.name || u?.email || "?").split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("") || "?").toLocaleUpperCase("tr");
 function SyncLine({ status }) {
   if (status.k === "sync") return <span className="syncl"><span className="spin" />Eşitleniyor…</span>;
@@ -1603,7 +1657,7 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
         {acct.user ? <>
           <div className="fr"><div className="av big">{acct.user.photo ? <img src={acct.user.photo} alt="" referrerPolicy="no-referrer" /> : initialsOf(acct.user)}</div><div className="l">{acct.user.name || acct.user.email}<small>{acct.user.email}</small></div><SyncLine status={acct.status} /></div>
           {acct.user.verified ? (
-            <div className="fr"><div className="l">Görevler, listeler, alışkanlıklar ve notlar<small>Bütün cihazlarında aynı hesapla giriş yaptığında otomatik eşitlenir</small></div><button className="btn" onClick={acct.push}><LuRefreshCw size={11} />Şimdi Eşitle</button><button className="btn" onClick={acct.signOut}><LuLogOut size={11} />Çıkış Yap</button></div>
+            <div className="fr"><div className="l">Görevler, listeler, alışkanlıklar ve notlar<small>Bütün cihazlarında aynı hesapla giriş yaptığında otomatik eşitlenir</small></div><button className="btn" onClick={acct.push}><LuRefreshCw size={11} />Şimdi Eşitle</button><button className="btn" onClick={acct.settings}><LuUser size={11} />Hesap Ayarları</button></div>
           ) : (
             <div className="fr imp verify">
               <div className="l">E-posta adresini doğrula<small><b>{acct.user.email}</b> adresine bir doğrulama bağlantısı gönderdik. Bağlantıya tıklayana kadar verilerin yalnızca bu cihazda kalır, bulutla eşitlenmez ve bildirimler açılamaz. Gelen kutunda yoksa istenmeyen klasörüne bak.</small></div>
@@ -1912,8 +1966,8 @@ function App() {
   const bundle = useMemo(() => ({ tasks, lists, habits, notes }), [tasks, lists, habits, notes]);
   const applyCloud = useCallback((m) => { setTasks(m.tasks || []); m.lists?.length && setLists(m.lists); setHabits(m.habits || []); setNotes(m.notes || {}); }, []);
   const sync = useCloudSync({ state: bundle, apply: applyCloud, notify });
-  const [acctOpen, setAcctOpen] = useState(false);
-  const acct = { ...sync, open: () => setAcctOpen(true), signOut: async () => { try { await cloud.signOut(); notify("Çıkış yapıldı · veriler bu cihazda kalıyor", null, "ok"); } catch (e) { notify(fbErr(e), null, "err"); } } };
+  const [acctOpen, setAcctOpen] = useState(false), [acctSet, setAcctSet] = useState(false);
+  const acct = { ...sync, open: () => setAcctOpen(true), settings: () => setAcctSet(true), signOut: async () => { try { await cloud.signOut(); notify("Çıkış yapıldı · veriler bu cihazda kalıyor", null, "ok"); } catch (e) { notify(fbErr(e), null, "err"); } } };
   const nav = useCallback((key) => {
     setHist((h) => {
       if (h.list[h.i] === key) return h;
@@ -2153,16 +2207,14 @@ function App() {
       </div>
       {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon logo"><AppLogo size={48} /></div><span className="run" /></button></div>}
       {acctOpen && <AccountSheet close={() => setAcctOpen(false)} avail={sync.avail} notify={notify} />}
+      {true && <AccountSettingsSheet user={{ name: "Şakir A.", email: "test@ornek.com", hasPw: true }} close={() => setAcctSet(false)} notify={notify} signOut={acct.signOut} />}
       {meMenu && acct.user && (
         <>
           <div className="spot-scrim" style={{ zIndex: 119 }} onMouseDown={() => setMeMenu(null)} />
           <MenuList cls="ctx" style={meMenu} close={() => setMeMenu(null)} items={[
             { label: acct.user.email || acct.user.name, disabled: true },
-            { label: <SyncLine status={acct.status} />, disabled: true },
             { sep: true },
-            { label: "Şimdi Eşitle", run: acct.push },
-            { label: "Hesap Ayarları…", run: () => go("ayarlar") },
-            { sep: true },
+            { label: "Hesap Ayarları…", run: acct.settings },
             { label: "Çıkış Yap", danger: true, run: acct.signOut },
           ]} />
         </>

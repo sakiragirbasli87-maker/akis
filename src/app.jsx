@@ -145,8 +145,8 @@ function App() {
   const bundle = useMemo(() => ({ tasks, lists, habits, notes }), [tasks, lists, habits, notes]);
   const applyCloud = useCallback((m) => { setTasks(m.tasks || []); m.lists?.length && setLists(m.lists); setHabits(m.habits || []); setNotes(m.notes || {}); }, []);
   const sync = useCloudSync({ state: bundle, apply: applyCloud, notify });
-  const [acctOpen, setAcctOpen] = useState(false);
-  const acct = { ...sync, open: () => setAcctOpen(true), signOut: async () => { try { await cloud.signOut(); notify("Çıkış yapıldı · veriler bu cihazda kalıyor", null, "ok"); } catch (e) { notify(fbErr(e), null, "err"); } } };
+  const [acctOpen, setAcctOpen] = useState(false), [acctSet, setAcctSet] = useState(false);
+  const acct = { ...sync, open: () => setAcctOpen(true), settings: () => setAcctSet(true), signOut: async () => { try { await cloud.signOut(); notify("Çıkış yapıldı · veriler bu cihazda kalıyor", null, "ok"); } catch (e) { notify(fbErr(e), null, "err"); } } };
   const nav = useCallback((key) => {
     setHist((h) => {
       if (h.list[h.i] === key) return h;
@@ -386,16 +386,14 @@ function App() {
       </div>
       {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon logo"><AppLogo size={48} /></div><span className="run" /></button></div>}
       {acctOpen && <AccountSheet close={() => setAcctOpen(false)} avail={sync.avail} notify={notify} />}
+      {acctSet && sync.user && <AccountSettingsSheet user={sync.user} close={() => setAcctSet(false)} notify={notify} signOut={acct.signOut} />}
       {meMenu && acct.user && (
         <>
           <div className="spot-scrim" style={{ zIndex: 119 }} onMouseDown={() => setMeMenu(null)} />
           <MenuList cls="ctx" style={meMenu} close={() => setMeMenu(null)} items={[
             { label: acct.user.email || acct.user.name, disabled: true },
-            { label: <SyncLine status={acct.status} />, disabled: true },
             { sep: true },
-            { label: "Şimdi Eşitle", run: acct.push },
-            { label: "Hesap Ayarları…", run: () => go("ayarlar") },
-            { sep: true },
+            { label: "Hesap Ayarları…", run: acct.settings },
             { label: "Çıkış Yap", danger: true, run: acct.signOut },
           ]} />
         </>
