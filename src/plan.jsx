@@ -787,6 +787,31 @@ function TabBar({ view, go, badge }) {
   );
 }
 
+/* ── kayıttan sonra bir kez: bildirimleri açmaya davet ── */
+function PushAskSheet({ close, enable }) {
+  return (
+    <>
+      <div className="sheet-scrim" onMouseDown={close} />
+      <div className="sheet acct pushask" role="dialog" aria-label="Bildirimleri aç" onKeyDown={(e) => e.key === "Escape" && close()}>
+        <div className="sheet-b">
+          <div className="pa-ic"><LuBell size={28} strokeWidth={2.2} /></div>
+          <h3 style={{ justifyContent: "center" }}>Bildirimleri aç</h3>
+          <p>Görevinin saati geldiğinde Akış seni haberdar etsin; uygulama kapalı olsa bile. Bunun için tarayıcının soracağı bildirim iznine <b>“İzin ver”</b> demen yeterli.</p>
+          <ul className="pa-list">
+            <li><LuClock size={14} />Saatli görevler başlarken hatırlatma</li>
+            <li><LuCheck size={14} />Bildirimden tek dokunuşla “Tamamla”</li>
+            <li><LuSettings size={14} />İstediğin zaman Ayarlar → Hatırlatmalar'dan kapatabilirsin</li>
+          </ul>
+        </div>
+        <div className="sheet-f">
+          <button className="btn" onClick={close}>Daha Sonra</button>
+          <button className="btn pri" onClick={enable}><LuBell size={12} />Bildirimleri Aç</button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 /* ═════════ BUGÜN ═════════ */
 function DayFlow({ tasks, lists, act, go }) {
   useNow(5000);
@@ -2078,17 +2103,29 @@ function App() {
   const [pushOk, setPushOk] = useState(null);
   const [pushBusy, setPushBusy] = useState(false);
   useEffect(() => { pushApi.supported().then(setPushOk); }, []);
-  useEffect(() => { if (prefs.push && uidNow && pushOk) pushApi.enable(uidNow, false).catch(() => {}); }, [uidNow, pushOk]);
+  // varsayılan açık: kullanıcı kapatmadıysa (prefs.push !== false) ve izin verilmişse cihaz sessizce kaydolur
+  const pushWanted = prefs.push !== false;
+  const [pushPerm, setPushPerm] = useState(pushApi.perm());
+  useEffect(() => { if (pushWanted && uidNow && pushOk) pushApi.enable(uidNow, false).catch(() => {}); }, [uidNow, pushOk]);
+  // hesapla ilk girişte (bu cihazda, bu hesap için bir kez) bildirim iznini isteyen pencere
+  const [pushAsk, setPushAsk] = useState(false);
+  useEffect(() => {
+    if (!uidNow || !pushOk || !pushWanted || pushApi.perm() !== "default") return;
+    const k = "pushAsked:" + uidNow;
+    if (store.get(k, false)) return;
+    const t = setTimeout(() => { setPushAsk(true); store.set(k, true); }, 1200);
+    return () => clearTimeout(t);
+  }, [uidNow, pushOk]);
   const setPush = async (on) => {
     if (!uidNow) { notify("Önce hesabınla giriş yap", { label: "Giriş Yap", run: () => setAcctOpen(true) }, "err"); return; }
     setPushBusy(true);
     try {
-      if (on) { await pushApi.enable(uidNow, true); setPrefs((p) => ({ ...p, push: true })); notify("Görev saati gelince bu cihaza bildirim gelecek", null, "ok", "Bildirimler açıldı"); }
+      if (on) { await pushApi.enable(uidNow, true); setPushPerm(pushApi.perm()); setPrefs((p) => ({ ...p, push: true })); notify("Görev saati gelince bu cihaza bildirim gelecek", null, "ok", "Bildirimler açıldı"); }
       else { await pushApi.disable(uidNow); setPrefs((p) => ({ ...p, push: false })); notify("Bu cihaza bildirim gönderilmeyecek", null, "ok", "Bildirimler kapatıldı"); }
-    } catch (e) { notify(fbErr(e), null, "err"); }
+    } catch (e) { setPushPerm(pushApi.perm()); notify(fbErr(e), null, "err"); }
     setPushBusy(false);
   };
-  const push = { ok: pushOk, on: !!prefs.push && !!uidNow, busy: pushBusy, user: !!uidNow, perm: pushApi.perm(), set: setPush, ios: /iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone() };
+  const push = { ok: pushOk, on: pushWanted && !!uidNow && pushPerm === "granted", busy: pushBusy, user: !!uidNow, perm: pushApi.perm(), set: setPush, ios: /iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone() };
   // bildirimdeki "Tamamla" düğmesi
   const pendingDone = useRef(null);
   useEffect(() => {
@@ -2207,7 +2244,8 @@ function App() {
       </div>
       {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon logo"><AppLogo size={48} /></div><span className="run" /></button></div>}
       {acctOpen && <AccountSheet close={() => setAcctOpen(false)} avail={sync.avail} notify={notify} />}
-      {true && <AccountSettingsSheet user={{ name: "Şakir A.", email: "test@ornek.com", hasPw: true }} close={() => setAcctSet(false)} notify={notify} signOut={acct.signOut} />}
+      {pushAsk && <PushAskSheet close={() => setPushAsk(false)} enable={async () => { setPushAsk(false); await setPush(true); }} />}
+      {acctSet && sync.user && <AccountSettingsSheet user={sync.user} close={() => setAcctSet(false)} notify={notify} signOut={acct.signOut} />}
       {meMenu && acct.user && (
         <>
           <div className="spot-scrim" style={{ zIndex: 119 }} onMouseDown={() => setMeMenu(null)} />

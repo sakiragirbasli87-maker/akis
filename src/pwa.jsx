@@ -71,3 +71,28 @@ function TabBar({ view, go, badge }) {
     </nav>
   );
 }
+
+/* ── kayıttan sonra bir kez: bildirimleri açmaya davet ── */
+function PushAskSheet({ close, enable }) {
+  return (
+    <>
+      <div className="sheet-scrim" onMouseDown={close} />
+      <div className="sheet acct pushask" role="dialog" aria-label="Bildirimleri aç" onKeyDown={(e) => e.key === "Escape" && close()}>
+        <div className="sheet-b">
+          <div className="pa-ic"><LuBell size={28} strokeWidth={2.2} /></div>
+          <h3 style={{ justifyContent: "center" }}>Bildirimleri aç</h3>
+          <p>Görevinin saati geldiğinde Akış seni haberdar etsin; uygulama kapalı olsa bile. Bunun için tarayıcının soracağı bildirim iznine <b>“İzin ver”</b> demen yeterli.</p>
+          <ul className="pa-list">
+            <li><LuClock size={14} />Saatli görevler başlarken hatırlatma</li>
+            <li><LuCheck size={14} />Bildirimden tek dokunuşla “Tamamla”</li>
+            <li><LuSettings size={14} />İstediğin zaman Ayarlar → Hatırlatmalar'dan kapatabilirsin</li>
+          </ul>
+        </div>
+        <div className="sheet-f">
+          <button className="btn" onClick={close}>Daha Sonra</button>
+          <button className="btn pri" onClick={enable}><LuBell size={12} />Bildirimleri Aç</button>
+        </div>
+      </div>
+    </>
+  );
+}

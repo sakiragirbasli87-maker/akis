@@ -257,17 +257,29 @@ function App() {
   const [pushOk, setPushOk] = useState(null);
   const [pushBusy, setPushBusy] = useState(false);
   useEffect(() => { pushApi.supported().then(setPushOk); }, []);
-  useEffect(() => { if (prefs.push && uidNow && pushOk) pushApi.enable(uidNow, false).catch(() => {}); }, [uidNow, pushOk]);
+  // varsayılan açık: kullanıcı kapatmadıysa (prefs.push !== false) ve izin verilmişse cihaz sessizce kaydolur
+  const pushWanted = prefs.push !== false;
+  const [pushPerm, setPushPerm] = useState(pushApi.perm());
+  useEffect(() => { if (pushWanted && uidNow && pushOk) pushApi.enable(uidNow, false).catch(() => {}); }, [uidNow, pushOk]);
+  // hesapla ilk girişte (bu cihazda, bu hesap için bir kez) bildirim iznini isteyen pencere
+  const [pushAsk, setPushAsk] = useState(false);
+  useEffect(() => {
+    if (!uidNow || !pushOk || !pushWanted || pushApi.perm() !== "default") return;
+    const k = "pushAsked:" + uidNow;
+    if (store.get(k, false)) return;
+    const t = setTimeout(() => { setPushAsk(true); store.set(k, true); }, 1200);
+    return () => clearTimeout(t);
+  }, [uidNow, pushOk]);
   const setPush = async (on) => {
     if (!uidNow) { notify("Önce hesabınla giriş yap", { label: "Giriş Yap", run: () => setAcctOpen(true) }, "err"); return; }
     setPushBusy(true);
     try {
-      if (on) { await pushApi.enable(uidNow, true); setPrefs((p) => ({ ...p, push: true })); notify("Görev saati gelince bu cihaza bildirim gelecek", null, "ok", "Bildirimler açıldı"); }
+      if (on) { await pushApi.enable(uidNow, true); setPushPerm(pushApi.perm()); setPrefs((p) => ({ ...p, push: true })); notify("Görev saati gelince bu cihaza bildirim gelecek", null, "ok", "Bildirimler açıldı"); }
       else { await pushApi.disable(uidNow); setPrefs((p) => ({ ...p, push: false })); notify("Bu cihaza bildirim gönderilmeyecek", null, "ok", "Bildirimler kapatıldı"); }
-    } catch (e) { notify(fbErr(e), null, "err"); }
+    } catch (e) { setPushPerm(pushApi.perm()); notify(fbErr(e), null, "err"); }
     setPushBusy(false);
   };
-  const push = { ok: pushOk, on: !!prefs.push && !!uidNow, busy: pushBusy, user: !!uidNow, perm: pushApi.perm(), set: setPush, ios: /iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone() };
+  const push = { ok: pushOk, on: pushWanted && !!uidNow && pushPerm === "granted", busy: pushBusy, user: !!uidNow, perm: pushApi.perm(), set: setPush, ios: /iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone() };
   // bildirimdeki "Tamamla" düğmesi
   const pendingDone = useRef(null);
   useEffect(() => {
@@ -386,6 +398,7 @@ function App() {
       </div>
       {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon logo"><AppLogo size={48} /></div><span className="run" /></button></div>}
       {acctOpen && <AccountSheet close={() => setAcctOpen(false)} avail={sync.avail} notify={notify} />}
+      {pushAsk && <PushAskSheet close={() => setPushAsk(false)} enable={async () => { setPushAsk(false); await setPush(true); }} />}
       {acctSet && sync.user && <AccountSettingsSheet user={sync.user} close={() => setAcctSet(false)} notify={notify} signOut={acct.signOut} />}
       {meMenu && acct.user && (
         <>

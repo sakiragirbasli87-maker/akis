@@ -690,6 +690,7 @@ th button:hover .sort.on{opacity:1}
 .dayrow .dayprog{flex:1;margin:0}
 .dayrow em{font-style:normal;font-size:11px;font-weight:600;color:var(--tx2);white-space:nowrap;font-variant-numeric:tabular-nums;min-width:32px;text-align:right}
 .nowline span{left:-48px}
+.nowline span{display:none}
 @media (max-width:860px){.nowline span{left:-39px;font-size:9px;padding:0 1px}}
 /* rolling feed: squares glide in from the right like the dashboard run feed */
 .runs.feed{height:17px}
@@ -983,3 +984,12 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
   .toolbar .ttl{display:none}
   .toolbar .tb-right{margin-left:8px}
 }
+/* bildirim izni daveti */
+.pushask .sheet-b{text-align:center}
+.pushask .pa-ic{width:58px;height:58px;margin:6px auto 10px;border-radius:16px;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,#ff6b5e,#ff3b30);box-shadow:0 8px 20px rgba(255,59,48,.3);animation:ckpop .5s cubic-bezier(.3,1.8,.5,1)}
+.pushask .pa-ic svg{animation:bellRing 1.4s .4s ease-in-out 2}
+@keyframes bellRing{0%,100%{transform:rotate(0)}15%{transform:rotate(14deg)}30%{transform:rotate(-12deg)}45%{transform:rotate(8deg)}60%{transform:rotate(-5deg)}75%{transform:rotate(2deg)}}
+.pushask p{margin:0 0 12px}
+.pa-list{list-style:none;margin:0;padding:10px 12px;border-radius:10px;background:var(--fill);display:flex;flex-direction:column;gap:8px;text-align:left;font-size:13px;color:var(--tx2)}
+.pa-list li{display:flex;align-items:center;gap:9px}
+.pa-list svg{color:var(--acc);flex:none}
