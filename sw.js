@@ -1,5 +1,5 @@
 // Akış service worker: uygulama kabuğunu önbelleğe alır, çevrimdışı açılır.
-const VERSION = "akis-2026-12-14-1";
+const VERSION = "akis-2026-12-14-2";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png", "./icons/favicon.png"];
 
 self.addEventListener("install", (e) => {
@@ -56,7 +56,7 @@ self.addEventListener("push", (e) => {
     tag: d.tag || undefined,
     renotify: !!d.tag,
     icon: "./icons/icon-192.png",
-    badge: "./icons/favicon.png",
+    badge: "./icons/badge-96.png",
     vibrate: [180, 80, 180],
     requireInteraction: true,
     data: { id: d.id || "", url: d.url || "./" },
