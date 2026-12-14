@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
 import { createRoot } from "react-dom/client";
+import { createPortal } from "react-dom";
 import {
   LuSun, LuCalendar, LuListTodo, LuFlame, LuNotebookPen, LuList, LuLightbulb, LuSettings, LuCircleHelp,
   LuPanelLeft, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck,
@@ -1019,7 +1020,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   useEffect(() => { if (!v.trim()) { setOv({}); setMenu(null); setKind(null); } }, [v]);
   useEffect(() => {
     if (!menu) return;
-    const off = (e) => !e.target.closest?.(".qa-menu,.chip") && setMenu(null);
+    const off = (e) => !e.target.closest?.(".qa-menu,.chip,.tsheet-bg") && setMenu(null);
     addEventListener("pointerdown", off); return () => removeEventListener("pointerdown", off);
   }, [menu]);
   // saat menüsü açıkken arkadaki sayfa kaymasın
@@ -1055,6 +1056,12 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
     setV(""); setOv({}); setMenu(null); setKind(null);
   };
   const t = today();
+  const narrow = typeof matchMedia === "function" && matchMedia("(max-width: 860px)").matches;
+  const timeBody = p && menu?.k === "time" && <>
+    <div className="qm-lbl">Başlangıç</div>
+    <TimeWheel value={p.time || mhm(Math.min(23 * 60 + 55, Math.ceil((nowMin() + 1) / 5) * 5))} onChange={(v) => pick({ time: v, date: p.date || t }, true)} />
+    <div className="qm-f"><button onClick={() => pick({ time: null, dur: null })}>Saati kaldır</button><button className="ok" onClick={() => pick({})}>Tamam</button></div>
+  </>;
   const days = [[t, "Bugün"], [addDays(t, 1), "Yarın"], [addDays(t, 2), "Öbür gün"], ...[3, 4, 5, 6].map((n) => [addDays(t, n), dayLabel(addDays(t, n), true)]), [addDays(t, 7), "Haftaya"]];
   return (
     <div className="qa box" ref={box} key={shake} data-shake={shake ? 1 : 0}>
@@ -1072,23 +1079,23 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
           <button className="btn pri" onClick={submit}>{isNote ? "Nota Ekle" : "Ekle"}</button>
         </div>
       )}
-      {p && menu && (!isNote || menu.k === "list") && (
+      {p && menu && (!isNote || menu.k === "list") && !(narrow && menu.k === "time") && (
         <div className="qa-menu" style={{ left: Math.max(0, menu.left), top: menu.top }}>
           {menu.k === "date" && <>
             {days.map(([d, l]) => <button key={d} className={p.date === d ? "on" : ""} onClick={() => pick({ date: d })}><span>{l}</span><em>{pd(d).getDate()} {AY[pd(d).getMonth()]}</em>{HOL[d] && <i className="hdot" title={HOL[d]} />}</button>)}
             <button className={!p.date ? "on" : ""} onClick={() => pick({ date: null, time: null })}><span>Tarih yok</span></button>
             <label className="qm-in"><span>Başka gün</span><input type="date" value={p.date || ""} onChange={(e) => e.target.value && pick({ date: e.target.value })} /></label>
           </>}
-          {menu.k === "time" && <>
-            <div className="qm-lbl">Başlangıç</div>
-            <TimeWheel value={p.time || mhm(Math.min(23 * 60 + 55, Math.ceil((nowMin() + 1) / 5) * 5))} onChange={(v) => pick({ time: v, date: p.date || t }, true)} />
-            <div className="qm-f"><button onClick={() => pick({ time: null, dur: null })}>Saati kaldır</button><button className="ok" onClick={() => pick({})}>Tamam</button></div>
-          </>}
+          {menu.k === "time" && !narrow && timeBody}
           {menu.k === "list" && kinds.map((l) => <button key={l.id} className={curK === l.id ? "on" : ""} onClick={() => { setKind(l.id); setMenu(null); setTimeout(() => inp.current?.focus(), 0); }}><span className="dot" style={{ background: l.color }} /><span>{l.name}</span>{curK === l.id && <LuCheck size={12} className="qm-ck" />}</button>)}
           {menu.k === "prio" && PRIOS.map(([n, l, , c]) => <button key={n} className={`pr-opt ${(p.prio || 0) === n ? "on" : ""}`} onClick={() => pick({ prio: n })}><PrioIcon n={n} size={13} /><span style={{ color: (p.prio || 0) === n ? undefined : c }}>{l}</span>{(p.prio || 0) === n && <LuCheck size={12} className="qm-ck" />}</button>)}
           {menu.k === "repeat" && Object.entries(REPEAT_L).map(([k, l]) => <button key={k} className={p.repeat === k ? "on" : ""} onClick={() => pick({ repeat: k, ...(k !== "none" && !p.date ? { date: t } : {}) })}><span>{l}</span>{p.repeat === k && <LuCheck size={12} className="qm-ck" />}</button>)}
         </div>
       )}
+      {narrow && menu?.k === "time" && p && createPortal(
+        <div className="tsheet-bg" onClick={(e) => { if (e.target === e.currentTarget) pick({}); }}>
+          <div className="qa-menu tsheet" role="dialog" aria-label="Saat seç">{timeBody}</div>
+        </div>, box.current?.closest("[class*='theme-']") || document.body)}
     </div>
   );
 }
