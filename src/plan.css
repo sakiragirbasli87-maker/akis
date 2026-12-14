@@ -946,4 +946,21 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
   .acct-btn .av{width:30px;height:30px}
   .tsearch{width:auto;margin-left:0}
   .tsearch svg{width:18px;height:18px}
+  .tsearch{width:32px;height:32px;padding:0;justify-content:center;border-radius:8px;color:var(--tx2);flex:none;transition:background .15s,transform .18s cubic-bezier(.3,1.5,.5,1)}
+  .tsearch:hover{background:var(--fill)}
+  .tsearch:active{background:var(--fill2);transform:scale(.92)}
+  .tsearch:focus-visible{outline-offset:-2px}
+  .spot{width:calc(100vw - 20px);border-radius:14px}
+  .spot-h{height:48px;padding:0 14px;gap:10px}
+  .spot-h svg{width:18px;height:18px}
+  .spot-h input{font-size:17px;font-weight:400;min-width:0}
+  .spot-r{max-height:calc(100dvh - 140px)}
+  .tsearch-in{display:flex;align-items:center;gap:7px;height:34px;width:calc(50vw - 46px);min-width:0;flex:0 1 auto;padding:0 10px;margin-left:2px;border-radius:9px;background:var(--fill);color:var(--tx3);transition:background .15s}
+  .tsearch-in:focus-within{background:var(--fill2);color:var(--tx2)}
+  .tsearch-in input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;font-size:16px;color:var(--tx);-webkit-appearance:none;appearance:none;padding:0}
+  .tsearch-in input::-webkit-search-cancel-button{display:none}
+  .tsearch-in input::placeholder{color:var(--tx3)}
+  .spot.inline{top:calc(58px + var(--sat));transform:translateX(-50%);animation:fade .15s both}
+  .spot.inline .spot-r{border-top:0}
+  .spot-scrim.inline{top:calc(52px + var(--sat))}
 }

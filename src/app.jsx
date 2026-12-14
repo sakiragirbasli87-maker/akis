@@ -1,6 +1,5 @@
 /* ═════════ SIDEBAR ═════════ */
 function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists, setOpenLists, lights, notify, acct }) {
-  const [meMenu, setMeMenu] = useState(null);
   const [view, sub] = route.split(":");
   const t = today();
   const box = useRef(null);
@@ -69,20 +68,6 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
           {row("ayarlar", 0.95)}
         </div>
       </div>
-      {meMenu && acct.user && (
-        <>
-          <div className="spot-scrim" style={{ zIndex: 119 }} onMouseDown={() => setMeMenu(null)} />
-          <MenuList cls="ctx" style={meMenu} close={() => setMeMenu(null)} items={[
-            { label: acct.user.email || acct.user.name, disabled: true },
-            { label: <SyncLine status={acct.status} />, disabled: true },
-            { sep: true },
-            { label: "Şimdi Eşitle", run: acct.push },
-            { label: "Hesap Ayarları…", run: () => go("ayarlar") },
-            { sep: true },
-            { label: "Çıkış Yap", danger: true, run: acct.signOut },
-          ]} />
-        </>
-      )}
       {ctx && <MenuList cls="ctx" style={{ left: Math.min(ctx.x, innerWidth - 220), top: ctx.y }} close={() => setCtx(null)} items={[
         ...LIST_COLORS.slice(0, 6).map((c) => ({ label: <><span className="dot" style={{ background: c, width: 10, height: 10 }} />{c === ctx.l.color ? "Geçerli renk" : "Bu renge boya"}</>, run: () => setLists((ls) => ls.map((x) => (x.id === ctx.l.id ? { ...x, color: c } : x))) })),
         { sep: true },
@@ -138,6 +123,8 @@ function App() {
   const [min, setMin] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [spot, setSpot] = useState(false);
+  const [meMenu, setMeMenu] = useState(null);
+  const [sq, setSq] = useState(""), [sInline, setSInline] = useState(false);
   const [sheet, setSheet] = useState(null);
   const [note, setNote] = useState(null);
   const [settled, setSettled] = useState(false);
@@ -374,8 +361,12 @@ function App() {
             <button className="tb hide-narrow" onClick={() => setSide((s) => !s)} aria-label="Kenar çubuğu"><LuPanelLeft size={16} /></button>
             <button className={`tb ${hist.i === 0 ? "hide-narrow" : ""}`} onClick={back} disabled={hist.i === 0} aria-label="Geri"><LuChevronLeft size={18} /></button>
             <button className="tb hide-narrow" onClick={fwd} disabled={hist.i >= hist.list.length - 1} aria-label="İleri"><LuChevronRight size={18} /></button>
-            <button className="tsearch" onClick={() => setSpot(true)} aria-label="Ara ya da ekle"><LuSearch size={14} /><span className="hide-narrow">Ara ya da ekle</span><span className="k hide-narrow">⌘K</span></button>
-            <div className="ttl" key={title}><b>{title}</b></div>
+            <label className="tsearch-in only-narrow"><LuSearch size={15} />
+              <input type="search" enterKeyHint="search" autoComplete="off" value={sq} placeholder="Ara ya da ekle" aria-label="Ara ya da ekle"
+                onFocus={() => { setSInline(true); setSpot(true); }} onChange={(e) => { setSq(e.target.value); setSInline(true); setSpot(true); }} />
+            </label>
+            <button className="tsearch hide-narrow" onClick={() => { setSInline(false); setSpot(true); }} aria-label="Ara ya da ekle"><LuSearch size={14} /><span>Ara ya da ekle</span><span className="k">⌘K</span></button>
+            {view !== "bugun" && <div className="ttl" key={title}><b>{title}</b></div>}
             <div className="tb-right">
               {acct.user ? (
                 <button className={`acct-btn ${!acct.user.verified || acct.status.k === "err" ? "warn" : ""}`} aria-label="Hesap" title={acct.user.email || acct.user.name}
@@ -395,7 +386,21 @@ function App() {
       </div>
       {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon logo"><AppLogo size={48} /></div><span className="run" /></button></div>}
       {acctOpen && <AccountSheet close={() => setAcctOpen(false)} avail={sync.avail} notify={notify} />}
-      {spot && <Spotlight close={() => setSpot(false)} tasks={tasks} lists={lists} go={go} act={act} />}
+      {meMenu && acct.user && (
+        <>
+          <div className="spot-scrim" style={{ zIndex: 119 }} onMouseDown={() => setMeMenu(null)} />
+          <MenuList cls="ctx" style={meMenu} close={() => setMeMenu(null)} items={[
+            { label: acct.user.email || acct.user.name, disabled: true },
+            { label: <SyncLine status={acct.status} />, disabled: true },
+            { sep: true },
+            { label: "Şimdi Eşitle", run: acct.push },
+            { label: "Hesap Ayarları…", run: () => go("ayarlar") },
+            { sep: true },
+            { label: "Çıkış Yap", danger: true, run: acct.signOut },
+          ]} />
+        </>
+      )}
+      {spot && <Spotlight close={() => { setSpot(false); if (sInline) { setSInline(false); setSq(""); document.activeElement?.blur?.(); } }} tasks={tasks} lists={lists} go={go} act={act} inline={sInline} q={sq} />}
       {note && (
         <div className="notif" role="status" key={note.id}>
           <div className="nicon" data-k={note.kind}>{note.kind === "err" ? <LuTriangleAlert size={17} /> : note.kind === "ok" ? <LuCheck size={18} strokeWidth={2.6} /> : note.kind === "bell" ? <LuBell size={17} /> : <AppLogo size={34} />}</div>

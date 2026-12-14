@@ -972,8 +972,9 @@ const VIEWS = {
 };
 const ORDER = ["bugun", "takvim", "gorevler", "aliskanliklar", "verimlilik", "notlar", "ipuclari", "ayarlar"];
 
-function Spotlight({ close, tasks, lists, go, act }) {
-  const [q, setQ] = useState("");
+function Spotlight({ close, tasks, lists, go, act, inline, q: qIn }) {
+  const [q1, setQ] = useState("");
+  const q = inline ? qIn || "" : q1;
   const [sel, setSel] = useState(0);
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
   const res = useMemo(() => {
@@ -988,19 +989,29 @@ function Spotlight({ close, tasks, lists, go, act }) {
   }, [q, tasks, lists]);
   useEffect(() => setSel(0), [q]);
   const pick = (r) => { close(); setTimeout(r.run, 0); };
+  // telefonda üst çubuktaki kutudan yazılırken ok tuşları ve Enter burada dinlenir
+  useEffect(() => {
+    if (!inline) return;
+    const k = (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(res.length - 1, s + 1)); }
+      if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
+      if (e.key === "Enter" && res[sel]) { e.preventDefault(); pick(res[sel]); }
+    };
+    addEventListener("keydown", k); return () => removeEventListener("keydown", k);
+  }, [inline, res, sel]);
   let last = "";
   return (
     <>
-      <div className="spot-scrim" onMouseDown={close} />
-      <div className="spot" role="dialog" aria-label="Spotlight">
-        <div className="spot-h">
+      <div className={inline ? "spot-scrim inline" : "spot-scrim"} onMouseDown={close} />
+      <div className={inline ? "spot inline" : "spot"} role="dialog" aria-label="Spotlight">
+        {!inline && <div className="spot-h">
           <LuSearch size={20} style={{ color: "var(--tx2)" }} />
           <input autoFocus placeholder="Ara ya da ekle: “cuma 10:00 sunum”" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => {
             if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(res.length - 1, s + 1)); }
             if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
             if (e.key === "Enter" && res[sel]) pick(res[sel]);
           }} />
-        </div>
+        </div>}
         <div className="spot-r">
           {res.map((r, i) => {
             const h = r.g !== last ? <div className="g">{r.g}</div> : null; last = r.g;
