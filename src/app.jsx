@@ -189,12 +189,13 @@ function App() {
   const pushUndo = (label, prev) => undo.current.push({ label, prev });
   const restore = () => { const u = undo.current.pop(); if (!u) return; setTasks(u.prev); notify(`Geri alındı: ${u.label}`, null, "ok"); };
   const act = {
+    defDur: prefs.dur || 30,
     add: (p) => {
-      const x = { id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", note: p.note || "", done: false, doneAt: null };
+      const x = { id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || st.current.prefs.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", note: p.note || "", done: false, doneAt: null };
       setTasks((ts) => [...ts, x]);
       notify(`Eklendi: ${x.title}`, { label: "Düzenle", run: () => setSheet({ ...x }) }, "ok", x.date ? `${dayLabel(x.date, true)}${x.time ? " · " + x.time : ""}` : "Tarihsiz");
     },
-    create: (pre = {}) => setSheet({ date: today(), ...pre }),
+    create: (pre = {}) => setSheet({ date: today(), dur: st.current.prefs.dur || 30, ...pre }),
     addNote: (text, d = today()) => {
       const prev = notes;
       setNotes((n) => ({ ...n, [d]: (n[d] ? n[d].replace(/\s+$/, "") + "\n" : "") + "• " + text }));
@@ -239,7 +240,7 @@ function App() {
   const saveSheet = (f) => {
     if (f.id) {
       const prev = st.current.tasks;
-      setTasks((ts) => ts.map((x) => (x.id === f.id ? { ...x, ...f, dur: f.time ? f.dur || 30 : 0, seed: false } : x)));
+      setTasks((ts) => ts.map((x) => (x.id === f.id ? { ...x, ...f, dur: f.time ? f.dur || st.current.prefs.dur || 30 : 0, seed: false } : x)));
       pushUndo("düzenleme", prev);
       notify("Değişiklikler kaydedildi", { label: "Geri Al", run: restore }, "ok", f.title);
     } else act.add({ ...f, dur: f.time ? f.dur : 0 });

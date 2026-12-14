@@ -381,13 +381,14 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   }, [menu?.k]);
   const pick = (patch, keep) => { setOv((o) => ({ ...o, ...patch })); if (!keep) { setMenu(null); setTimeout(() => inp.current?.focus(), 0); } };
   const open = (k) => (e) => {
+    if (k === "time" && p && !p.time && menu?.k !== "time") setOv((o) => ({ ...o, time: mhm(Math.min(23 * 60 + 55, Math.ceil((nowMin() + 1) / 5) * 5)), date: p.date || today() }));
     const r = e.currentTarget.getBoundingClientRect(), b = box.current.getBoundingClientRect();
     setMenu(menu?.k === k ? null : { k, left: Math.min(r.left - b.left, b.width - 236), top: r.bottom - b.top + 6 });
   };
   const submit = () => {
     if (!p || !p.title) { setShake((s) => s + 1); return; }
     if (isNote) act.addNote(v.trim(), date || today());
-    else act.add({ ...p, dur: p.time ? p.dur || 30 : 0 });
+    else act.add({ ...p, dur: p.time ? p.dur || act.defDur || 30 : 0 });
     setV(""); setOv({}); setMenu(null); setKind(null);
   };
   const t = today();
@@ -401,7 +402,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
           <button className={`chip btn-chip ${menu?.k === "list" ? "open" : ""}`} onClick={open("list")}><span className="dot" style={{ background: L[curK]?.color }} />{L[curK]?.name}<LuChevronDown size={10} className="cv" /></button>
           {!isNote && <>
             <button className={`chip btn-chip ${menu?.k === "date" ? "open" : ""}`} onClick={open("date")}><LuCalendar size={11} />{p.date ? dayLabel(p.date, true) : "Tarih yok"}<LuChevronDown size={10} className="cv" /></button>
-            <button className={`chip btn-chip ${p.time ? "" : "ghost"} ${menu?.k === "time" ? "open" : ""}`} onClick={open("time")}><LuClock size={11} />{p.time ? `${p.time} · ${relMin(p.dur || 30)}` : "Saat"}<LuChevronDown size={10} className="cv" /></button>
+            <button className={`chip btn-chip ${p.time ? "" : "ghost"} ${menu?.k === "time" ? "open" : ""}`} onClick={open("time")}><LuClock size={11} />{p.time ? `${p.time} · ${relMin(p.dur || act.defDur || 30)}` : "Saat"}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${menu?.k === "prio" ? "open" : ""}`} onClick={open("prio")}><PrioIcon n={p.prio} size={11} />{prioOf(p.prio)[1]}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${p.repeat !== "none" ? "" : "ghost"} ${menu?.k === "repeat" ? "open" : ""}`} onClick={open("repeat")}><LuRepeat size={11} />{p.repeat !== "none" ? REPEAT_L[p.repeat] : "Tekrar"}<LuChevronDown size={10} className="cv" /></button>
           </>}
@@ -418,9 +419,6 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
           {menu.k === "time" && <>
             <div className="qm-lbl">Başlangıç</div>
             <TimeWheel value={p.time || mhm(Math.min(23 * 60 + 55, Math.ceil((nowMin() + 1) / 5) * 5))} onChange={(v) => pick({ time: v, date: p.date || t }, true)} />
-            <div className="qm-grid">{["08:00", "09:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00"].map((h) => <button key={h} className={p.time === h ? "on" : ""} onClick={() => pick({ time: h, date: p.date || t }, true)}>{h}</button>)}</div>
-            <div className="qm-lbl">Süre</div>
-            <div className="qm-grid">{[15, 30, 45, 60, 90, 120].map((m) => <button key={m} disabled={!p.time} className={p.time && (p.dur || 30) === m ? "on" : ""} onClick={() => pick({ dur: m }, true)}>{relMin(m)}</button>)}</div>
             <div className="qm-f"><button onClick={() => pick({ time: null, dur: null })}>Saati kaldır</button><button className="ok" onClick={() => pick({})}>Tamam</button></div>
           </>}
           {menu.k === "list" && kinds.map((l) => <button key={l.id} className={curK === l.id ? "on" : ""} onClick={() => { setKind(l.id); setMenu(null); setTimeout(() => inp.current?.focus(), 0); }}><span className="dot" style={{ background: l.color }} /><span>{l.name}</span>{curK === l.id && <LuCheck size={12} className="qm-ck" />}</button>)}
@@ -880,6 +878,7 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
       <div className="box form rise" style={dly(0.14)}>
         <div className="fr"><div className="l">Uygulama içi hatırlatma<small>Sayfa açıkken, başlamadan önce ve başladığında uyarı gösterir</small></div><button className={`sw ${prefs.remind ? "on" : ""}`} aria-pressed={prefs.remind} onClick={() => set("remind", !prefs.remind)} /></div>
         <div className="fr"><div className="l">Uygulama kapalıyken de bildir<small>{!VAPID ? "Bildirim servisi kuruluyor; birazdan açılabilecek." : !push.user ? "Önce hesabınla giriş yap; bildirimler hesabına bağlı çalışır." : push.ios ? "iPhone'da önce Akış'ı ana ekrana ekle, oradan açıp bunu aç." : push.ok === false ? "Bu tarayıcı ya da sayfa anlık bildirimi desteklemiyor; GitHub'daki Akış'ı Chrome ile aç." : push.perm === "denied" ? "Bildirim izni kapalı; tarayıcı ya da telefon ayarlarından Akış'a izin ver." : "Görevin saati gelince telefonuna bildirim gelir, uygulama kapalı olsa bile."}</small></div><button className={`sw ${push.on ? "on" : ""}`} aria-pressed={push.on} disabled={!VAPID || push.busy || (push.user && push.ok === false)} onClick={() => push.set(!push.on)} /></div>
+        <div className="fr"><div className="l">Varsayılan görev süresi<small>Saat seçilen yeni görevler bu süreyle eklenir; görevi düzenlerken değiştirebilirsin</small></div><div className="seg">{[15, 30, 45, 60].map((m) => <button key={m} className={(prefs.dur || 30) === m ? "on" : ""} onClick={() => set("dur", m)}>{relMin(m)}</button>)}</div></div>
         <div className="fr"><div className="l">Ne kadar önce</div><div className="seg">{[5, 10, 15, 30].map((m) => <button key={m} className={prefs.lead === m ? "on" : ""} onClick={() => set("lead", m)}>{m} dk</button>)}</div></div>
       </div>
       <h2 className="rise" style={dly(0.16)}>Veriler</h2>
