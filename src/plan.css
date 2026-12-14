@@ -929,3 +929,21 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
 .fr.verify{flex-direction:column;align-items:stretch;gap:10px;background:color-mix(in srgb,var(--orange) 9%,transparent)}
 .fr.verify .l b{color:var(--tx)}
 .verify-b{display:flex;gap:8px;flex-wrap:wrap}
+/* sağ üst: hesap düğmesi */
+.acct-btn{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px 0 3px;border-radius:16px;background:var(--fill);color:var(--tx);font-size:12.5px;font-weight:500;max-width:220px;position:relative;transition:background .15s,transform .2s cubic-bezier(.3,1.6,.5,1)}
+.acct-btn:hover{background:var(--fill2)}
+.acct-btn:active{transform:scale(.95)}
+.acct-btn .av{width:26px;height:26px}
+.acct-btn .acct-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.acct-btn.guest .av.guest{background:var(--acc)}
+.acct-btn.warn::after{content:"";position:absolute;left:21px;top:2px;width:8px;height:8px;border-radius:4px;background:var(--orange);box-shadow:0 0 0 2px var(--bg2,#1c1c1e)}
+.tsearch{margin-left:4px;width:210px}
+@media (max-width:860px){
+  .acct-btn{padding:0 3px;background:none}
+  .acct-btn .acct-n{display:none}
+  .acct-btn.guest{padding:0 10px 0 3px;background:var(--fill)}
+  .acct-btn.guest .acct-n{display:inline}
+  .acct-btn .av{width:30px;height:30px}
+  .tsearch{width:auto;margin-left:0}
+  .tsearch svg{width:18px;height:18px}
+}

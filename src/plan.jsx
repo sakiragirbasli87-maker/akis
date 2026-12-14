@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 import {
   LuSun, LuCalendar, LuListTodo, LuFlame, LuNotebookPen, LuList, LuLightbulb, LuSettings, LuCircleHelp,
-  LuPanelLeft, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck,
+  LuPanelLeft, LuUser, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck,
   LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
   LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
 } from "react-icons/lu";
@@ -1770,18 +1770,6 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
         <div className="side-foot">
           {row("ipuclari", 0.9)}
           {row("ayarlar", 0.95)}
-          {acct.user ? (
-            <button className="me rise" style={dly(1.05)} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMeMenu({ left: r.left + 8, top: r.top - 128 }); }}>
-              <div className="av">{acct.user.photo ? <img src={acct.user.photo} alt="" referrerPolicy="no-referrer" /> : initialsOf(acct.user)}</div>
-              <div style={{ minWidth: 0, lineHeight: 1.25, flex: 1 }}><div className="me-n">{acct.user.name || acct.user.email}</div><SyncLine status={acct.status} /></div>
-              <LuChevronUp size={13} style={{ color: "var(--tx3)", flex: "none" }} />
-            </button>
-          ) : (
-            <button className="me rise" style={dly(1.05)} onClick={acct.open}>
-              <div className="av guest"><LuCloud size={13} strokeWidth={2.4} /></div>
-              <div style={{ minWidth: 0, lineHeight: 1.25, flex: 1 }}><div className="me-n">{acct.user === undefined ? "Bağlanıyor…" : "Giriş yap"}</div><span className="syncl">Cihazlar arasında eşitle</span></div>
-            </button>
-          )}
         </div>
       </div>
       {meMenu && acct.user && (
@@ -1789,6 +1777,7 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
           <div className="spot-scrim" style={{ zIndex: 119 }} onMouseDown={() => setMeMenu(null)} />
           <MenuList cls="ctx" style={meMenu} close={() => setMeMenu(null)} items={[
             { label: acct.user.email || acct.user.name, disabled: true },
+            { label: <SyncLine status={acct.status} />, disabled: true },
             { sep: true },
             { label: "Şimdi Eşitle", run: acct.push },
             { label: "Hesap Ayarları…", run: () => go("ayarlar") },
@@ -2088,10 +2077,18 @@ function App() {
             <button className="tb hide-narrow" onClick={() => setSide((s) => !s)} aria-label="Kenar çubuğu"><LuPanelLeft size={16} /></button>
             <button className={`tb ${hist.i === 0 ? "hide-narrow" : ""}`} onClick={back} disabled={hist.i === 0} aria-label="Geri"><LuChevronLeft size={18} /></button>
             <button className="tb hide-narrow" onClick={fwd} disabled={hist.i >= hist.list.length - 1} aria-label="İleri"><LuChevronRight size={18} /></button>
-            <div className="ttl" key={title}><b>{title}</b><small>{subtitle}</small></div>
+            <button className="tsearch" onClick={() => setSpot(true)} aria-label="Ara ya da ekle"><LuSearch size={14} /><span className="hide-narrow">Ara ya da ekle</span><span className="k hide-narrow">⌘K</span></button>
+            <div className="ttl" key={title}><b>{title}</b></div>
             <div className="tb-right">
-              <button className="tb" onClick={() => act.create()} aria-label="Yeni plan" title="Yeni plan (⌘N)"><LuPlus size={18} /></button>
-              <button className="tsearch" onClick={() => setSpot(true)}><LuSearch size={14} /><span>Ara ya da ekle</span><span className="k hide-narrow">⌘K</span></button>
+              {acct.user ? (
+                <button className={`acct-btn ${!acct.user.verified || acct.status.k === "err" ? "warn" : ""}`} aria-label="Hesap" title={acct.user.email || acct.user.name}
+                  onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMeMenu({ left: Math.max(8, r.right - 240), top: r.bottom + 6 }); }}>
+                  <span className="av">{acct.user.photo ? <img src={acct.user.photo} alt="" referrerPolicy="no-referrer" /> : initialsOf(acct.user)}</span>
+                  <span className="acct-n hide-narrow">{acct.user.name || acct.user.email}</span>
+                </button>
+              ) : (
+                <button className="acct-btn guest" onClick={acct.open} aria-label="Giriş yap"><span className="av guest"><LuUser size={14} strokeWidth={2.2} /></span><span className="acct-n">{acct.user === undefined ? "…" : "Giriş yap"}</span></button>
+              )}
             </div>
           </div>
           <Scroller key={view === "takvim" ? "takvim" : route} dir={hist.dir} onRefresh={refresh}>{page}</Scroller>
