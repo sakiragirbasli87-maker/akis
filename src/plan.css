@@ -917,5 +917,4 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
 .qa-menu .wheel{margin:2px 0 8px}
 .frow .wheel{height:170px;flex:none}
 .qa-menu{overscroll-behavior:contain}
-.wheel{touch-action:none}
 .wcol{touch-action:pan-y}

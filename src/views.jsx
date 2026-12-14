@@ -374,10 +374,19 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
     const locked = [];
     for (let el = box.current.parentElement; el && el !== document.documentElement; el = el.parentElement) {
       const cs = getComputedStyle(el);
-      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight) { locked.push([el, el.style.overflowY, el.style.touchAction]); el.style.overflowY = "hidden"; el.style.touchAction = "none"; }
+      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight) { locked.push([el, el.style.overflowY, el.style.touchAction]); el.style.overflowY = "hidden"; }
     }
+    for (const el of [document.documentElement, document.body]) { locked.push([el, el.style.overflowY, el.style.touchAction]); el.style.overflowY = "hidden"; }
     const html = document.documentElement, prev = html.style.overscrollBehavior; html.style.overscrollBehavior = "none";
-    return () => { locked.forEach(([el, o, t]) => { el.style.overflowY = o; el.style.touchAction = t; }); html.style.overscrollBehavior = prev; };
+    // dokunmatik ve fare tekerleği: yalnızca saat/dakika sütunları kayabilir
+    const block = (e) => { if (!e.target.closest?.(".wcol")) e.preventDefault(); };
+    const blockWheel = (e) => { const c = e.target.closest?.(".wcol"); if (!c) { e.preventDefault(); return; } const atTop = c.scrollTop <= 0 && e.deltaY < 0, atEnd = c.scrollTop + c.clientHeight >= c.scrollHeight - 1 && e.deltaY > 0; if (atTop || atEnd) e.preventDefault(); };
+    document.addEventListener("touchmove", block, { passive: false });
+    document.addEventListener("wheel", blockWheel, { passive: false });
+    return () => {
+      locked.forEach(([el, o, t]) => { el.style.overflowY = o; el.style.touchAction = t; }); html.style.overscrollBehavior = prev;
+      document.removeEventListener("touchmove", block); document.removeEventListener("wheel", blockWheel);
+    };
   }, [menu?.k]);
   const pick = (patch, keep) => { setOv((o) => ({ ...o, ...patch })); if (!keep) { setMenu(null); setTimeout(() => inp.current?.focus(), 0); } };
   const open = (k) => (e) => {
