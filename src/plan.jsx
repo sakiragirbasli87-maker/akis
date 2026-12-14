@@ -295,9 +295,12 @@ function Scroller({ children, onRefresh, dir, innerRef }) {
   const [pull, setPull] = useState(0);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (innerRef) innerRef.current = ref.current; });
-  const start = (e) => { if (ref.current.scrollTop <= 0 && !busy && !e.target.closest(".cal-body,.no-ptr")) st.current = e.touches[0].clientY; };
+  // açılır pencereler, saat seçici ve menüler içindeki kaydırmalar aşağı çekip yenilemeyi tetiklemez
+  const NO_PTR = ".cal-body,.no-ptr,.tsheet-bg,.qa-menu,.wheel,.sheet,.sheet-scrim,.spot,.spot-scrim,.ctx";
+  const start = (e) => { st.current = null; if (ref.current.scrollTop <= 0 && !busy && !e.target.closest?.(NO_PTR)) st.current = e.touches[0].clientY; };
   const move = (e) => {
     if (st.current == null) return;
+    if (e.target.closest?.(NO_PTR)) { st.current = null; setPull(0); return; }
     const dy = e.touches[0].clientY - st.current;
     if (dy <= 0 || ref.current.scrollTop > 0) { setPull(0); return; }
     const p = Math.min(100, dy * 0.45);
