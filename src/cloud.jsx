@@ -115,6 +115,7 @@ const cloud = {
 };
 
 /* ── three-way merge: base = last synced, local = this device, remote = cloud ── */
+const demoState = () => ({ tasks: seedTasks(), lists: LISTS0, habits: seedHabits(), notes: {} });
 const jeq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function mergeById(base = [], local = [], remote = [], key = "id") {
   const B = new Map(base.map((x) => [x[key], x])), Lm = new Map(local.map((x) => [x[key], x])), R = new Map(remote.map((x) => [x[key], x]));
@@ -196,13 +197,21 @@ function useCloudSync({ state, apply, notify }) {
       const cur = stRef.current;
       if (R.first) {
         R.first = false;
-        if (!d.state) { R.base = null; R.rev = 0; push(); notify("Veriler buluta yükleniyor", null, "ok", "Hesap bağlandı"); return; }
+        // bu cihaz bu hesapla daha önce hiç eşitlenmediyse cihazdaki (başka hesaba ya da misafire ait) veriler karıştırılmaz
+        const fresh = !R.base;
+        if (!d.state) {
+          // yeni hesap: cihazdaki veriler değil, örnek (demo) verilerle başlar
+          if (fresh) { const demo = demoState(); apply(demo); stRef.current = demo; }
+          R.base = null; R.rev = 0; push();
+          notify(fresh ? "Yeni hesabın örnek verilerle başladı; istediğin zaman Ayarlar'dan temizleyebilirsin" : "Veriler buluta yükleniyor", null, "ok", "Hesap bağlandı");
+          return;
+        }
         const onlySample = cur.tasks.every((t) => t.seed);
-        const merged = onlySample ? d.state : mergeState(R.base, cur, d.state);
+        const merged = fresh || onlySample ? d.state : mergeState(R.base, cur, d.state);
         R.base = d.state; R.rev = d.revision; store.set(metaKey(R.uid), { base: R.base, rev: R.rev });
         if (!jeq(merged, cur)) { apply(merged); stRef.current = merged; }
         if (!jeq(merged, d.state)) push(); else setStatus({ k: "ok", m: hhmm(Date.now()) });
-        notify(onlySample ? "Buluttaki verilerin yüklendi" : "Bu cihaz hesabınla eşitlendi", null, "ok", "Hesap bağlandı");
+        notify(fresh || onlySample ? "Buluttaki verilerin yüklendi" : "Bu cihaz hesabınla eşitlendi", null, "ok", "Hesap bağlandı");
         return;
       }
       if (d.revision <= R.rev || !d.state) return;
