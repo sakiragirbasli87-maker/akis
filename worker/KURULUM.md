@@ -49,3 +49,6 @@ Yeni üyelere 6 haneli kod e-postayla gider; kod girilmeden hesap açılmaz.
    - Tür *Text*, ad `MAIL_FROM`, değer: 2. adımda doğruladığın Gmail adresi
    → **Deploy**.
 5. Worker kodunu bu dosyanın güncel hâliyle değiştir (Edit code → yapıştır → Deploy).
+
+## Durum uç noktası (isteğe bağlı)
+`/durum` varsayılan olarak kapalıdır (404). Açmak için Worker → Settings → Variables and Secrets bölümüne `DURUM_KEY` adlı bir Secret ekle ve `/durum?anahtar=<değer>` ile çağır.
