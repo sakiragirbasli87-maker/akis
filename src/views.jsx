@@ -368,6 +368,17 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
     const off = (e) => !e.target.closest?.(".qa-menu,.chip") && setMenu(null);
     addEventListener("pointerdown", off); return () => removeEventListener("pointerdown", off);
   }, [menu]);
+  // saat menüsü açıkken arkadaki sayfa kaymasın
+  useEffect(() => {
+    if (menu?.k !== "time" || !box.current) return;
+    const locked = [];
+    for (let el = box.current.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight) { locked.push([el, el.style.overflowY, el.style.touchAction]); el.style.overflowY = "hidden"; el.style.touchAction = "none"; }
+    }
+    const html = document.documentElement, prev = html.style.overscrollBehavior; html.style.overscrollBehavior = "none";
+    return () => { locked.forEach(([el, o, t]) => { el.style.overflowY = o; el.style.touchAction = t; }); html.style.overscrollBehavior = prev; };
+  }, [menu?.k]);
   const pick = (patch, keep) => { setOv((o) => ({ ...o, ...patch })); if (!keep) { setMenu(null); setTimeout(() => inp.current?.focus(), 0); } };
   const open = (k) => (e) => {
     const r = e.currentTarget.getBoundingClientRect(), b = box.current.getBoundingClientRect();
