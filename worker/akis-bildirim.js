@@ -18,6 +18,7 @@ export default {
   },
   async fetch(req, env) {
     const u = new URL(req.url);
+    if (u.pathname === "/kontrol") return new Response(kontrol(), { headers: { "content-type": "text/plain" } });
     if (u.pathname === "/durum") {
       try { const r = await run(env, true); return json(r); } catch (e) { return json({ hata: String(e && e.message || e) }, 500); }
     }
@@ -187,4 +188,11 @@ async function accessToken(sa) {
   const j = await res.json();
   cached = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
   return cached.token;
+}
+
+/* ── kurulum kontrolü: kodun eksiksiz yapıştırıldığını doğrulamak için ── */
+export function kontrol() {
+  const t = [run, dueTasks, pruneSent, localNow, sendFcm, listDocs, getDoc, patch, decode, encode, accessToken].map((f) => f.toString()).join("|");
+  let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return "akis-" + h.toString(36) + "-" + t.length;
 }
