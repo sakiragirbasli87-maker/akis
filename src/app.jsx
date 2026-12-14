@@ -144,9 +144,10 @@ function App() {
   /* ── bulut eşitleme ── */
   const bundle = useMemo(() => ({ tasks, lists, habits, notes }), [tasks, lists, habits, notes]);
   const applyCloud = useCallback((m) => { setTasks(m.tasks || []); m.lists?.length && setLists(m.lists); setHabits(m.habits || []); setNotes(m.notes || {}); }, []);
-  const sync = useCloudSync({ state: bundle, apply: applyCloud, notify });
+  const resetLocal = () => { undo.current = []; setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setNotes({}); setSample(sampleHistory()); };
+  const sync = useCloudSync({ state: bundle, apply: applyCloud, notify, reset: resetLocal });
   const [acctOpen, setAcctOpen] = useState(false), [acctSet, setAcctSet] = useState(false);
-  const acct = { ...sync, open: () => setAcctOpen(true), settings: () => setAcctSet(true), signOut: async () => { try { await cloud.signOut(); notify("Çıkış yapıldı · veriler bu cihazda kalıyor", null, "ok"); } catch (e) { notify(fbErr(e), null, "err"); } } };
+  const acct = { ...sync, open: () => setAcctOpen(true), settings: () => setAcctSet(true), signOut: async () => { try { await sync.signOut(); notify("Çıkış yapıldı · hesabının verileri bu cihazdan kaldırıldı", null, "ok"); } catch (e) { notify(fbErr(e), null, "err"); } } };
   const nav = useCallback((key) => {
     setHist((h) => {
       if (h.list[h.i] === key) return h;

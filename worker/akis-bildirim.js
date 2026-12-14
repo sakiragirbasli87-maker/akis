@@ -21,12 +21,15 @@ export default {
     if (u.pathname.startsWith("/kod/")) return kodRoute(req, env, u);
     if (u.pathname === "/kontrol") return new Response(kontrol(), { headers: { "content-type": "text/plain" } });
     if (u.pathname === "/durum") {
+      // yalnızca yönetici anahtarıyla: DURUM_KEY tanımlı değilse uç nokta tamamen kapalıdır
+      if (!env.DURUM_KEY || !(await safeEq(u.searchParams.get("anahtar") || "", env.DURUM_KEY))) return new Response("Bulunamadı.", { status: 404 });
       try { const r = await run(env, true); return json(r); } catch (e) { return json({ hata: String(e && e.message || e) }, 500); }
     }
     return new Response("Akış bildirim servisi çalışıyor.", { headers: { "content-type": "text/plain; charset=utf-8" } });
   },
 };
 
+async function safeEq(a, b) { const [x, y] = await Promise.all([sha("k:" + a), sha("k:" + b)]); let d = 0; for (let i = 0; i < x.length; i++) d |= x.charCodeAt(i) ^ y.charCodeAt(i); return d === 0; }
 const json = (o, status = 200) => new Response(JSON.stringify(o, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8" } });
 
 /* ── ana döngü ── */
@@ -193,7 +196,7 @@ async function accessToken(sa) {
 
 /* ── kurulum kontrolü: kodun eksiksiz yapıştırıldığını doğrulamak için ── */
 export function kontrol() {
-  const t = [run, dueTasks, pruneSent, localNow, sendFcm, listDocs, getDoc, patch, decode, encode, accessToken, kodRoute, sendCode, verifyCode, sendMail, patchDoc, emailTaken, ctxOf].map((f) => f.toString()).join("|");
+  const t = [run, dueTasks, pruneSent, localNow, sendFcm, listDocs, getDoc, patch, decode, encode, accessToken, kodRoute, sendCode, verifyCode, sendMail, patchDoc, emailTaken, ctxOf, ipLimit, safeEq].map((f) => f.toString()).join("|");
   let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
   return "akis-" + h.toString(36) + "-" + t.length;
 }
@@ -204,6 +207,7 @@ export function kontrol() {
    Kodlar Firestore'da akisCodes/{e-posta özeti} belgesinde yalnızca özet (hash) olarak durur; istemciler bu koleksiyona erişemez.
    Gerekli ayarlar: BREVO_KEY (Secret), MAIL_FROM (Brevo'da doğrulanmış gönderici adresi). */
 const CODE_TTL = 10 * 60 * 1000, CODE_GAP = 60 * 1000, CODE_HOURLY = 5, CODE_TRIES = 5, DAILY_CAP = 250;
+const IP_HOURLY = 6, IP_DAILY = 20, IP_VERIFY_HOURLY = 30; // aynı ağdan (IP) en fazla bu kadar istek
 const ORIGINS = ["https://sakiragirbasli87-maker.github.io", "http://localhost:8080", "http://127.0.0.1:8080"];
 
 async function kodRoute(req, env, u) {
@@ -212,10 +216,13 @@ async function kodRoute(req, env, u) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "content-type": "application/json; charset=utf-8" } });
   if (req.method !== "POST") return out({ ok: false, hata: "Geçersiz istek." }, 405);
+  // yalnızca Akış'ın kendi sayfalarından gelen istekler (tarayıcı dışı betikleri de zorlaştırır)
+  if (!ORIGINS.includes(origin)) return out({ ok: false, hata: "Bu istek kabul edilmedi." }, 403);
+  const ip = req.headers.get("cf-connecting-ip") || "yok";
   let b; try { b = await req.json(); } catch { return out({ ok: false, hata: "Geçersiz istek." }, 400); }
   try {
-    if (u.pathname === "/kod/gonder") return out(await sendCode(env, b));
-    if (u.pathname === "/kod/dogrula") return out(await verifyCode(env, b));
+    if (u.pathname === "/kod/gonder") return out(await sendCode(env, b, Date.now(), ip));
+    if (u.pathname === "/kod/dogrula") return out(await verifyCode(env, b, Date.now(), ip));
     return out({ ok: false, hata: "Bulunamadı." }, 404);
   } catch (e) {
     if (e && e.kullanici) return out({ ok: false, hata: e.message, kod: e.kod || "hata" }, 400);
@@ -241,12 +248,27 @@ async function emailTaken(c, email) {
   const j = await r.json(); return !!(j.users && j.users.length);
 }
 
-export async function sendCode(env, b, now = Date.now()) {
+/* IP başına sayaç: akisCodes/ip_{özet} — IP'nin kendisi saklanmaz, yalnızca özeti */
+async function ipLimit(c, ip, now, kind, perHour, perDay) {
+  const url = `${c.fsBase}/akisCodes/ip_${(await sha("ip:" + ip)).slice(0, 40)}`;
+  const d = await getDoc(url, c.H);
+  const p = d && d.fields ? decode({ mapValue: { fields: d.fields } }) : {};
+  const k = p[kind] || {};
+  const hour = k.hs && now - k.hs < 3600000 ? k : { ...k, hs: now, h: 0 };
+  const day = new Date(now).toISOString().slice(0, 10);
+  const dn = hour.g === day ? hour.d || 0 : 0;
+  if (hour.h >= perHour) throw userErr("Bu ağdan çok fazla istek geldi. Bir saat sonra tekrar dene.", "ip");
+  if (perDay && dn >= perDay) throw userErr("Bu ağdan bugün çok fazla kod istendi. Yarın tekrar dene ya da Google ile giriş yap.", "ip");
+  await patchDoc(url, c.H, { [kind]: { hs: hour.hs, h: hour.h + 1, g: day, d: dn + 1 } }, [kind]);
+}
+
+export async function sendCode(env, b, now = Date.now(), ip = "yok") {
   const email = normEmail(b.email), pw = String(b.password || "");
   if (!validEmail(email)) throw userErr("Geçerli bir e-posta adresi yaz.", "email");
   if (pw.length < 6) throw userErr("Şifre en az 6 karakter olmalı.", "sifre");
   if (!env.BREVO_KEY || !env.MAIL_FROM) throw userErr("E-posta servisi henüz kurulmadı. Şimdilik Google ile giriş yapabilirsin.", "kurulum");
   const c = await ctxOf(env);
+  await ipLimit(c, ip, now, "gonder", IP_HOURLY, IP_DAILY);
   if (await emailTaken(c, email)) throw userErr("Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı dene.", "var");
   const id = await sha("akis:" + email);
   const url = `${c.fsBase}/akisCodes/${id}`;
@@ -269,11 +291,12 @@ export async function sendCode(env, b, now = Date.now()) {
   return { ok: true, sure: CODE_TTL / 60000 };
 }
 
-export async function verifyCode(env, b, now = Date.now()) {
+export async function verifyCode(env, b, now = Date.now(), ip = "yok") {
   const email = normEmail(b.email), pw = String(b.password || ""), code = String(b.code || "").replace(/\D/g, "");
   if (!validEmail(email) || pw.length < 6) throw userErr("E-posta ya da şifre eksik.", "eksik");
   if (code.length !== 6) throw userErr("Kod 6 haneli olmalı.", "kod");
   const c = await ctxOf(env);
+  await ipLimit(c, ip, now, "dogrula", IP_VERIFY_HOURLY, 0);
   const id = await sha("akis:" + email);
   const url = `${c.fsBase}/akisCodes/${id}`;
   const doc = await getDoc(url, c.H);

@@ -156,13 +156,19 @@ const mergeState = (b, l, r) => ({
 });
 
 /* ── hook: account state + live sync ── */
-function useCloudSync({ state, apply, notify }) {
+function useCloudSync({ state, apply, notify, reset }) {
   const [user, setUser] = useState(undefined); // undefined = loading, null = signed out
   const [status, setStatus] = useState({ k: "idle", m: "" });
   const [avail, setAvail] = useState(null);
   const r = useRef({ base: null, rev: 0, uid: null, busy: false, again: false, first: true });
   const stRef = useRef(state); stRef.current = state;
   const metaKey = (uid) => "cloud:" + uid;
+  const resetRef = useRef(reset); resetRef.current = reset;
+  // cihazdaki verinin hangi hesaba ait olduğunu tutar; başka hesap/misafir bu veriyi görmez
+  const wipeLocal = (uid) => {
+    try { if (uid) localStorage.removeItem("plan:" + metaKey(uid)); localStorage.removeItem("plan:owner"); } catch {}
+    resetRef.current?.();
+  };
 
   useEffect(() => {
     let off = null, alive = true;
@@ -194,10 +200,15 @@ function useCloudSync({ state, apply, notify }) {
 
   // subscribe to the user's document
   useEffect(() => {
-    if (!user) { r.current.uid = null; if (user === null) setStatus({ k: "idle" }); return; }
+    if (!user) {
+      r.current.uid = null;
+      if (user === null) { setStatus({ k: "idle" }); if (avail === true && store.get("owner", null)) wipeLocal(store.get("owner", null)); }
+      return;
+    }
     if (!user.verified) { r.current.uid = null; setStatus({ k: "verify" }); return; }
     const R = r.current; R.uid = user.uid; R.first = true;
-    const meta = store.get(metaKey(user.uid), null);
+    const owner = store.get("owner", null);
+    const meta = owner && owner !== user.uid ? null : store.get(metaKey(user.uid), null);
     R.base = meta?.base || null; R.rev = meta?.rev || 0;
     setStatus({ k: "sync" });
     let unsub = null, alive = true;
@@ -206,6 +217,7 @@ function useCloudSync({ state, apply, notify }) {
       const cur = stRef.current;
       if (R.first) {
         R.first = false;
+        store.set("owner", R.uid);
         // bu cihaz bu hesapla daha önce hiç eşitlenmediyse cihazdaki (başka hesaba ya da misafire ait) veriler karıştırılmaz
         const fresh = !R.base;
         if (!d.state) {
@@ -233,7 +245,7 @@ function useCloudSync({ state, apply, notify }) {
     const on = () => push();
     addEventListener("online", on);
     return () => { alive = false; unsub?.(); removeEventListener("online", on); };
-  }, [user?.uid, user?.verified]);
+  }, [user?.uid, user?.verified, avail]);
 
   // doğrulanmamış hesap: sekmeye dönüldüğünde ve 20 sn'de bir doğrulandı mı kontrol et
   const checkVerify = useCallback(async (manual) => {
@@ -265,7 +277,22 @@ function useCloudSync({ state, apply, notify }) {
     return () => clearTimeout(t);
   }, [sig, user?.uid]);
 
-  return { user, status, avail, push, checkVerify, resendVerify };
+  // çıkış: önce bekleyen değişiklikleri buluta yaz, sonra cihazdaki hesap verisini sil
+  const signOut = useCallback(async () => {
+    const R = r.current, uid = R.uid || user?.uid;
+    if (R.uid) {
+      const dirty = () => !R.base || !jeq(stRef.current, R.base);
+      for (let i = 0; i < 40 && (R.busy || dirty()); i++) { if (!R.busy) push(); await new Promise((f) => setTimeout(f, 250)); }
+      if (dirty()) throw Object.assign(new Error("Son değişikliklerin henüz buluta yazılamadı. İnternet bağlantını kontrol edip tekrar dene; aksi hâlde bu değişiklikler kaybolur."), { code: "akis/unsynced" });
+    }
+    R.uid = null;
+    // bu cihaza bu hesabın hatırlatmaları gelmeye devam etmesin
+    if (uid && store.get("pushTok", null)) { try { await pushApi.disable(uid); } catch {} }
+    try { await cloud.signOut(); } catch (e) { R.uid = user?.verified ? uid : null; throw e; }
+    wipeLocal(uid);
+  }, [push, user?.uid, user?.verified]);
+
+  return { user, status, avail, push, checkVerify, resendVerify, signOut };
 }
 
 /* ── UI: account sheet ── */
