@@ -958,6 +958,48 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
   );
 }
 
+/* ── kaydırmalı saat seçici: saat ve dakika sütunları yukarı/aşağı kayar ── */
+const WH = 34;
+function WheelCol({ n, value, onPick, label, pad2 = true }) {
+  const ref = useRef(null), t = useRef(0), busy = useRef(false);
+  const [cur, setCur] = useState(value);
+  useEffect(() => {
+    const el = ref.current; if (!el || busy.current) return;
+    setCur(value); el.scrollTop = value * WH;
+  }, [value]);
+  const onScroll = () => {
+    const el = ref.current; busy.current = true;
+    const i = Math.max(0, Math.min(n - 1, Math.round(el.scrollTop / WH)));
+    if (i !== cur) { setCur(i); navigator.vibrate?.(3); }
+    clearTimeout(t.current);
+    t.current = setTimeout(() => { busy.current = false; if (i !== value) onPick(i); }, 110);
+  };
+  return (
+    <div className="wcol" ref={ref} onScroll={onScroll} role="listbox" aria-label={label} tabIndex={0}
+      onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const i = Math.max(0, Math.min(n - 1, cur + (e.key === "ArrowDown" ? 1 : -1))); ref.current.scrollTo({ top: i * WH, behavior: "smooth" }); } }}>
+      <div style={{ height: WH * 2 }} />
+      {Array.from({ length: n }, (_, i) => (
+        <button key={i} role="option" aria-selected={i === cur} className={`witem ${i === cur ? "on" : ""} ${Math.abs(i - cur) === 1 ? "near" : ""}`}
+          onClick={() => ref.current.scrollTo({ top: i * WH, behavior: "smooth" })}>{pad2 ? String(i).padStart(2, "0") : i}</button>
+      ))}
+      <div style={{ height: WH * 2 }} />
+    </div>
+  );
+}
+function TimeWheel({ value, onChange }) {
+  const [h, m] = (value || "09:00").split(":").map(Number);
+  const live = useRef({ h, m }); live.current = { ...live.current, h, m };
+  const out = (patch) => { live.current = { ...live.current, ...patch }; const { h: hh, m: mm } = live.current; onChange(`${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`); };
+  return (
+    <div className="wheel">
+      <div className="wband" aria-hidden="true" />
+      <WheelCol n={24} value={h} onPick={(i) => out({ h: i })} label="Saat" />
+      <span className="wsep">:</span>
+      <WheelCol n={60} value={m} onPick={(i) => out({ m: i })} label="Dakika" />
+    </div>
+  );
+}
+
 function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni görev — örn. “yarın 14:00 diş hekimi #kişisel !”" }) {
   const [v, setV] = useState("");
   const [ov, setOv] = useState({});
@@ -1017,7 +1059,8 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
             <label className="qm-in"><span>Başka gün</span><input type="date" value={p.date || ""} onChange={(e) => e.target.value && pick({ date: e.target.value })} /></label>
           </>}
           {menu.k === "time" && <>
-            <label className="qm-in"><span>Başlangıç</span><input type="time" step="900" value={p.time || ""} onChange={(e) => e.target.value && pick({ time: e.target.value, date: p.date || t }, true)} /></label>
+            <div className="qm-lbl">Başlangıç</div>
+            <TimeWheel value={p.time || mhm(Math.min(23 * 60 + 55, Math.ceil((nowMin() + 1) / 5) * 5))} onChange={(v) => pick({ time: v, date: p.date || t }, true)} />
             <div className="qm-grid">{["08:00", "09:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00"].map((h) => <button key={h} className={p.time === h ? "on" : ""} onClick={() => pick({ time: h, date: p.date || t }, true)}>{h}</button>)}</div>
             <div className="qm-lbl">Süre</div>
             <div className="qm-grid">{[15, 30, 45, 60, 90, 120].map((m) => <button key={m} disabled={!p.time} className={p.time && (p.dur || 30) === m ? "on" : ""} onClick={() => pick({ dur: m }, true)}>{relMin(m)}</button>)}</div>
@@ -1517,7 +1560,7 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
           <div className="fld"><label>Saat:</label>
             <div className="frow">
               <button className={`sw ${f.time ? "on" : ""}`} aria-label="Saatli" aria-pressed={!!f.time} onClick={() => set("time", f.time ? null : (f.date === today() ? mhm(Math.min(23 * 60, Math.ceil((nowMin() + 1) / 30) * 30)) : "09:00"))} />
-              {f.time ? <><input type="time" value={f.time} onChange={(e) => e.target.value && set("time", e.target.value)} step="900" />
+              {f.time ? <><TimeWheel value={f.time} onChange={(v) => set("time", v)} />
                 <select value={f.dur} onChange={(e) => set("dur", +e.target.value)}>{[15, 30, 45, 60, 90, 120, 180].map((m) => <option key={m} value={m}>{relMin(m)}</option>)}</select></> : <small style={{ color: "var(--tx2)" }}>Tüm gün</small>}
             </div>
           </div>

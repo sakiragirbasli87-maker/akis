@@ -905,3 +905,14 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
 .nm{min-width:0;overflow:hidden}
 .nm .nmt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nm>:not(.nmt){flex:none}
+/* kaydırmalı saat seçici */
+.wheel{position:relative;display:flex;align-items:center;justify-content:center;gap:2px;height:170px;padding:0 6px;border-radius:12px;background:var(--fill);user-select:none}
+.wband{position:absolute;left:6px;right:6px;top:68px;height:34px;border-radius:9px;background:color-mix(in srgb,var(--acc) 18%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent);pointer-events:none}
+.wcol{position:relative;z-index:1;width:56px;height:170px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;outline:none;-webkit-overflow-scrolling:touch}
+.wcol::-webkit-scrollbar{display:none}
+.witem{display:block;width:100%;height:34px;scroll-snap-align:center;font:500 17px/34px var(--mono);font-variant-numeric:tabular-nums;color:var(--tx3);opacity:.55;text-align:center;transition:color .15s,opacity .15s,font-size .15s}
+.witem.near{opacity:.85;color:var(--tx2)}
+.witem.on{opacity:1;color:var(--tx);font-size:21px;font-weight:600}
+.wsep{position:relative;z-index:1;font:600 20px var(--mono);color:var(--tx);margin-top:-2px}
+.qa-menu .wheel{margin:2px 0 8px}
+.frow .wheel{height:170px;flex:none}
