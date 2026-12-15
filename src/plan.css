@@ -1361,3 +1361,4 @@ html,body{background:#000}
 .runs.feed .sq.r .sq-in,.runs.feed .sq.cur .sq-in{inset:2px;border-radius:calc(var(--sq,17px) * .22)}
 .runs.feed .sq .ring{left:-50%;top:-50%;width:200%;height:200%}
 .runs.feed .nowmark{height:calc(var(--sq,17px) + 8px)}
+.runs.feed .sq-in svg{width:45%;height:45%}
