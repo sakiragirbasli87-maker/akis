@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 import {
   LuSun, LuCalendar, LuListTodo, LuFlame, LuNotebookPen, LuList, LuLightbulb, LuSettings, LuCircleHelp,
-  LuPanelLeft, LuUser, LuMail, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck,
+  LuPanelLeft, LuUser, LuMail, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck, LuMic,
   LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
   LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
   LuArchive, LuRotateCcw,

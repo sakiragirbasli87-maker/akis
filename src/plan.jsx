@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 import {
   LuSun, LuCalendar, LuListTodo, LuFlame, LuNotebookPen, LuList, LuLightbulb, LuSettings, LuCircleHelp,
-  LuPanelLeft, LuUser, LuMail, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck,
+  LuPanelLeft, LuUser, LuMail, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck, LuMic,
   LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
   LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
   LuArchive, LuRotateCcw,
@@ -1368,8 +1368,8 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   const [shake, setShake] = useState(0);
   const box = useRef(null), inp = useRef(null);
   const [ai, setAi] = useState(null); // { busy } | { items } | { err }
-  const runAi = async () => {
-    const text = v.trim(); if (!text || ai?.busy) return;
+  const runAi = async (t) => {
+    const text = (typeof t === "string" ? t : v).trim(); if (!text || ai?.busy) return;
     setMenu(null); setAi({ busy: true });
     try {
       const raw = await act.aiOrganize(text);
@@ -1383,6 +1383,20 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
       }).filter((x) => x.title);
       setAi(items.length ? { items } : { err: "Bu metinden bir görev ya da not çıkarılamadı." });
     } catch (e) { console.warn("[Akış AI]", e?.cause || e); setAi({ err: e.user ? e.message : "Gemini şu an yanıt vermedi.", detail: e.detail || String(e?.message || e) }); }
+  };
+  const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const recRef = useRef(null), [rec, setRec] = useState(false);
+  useEffect(() => () => recRef.current?.abort?.(), []);
+  const listen = () => {
+    if (recRef.current) { recRef.current.stop(); return; }
+    let r; try { r = new SR(); } catch { act.notify?.("Bu tarayıcı sesle yazmayı desteklemiyor."); return; }
+    r.lang = "tr-TR"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    const base = v.trim() ? v.trim() + " " : ""; let fin = "", failed = false;
+    r.onresult = (e) => { let mid = ""; fin = ""; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else mid += t; } setV(base + fin + mid); };
+    r.onerror = (e) => { failed = true; const m = { "not-allowed": "Mikrofon izni verilmedi. Tarayıcı ayarlarından izin ver.", "service-not-allowed": "Bu cihazda sesle yazma kullanılamıyor.", "no-speech": "Ses duyulmadı, tekrar dene.", "network": "Ses tanıma için internet gerekiyor.", "audio-capture": "Mikrofon bulunamadı." }[e.error]; if (m) act.notify?.(m); };
+    r.onend = () => { recRef.current = null; setRec(false); const text = (base + fin).trim(); setV(text); if (!failed && fin.trim() && act.aiOn) runAi(text); else inp.current?.focus(); };
+    recRef.current = r; setRec(true); setMenu(null);
+    try { r.start(); } catch { recRef.current = null; setRec(false); }
   };
   const aiAdd = () => {
     const sel = (ai?.items || []).filter((x) => x.on);
@@ -1451,8 +1465,9 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   return (
     <div className="qa box" ref={box} key={shake} data-shake={shake ? 1 : 0}>
       <LuPlus size={16} className="qa-i" />
-      <input ref={inp} value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") { if (menu) setMenu(null); else setV(""); } }} aria-label="Hızlı görev ekle" />
-      {act.aiOn && v.trim().length > 2 && <button className={`qa-ai ${ai?.busy ? "busy" : ""}`} onClick={runAi} disabled={ai?.busy} aria-label="Gemini ile düzenle" title="Gemini ile düzenle: görev ve notlara ayır"><LuSparkles size={15} /><span>{ai?.busy ? "Düzenleniyor…" : "Düzenle"}</span></button>}
+      <input ref={inp} value={v} onChange={(e) => setV(e.target.value)} placeholder={rec ? "Dinliyorum… konuş" : placeholder} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") { if (menu) setMenu(null); else setV(""); } }} aria-label="Hızlı görev ekle" />
+      {SR && !ai?.busy && <button className={`qa-mic ${rec ? "on" : ""}`} onClick={listen} aria-label={rec ? "Dinlemeyi durdur" : "Konuşarak ekle"} title={rec ? "Dinliyorum… durdurmak için dokun" : "Konuşarak ekle"}><LuMic size={16} /></button>}
+      {act.aiOn && !rec && v.trim().length > 2 && <button className={`qa-ai ${ai?.busy ? "busy" : ""}`} onClick={runAi} disabled={ai?.busy} aria-label="Gemini ile düzenle" title="Gemini ile düzenle: görev ve notlara ayır"><LuSparkles size={15} /><span>{ai?.busy ? "Düzenleniyor…" : "Düzenle"}</span></button>}
       {p && (
         <div className="qa-chips">
           <button className={`chip btn-chip ${menu?.k === "list" ? "open" : ""}`} onClick={open("list")}><span className="dot" style={{ background: L[curK]?.color }} />{L[curK]?.name}<LuChevronDown size={10} className="cv" /></button>
@@ -2327,6 +2342,7 @@ function App() {
   const restore = () => { const u = undo.current.pop(); if (!u) return; setTasks(u.prev); notify(`Geri alındı: ${u.label}`, null, "ok"); };
   const act = {
     defDur: prefs.dur || 30,
+    notify,
     aiOn: !!sync.user?.verified && sync.avail === true,
     aiOrganize: (text) => aiApi.organize(text, { lists, icons: ICON_GROUPS.flatMap(([, a]) => a.map(([k, , , l]) => k + ": " + l)).join(", ") }),
     add: (p) => {

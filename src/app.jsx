@@ -170,6 +170,7 @@ function App() {
   const restore = () => { const u = undo.current.pop(); if (!u) return; setTasks(u.prev); notify(`Geri alındı: ${u.label}`, null, "ok"); };
   const act = {
     defDur: prefs.dur || 30,
+    notify,
     aiOn: !!sync.user?.verified && sync.avail === true,
     aiOrganize: (text) => aiApi.organize(text, { lists, icons: ICON_GROUPS.flatMap(([, a]) => a.map(([k, , , l]) => k + ": " + l)).join(", ") }),
     add: (p) => {

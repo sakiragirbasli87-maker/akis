@@ -1429,3 +1429,10 @@ html,body{background:#000}
 }
 .ai-det{display:block;margin-top:8px;font:11px/1.35 ui-monospace,Menlo,monospace;color:var(--tx3);word-break:break-word;user-select:text;-webkit-user-select:text}
 .ai-det{white-space:pre-wrap}
+/* ══ Konuşarak ekle ══ */
+.qa-mic{flex:none;position:relative;width:30px;height:30px;border-radius:15px;display:grid;place-items:center;color:var(--tx2);transition:background .2s,color .2s}
+.qa-mic:hover{background:var(--fill)}
+.qa-mic.on{color:#fff;background:#FF3B30}
+.qa-mic.on::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #FF3B30;animation:micPulse 1.2s ease-out infinite}
+@keyframes micPulse{from{transform:scale(.85);opacity:.9}to{transform:scale(1.35);opacity:0}}
+@media (prefers-reduced-motion:reduce){.qa-mic.on::after{animation:none;opacity:.5}}
