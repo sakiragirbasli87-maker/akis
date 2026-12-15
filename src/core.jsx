@@ -161,7 +161,7 @@ function spokenTime(text) {
   spokenRe ??= new RegExp(
     `(^|[,;.]\\s*|(?:^|\\s)(?:saat|yarın|bugün|ve|sonra|${GUN_TOK.join("|")})[a-zçğıöşü]*\\s+)` +
     `(?:(sabah|öğleden\\s+sonra|öğlen?|akşam|gece)\\s+)?(?:saat\\s+)?(${TNW})` +
-    `(\\s*buçuk(?:ta|da)|[a-zçğıöşü'’]{0,3}\\s+çeyrek\\s+geçe|[a-zçğıöşü'’]{0,3}\\s+çeyrek\\s+kala|\\s+(otuz|kırk\\s?beş|on\\s?beş|yirmi|kırk|elli|\\d{2})(?:da|de|ta|te)|['’]?(?:da|de|ta|te))(?=[\\s,.!?;]|$)`, "gi");
+    `(\\s*buçuk(?:ta|da)|[a-zçğıöşü'’]{0,3}\\s+çeyrek\\s+geçe|[a-zçğıöşü'’]{0,3}\\s+çeyrek\\s+kala|\\s+(otuz|kırk\\s?beş|on\\s?beş|yirmi|kırk|elli|\\d{2})(?:da|de|ta|te)|['’]?(?:da|de|ta|te)|\\s+(?:da|de|ta|te))(?=[\\s,.!?;]|$)`, "gi");
   return text.replace(spokenRe, (all, pre, per, hw, form, mw) => {
     let h = tNum(hw), m = 0;
     if (/buçuk/i.test(form)) m = 30;
