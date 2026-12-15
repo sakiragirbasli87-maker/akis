@@ -111,6 +111,7 @@ function App() {
   useEffect(() => { if (tasks.some((t) => t.prio > 2)) setTasks((ts) => ts.map((t) => (t.prio > 2 ? { ...t, prio: 2 } : t))); }, []);
   const [lists, setLists] = usePersist("lists", LISTS0);
   const [habits, setHabits] = usePersist("habits", seedHabits);
+  const [archive, setArchive] = usePersist("archive", () => []);
   const [notes, setNotes] = usePersist("notes", () => ({ [today()]: "Sabah koşusu iyi geçti. Öğleden sonraki sunum için son slaytları gözden geçir.\n\n— Haftaya: diş hekimi, atölye." }));
   const [sample, setSample] = usePersist("sample", sampleHistory);
   const [openLists, setOpenLists] = usePersist("openLists", true);
@@ -144,9 +145,9 @@ function App() {
   }, []);
   const pwa = usePWA(notify);
   /* ── bulut eşitleme ── */
-  const bundle = useMemo(() => ({ tasks, lists, habits, notes }), [tasks, lists, habits, notes]);
-  const applyCloud = useCallback((m) => { setTasks(m.tasks || []); m.lists?.length && setLists(m.lists); setHabits(m.habits || []); setNotes(m.notes || {}); }, []);
-  const resetLocal = () => { undo.current = []; setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setNotes({}); setSample(sampleHistory()); };
+  const bundle = useMemo(() => ({ tasks, lists, habits, notes, archive }), [tasks, lists, habits, notes, archive]);
+  const applyCloud = useCallback((m) => { setTasks(m.tasks || []); m.lists?.length && setLists(m.lists); setHabits(m.habits || []); setNotes(m.notes || {}); if (Array.isArray(m.archive)) setArchive(m.archive); }, []);
+  const resetLocal = () => { undo.current = []; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setNotes({}); setSample(sampleHistory()); };
   const sync = useCloudSync({ state: bundle, apply: applyCloud, notify, reset: resetLocal });
   const [acctOpen, setAcctOpen] = useState(false), [acctSet, setAcctSet] = useState(false);
   const acct = { ...sync, open: () => setAcctOpen(true), settings: () => setAcctSet(true), signOut: async () => { try { await sync.signOut(); notify("Çıkış yapıldı · hesabının verileri bu cihazdan kaldırıldı", null, "ok"); } catch (e) { notify(fbErr(e), null, "err"); } } };
@@ -230,9 +231,10 @@ function App() {
   const counts = useMemo(() => {
     const c = { ...(sample || {}) };
     tasks.forEach((x) => { if (x.done && x.doneAt) { const d = ymd(new Date(x.doneAt)); c[d] = (c[d] || 0) + 1; } });
+    archive.forEach((a) => Object.entries(a.days || {}).forEach(([d, n]) => (c[d] = (c[d] || 0) + n)));
     habits.forEach((h) => Object.keys(h.log).forEach((d) => h.log[d] && (c[d] = (c[d] || 0) + 1)));
     return c;
-  }, [tasks, habits, sample]);
+  }, [tasks, habits, sample, archive]);
 
   /* ── reminders (while the page is open) ── */
   const fired = useRef(new Set());
@@ -299,9 +301,34 @@ function App() {
 
   /* ── data tools ── */
   const clearSample = () => { const prev = tasks; setTasks((ts) => ts.filter((x) => !x.seed)); setSample({}); pushUndo("örnek verileri temizleme", prev); notify("Örnek veriler temizlendi", { label: "Geri Al", run: () => { setTasks(prev); setSample(sampleHistory()); } }); };
-  const exportData = async () => { const json = JSON.stringify({ v: 1, tasks, lists, habits, notes }); try { await navigator.clipboard.writeText(json); notify("Yedek panoya kopyalandı", null, "ok"); } catch { notify("Panoya kopyalanamadı"); } };
-  const importData = (txt) => { try { const d = JSON.parse(txt); if (!Array.isArray(d.tasks)) throw 0; setTasks(d.tasks); d.lists && setLists(d.lists); d.habits && setHabits(d.habits); d.notes && setNotes(d.notes); setSample({}); notify("Yedek geri yüklendi", null, "ok"); return true; } catch { notify("Bu metin geçerli bir yedek değil", null, "err"); return false; } };
-  const resetAll = () => { const prev = { tasks, lists, habits, notes }; setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); } }); };
+  /* ── arşiv: belli bir tarihten önce tamamlanan görevleri sıkıştırıp kenara kaldır ── */
+  const archiveApi = {
+    list: archive,
+    candidates: (before) => tasks.filter((x) => x.done && x.doneAt && ymd(new Date(x.doneAt)) < before),
+    make: async (before) => {
+      const pick = archiveApi.candidates(before); if (!pick.length) return;
+      const days = {}, byList = {};
+      pick.forEach((x) => { const d = ymd(new Date(x.doneAt)); days[d] = (days[d] || 0) + 1; byList[x.list] = (byList[x.list] || 0) + 1; });
+      const packed = await gzPack(pick);
+      const chunk = { id: "a" + Date.now().toString(36), at: Date.now(), before, n: pick.length, days, lists: byList, ...packed };
+      const ids = new Set(pick.map((x) => x.id));
+      setTasks((ts) => ts.filter((x) => !ids.has(x.id)));
+      setArchive((a) => [...a, chunk]);
+      notify(`${pick.length} görev arşivlendi`, { label: "Geri Al", run: () => { setTasks((ts) => [...ts, ...pick.filter((x) => !ts.some((y) => y.id === x.id))]); setArchive((a) => a.filter((c) => c.id !== chunk.id)); } }, "ok");
+    },
+    restore: async (c) => {
+      try {
+        const back = await gzUnpack(c);
+        setTasks((ts) => { const have = new Set(ts.map((x) => x.id)); return [...ts, ...back.filter((x) => !have.has(x.id))]; });
+        setArchive((a) => a.filter((y) => y.id !== c.id));
+        notify(`${back.length} görev arşivden geri geldi`, null, "ok");
+      } catch { notify("Arşiv açılamadı"); }
+    },
+    remove: (c) => { setArchive((a) => a.filter((y) => y.id !== c.id)); notify(`Arşiv silindi · ${c.n} görev`, { label: "Geri Al", run: () => setArchive((a) => [...a, c]) }); },
+  };
+  const exportData = async () => { const json = JSON.stringify({ v: 1, tasks, lists, habits, notes, archive }); try { await navigator.clipboard.writeText(json); notify("Yedek panoya kopyalandı", null, "ok"); } catch { notify("Panoya kopyalanamadı"); } };
+  const importData = (txt) => { try { const d = JSON.parse(txt); if (!Array.isArray(d.tasks)) throw 0; setTasks(d.tasks); d.lists && setLists(d.lists); d.habits && setHabits(d.habits); d.notes && setNotes(d.notes); Array.isArray(d.archive) && setArchive(d.archive); setSample({}); notify("Yedek geri yüklendi", null, "ok"); return true; } catch { notify("Bu metin geçerli bir yedek değil", null, "err"); return false; } };
+  const resetAll = () => { const prev = { tasks, lists, habits, notes, archive }; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); setArchive(prev.archive); } }); };
   const refresh = () => { setFocus(today()); notify("Güncellendi", null, "ok"); };
 
   useEffect(() => { try { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? ((prefs.mainTone || "black") === "black" ? "#000000" : "#2a282f") : "#ffffff"); document.documentElement.style.background = document.body.style.background = dark ? "#000" : "#fff"; } catch {} }, [dark, prefs.mainTone]);
@@ -354,10 +381,10 @@ function App() {
     takvim: <CalendarPage tasks={tasks} lists={lists} act={act} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
     gorevler: <TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
     aliskanliklar: <HabitsPage habits={habits} setHabits={setHabits} notify={notify} />,
-    verimlilik: <ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} />,
+    verimlilik: <ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} />,
     notlar: <NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} />,
     ipuclari: <Tips />,
-    ayarlar: <Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} />,
+    ayarlar: <Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} archive={archiveApi} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;

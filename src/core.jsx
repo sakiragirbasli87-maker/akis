@@ -6,6 +6,7 @@ import {
   LuPanelLeft, LuUser, LuMail, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck,
   LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
   LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
+  LuArchive, LuRotateCcw,
 } from "react-icons/lu";
 import {
   LuApple, LuBaby, LuBanknote, LuBath, LuBed, LuBeer, LuBike, LuBird, LuBookMarked, LuBookOpen, LuBrain, LuBriefcase, LuCake, LuCalculator, LuCalendarCheck, LuCamera, LuCar, LuCat, LuChartLine, LuCloudSun, LuCode, LuCoffee, LuCoins, LuCookingPot, LuCreditCard, LuDog, LuDroplet, LuDumbbell, LuFileText, LuFilm, LuFish, LuFlower2, LuFootprints, LuGamepad2, LuGift, LuGlobe, LuGraduationCap, LuGuitar, LuHandshake, LuHeart, LuHeartPulse, LuHouse, LuIceCreamCone, LuKeyRound, LuLanguages, LuLaptop, LuLeaf, LuMapPin, LuMegaphone, LuMessageCircle, LuMoon, LuMountain, LuMusic, LuNewspaper, LuPackage, LuPalette, LuPawPrint, LuPenTool, LuPhone, LuPiggyBank, LuPill, LuPizza, LuPlane, LuPlug, LuPresentation, LuReceipt, LuSalad, LuScissors, LuShieldCheck, LuShirt, LuShoppingBag, LuShoppingCart, LuSmartphone, LuSmile, LuSofa, LuSoup, LuSparkles, LuSprout, LuStar, LuStethoscope, LuStickyNote, LuStore, LuSyringe, LuTarget, LuTent, LuTreePine, LuTrophy, LuTruck, LuUmbrella, LuUsers, LuUtensils, LuVideo, LuWallet, LuWashingMachine, LuWaves, LuWine, LuWrench,
@@ -265,6 +266,21 @@ function IconPicker({ value, onPick }) {
     </div>
   );
 }
+/* arşiv: görevleri gzip + base64 ile sıkıştırarak sakla (bulut belgesinde yer kaplamasın) */
+const canGz = typeof CompressionStream !== "undefined";
+async function gzPack(obj) {
+  const str = JSON.stringify(obj);
+  if (!canGz) return { j: str };
+  const buf = await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+  const u = new Uint8Array(buf); let bin = "";
+  for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return { z: btoa(bin) };
+}
+async function gzUnpack(c) {
+  if (c.j) return JSON.parse(c.j);
+  const u = Uint8Array.from(atob(c.z), (ch) => ch.charCodeAt(0));
+  return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+}
 /* telefonda sayfa başlığının solundaki menü düğmesi (soldaki çekmeceyi açar) */
 const DrawerCtx = React.createContext(null);
 const PageMenu = () => { const open = React.useContext(DrawerCtx); return open ? <button className="pmenu only-narrow" onClick={open} aria-label="Menüyü aç" title="Menü"><LuMenu size={18} strokeWidth={2.2} /></button> : null; };
@@ -332,6 +348,14 @@ function Scroller({ children, onRefresh, dir, innerRef }) {
   const [pull, setPull] = useState(0);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (innerRef) innerRef.current = ref.current; });
+  // sayfa kayınca üstteki yüzen düğmelerin arkasına içerik solarak girsin (kaydırma kenarı efekti)
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const m = el.closest(".main"); let on = false;
+    const f = () => { const v = el.scrollTop > 28; if (v !== on) { on = v; m?.classList.toggle("scrolled", v); } };
+    f(); el.addEventListener("scroll", f, { passive: true });
+    return () => { el.removeEventListener("scroll", f); m?.classList.remove("scrolled"); };
+  }, []);
   // açılır pencereler, saat seçici ve menüler içindeki kaydırmalar aşağı çekip yenilemeyi tetiklemez
   const NO_PTR = ".cal-body,.no-ptr,.tsheet-bg,.qa-menu,.wheel,.sheet,.sheet-scrim,.spot,.spot-scrim,.ctx";
   const start = (e) => { st.current = null; if (ref.current.scrollTop <= 0 && !busy && !e.target.closest?.(NO_PTR)) st.current = e.touches[0].clientY; };

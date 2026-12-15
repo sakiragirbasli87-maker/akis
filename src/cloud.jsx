@@ -153,6 +153,8 @@ const mergeState = (b, l, r) => ({
   lists: mergeById(b?.lists, l.lists, r.lists || []),
   habits: mergeById(b?.habits, l.habits, r.habits || []),
   notes: mergeMap(b?.notes, l.notes, r.notes || {}),
+  // eski sürümler "archive" alanını bilmez: alan yoksa silinmiş sayma, bu cihazdakini koru
+  archive: Array.isArray(r.archive) ? mergeById(b?.archive, l.archive || [], r.archive) : (l.archive || []),
 });
 
 /* ── hook: account state + live sync ── */

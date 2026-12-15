@@ -6,6 +6,7 @@ import {
   LuPanelLeft, LuUser, LuMail, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck,
   LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
   LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
+  LuArchive, LuRotateCcw,
 } from "react-icons/lu";
 import {
   LuApple, LuBaby, LuBanknote, LuBath, LuBed, LuBeer, LuBike, LuBird, LuBookMarked, LuBookOpen, LuBrain, LuBriefcase, LuCake, LuCalculator, LuCalendarCheck, LuCamera, LuCar, LuCat, LuChartLine, LuCloudSun, LuCode, LuCoffee, LuCoins, LuCookingPot, LuCreditCard, LuDog, LuDroplet, LuDumbbell, LuFileText, LuFilm, LuFish, LuFlower2, LuFootprints, LuGamepad2, LuGift, LuGlobe, LuGraduationCap, LuGuitar, LuHandshake, LuHeart, LuHeartPulse, LuHouse, LuIceCreamCone, LuKeyRound, LuLanguages, LuLaptop, LuLeaf, LuMapPin, LuMegaphone, LuMessageCircle, LuMoon, LuMountain, LuMusic, LuNewspaper, LuPackage, LuPalette, LuPawPrint, LuPenTool, LuPhone, LuPiggyBank, LuPill, LuPizza, LuPlane, LuPlug, LuPresentation, LuReceipt, LuSalad, LuScissors, LuShieldCheck, LuShirt, LuShoppingBag, LuShoppingCart, LuSmartphone, LuSmile, LuSofa, LuSoup, LuSparkles, LuSprout, LuStar, LuStethoscope, LuStickyNote, LuStore, LuSyringe, LuTarget, LuTent, LuTreePine, LuTrophy, LuTruck, LuUmbrella, LuUsers, LuUtensils, LuVideo, LuWallet, LuWashingMachine, LuWaves, LuWine, LuWrench,
@@ -265,6 +266,21 @@ function IconPicker({ value, onPick }) {
     </div>
   );
 }
+/* arşiv: görevleri gzip + base64 ile sıkıştırarak sakla (bulut belgesinde yer kaplamasın) */
+const canGz = typeof CompressionStream !== "undefined";
+async function gzPack(obj) {
+  const str = JSON.stringify(obj);
+  if (!canGz) return { j: str };
+  const buf = await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+  const u = new Uint8Array(buf); let bin = "";
+  for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return { z: btoa(bin) };
+}
+async function gzUnpack(c) {
+  if (c.j) return JSON.parse(c.j);
+  const u = Uint8Array.from(atob(c.z), (ch) => ch.charCodeAt(0));
+  return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+}
 /* telefonda sayfa başlığının solundaki menü düğmesi (soldaki çekmeceyi açar) */
 const DrawerCtx = React.createContext(null);
 const PageMenu = () => { const open = React.useContext(DrawerCtx); return open ? <button className="pmenu only-narrow" onClick={open} aria-label="Menüyü aç" title="Menü"><LuMenu size={18} strokeWidth={2.2} /></button> : null; };
@@ -332,6 +348,14 @@ function Scroller({ children, onRefresh, dir, innerRef }) {
   const [pull, setPull] = useState(0);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (innerRef) innerRef.current = ref.current; });
+  // sayfa kayınca üstteki yüzen düğmelerin arkasına içerik solarak girsin (kaydırma kenarı efekti)
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const m = el.closest(".main"); let on = false;
+    const f = () => { const v = el.scrollTop > 28; if (v !== on) { on = v; m?.classList.toggle("scrolled", v); } };
+    f(); el.addEventListener("scroll", f, { passive: true });
+    return () => { el.removeEventListener("scroll", f); m?.classList.remove("scrolled"); };
+  }, []);
   // açılır pencereler, saat seçici ve menüler içindeki kaydırmalar aşağı çekip yenilemeyi tetiklemez
   const NO_PTR = ".cal-body,.no-ptr,.tsheet-bg,.qa-menu,.wheel,.sheet,.sheet-scrim,.spot,.spot-scrim,.ctx";
   const start = (e) => { st.current = null; if (ref.current.scrollTop <= 0 && !busy && !e.target.closest?.(NO_PTR)) st.current = e.touches[0].clientY; };
@@ -512,6 +536,8 @@ const mergeState = (b, l, r) => ({
   lists: mergeById(b?.lists, l.lists, r.lists || []),
   habits: mergeById(b?.habits, l.habits, r.habits || []),
   notes: mergeMap(b?.notes, l.notes, r.notes || {}),
+  // eski sürümler "archive" alanını bilmez: alan yoksa silinmiş sayma, bu cihazdakini koru
+  archive: Array.isArray(r.archive) ? mergeById(b?.archive, l.archive || [], r.archive) : (l.archive || []),
 });
 
 /* ── hook: account state + live sync ── */
@@ -1365,7 +1391,7 @@ function TodayPage({ tasks, lists, act, go, counts, openDay, prefs }) {
 
 
 /* ═════════ VERİMLİLİK ═════════ */
-function ProductivityPage({ counts, tasks, lists, openDay }) {
+function ProductivityPage({ counts, tasks, lists, openDay, archive = [] }) {
   const t = today();
   const sum = (from, n) => { let s = 0; for (let i = 0; i < n; i++) s += counts[addDays(from, -i)] || 0; return s; };
   const ws = weekStart(t);
@@ -1376,7 +1402,7 @@ function ProductivityPage({ counts, tasks, lists, openDay }) {
   const avg = sum(t, 30) / 30;
   const wd = Array.from({ length: 7 }, (_, k) => { let s = 0; for (let w = 0; w < 12; w++) s += counts[addDays(ws, k - (w + 1) * 7)] || 0; return s / 12; });
   const wdMax = Math.max(...wd, 0.1), bestDay = wd.indexOf(Math.max(...wd));
-  const byList = lists.map((l) => ({ ...l, n: tasks.filter((x) => x.done && x.list === l.id).length, open: tasks.filter((x) => !x.done && x.list === l.id).length }));
+  const byList = lists.map((l) => ({ ...l, n: tasks.filter((x) => x.done && x.list === l.id).length + archive.reduce((t, c) => t + (c.lists?.[l.id] || 0), 0), open: tasks.filter((x) => !x.done && x.list === l.id).length }));
   const lMax = Math.max(1, ...byList.map((l) => l.n + l.open));
   const stats = [
     ["Bugün", counts[t] || 0, "tamamlanan", null],
@@ -1765,7 +1791,7 @@ function Tips() {
   );
 }
 
-function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, importData, resetAll }) {
+function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, importData, resetAll, archive }) {
   const set = (k, v) => setPrefs({ ...prefs, [k]: v });
   const [imp, setImp] = useState(null);
   return (
@@ -1820,6 +1846,8 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
         <div className="fr"><div className="l">Varsayılan görev süresi<small>Saat seçilen yeni görevler bu süreyle eklenir; görevi düzenlerken değiştirebilirsin</small></div><div className="seg">{[15, 30, 45, 60].map((m) => <button key={m} className={(prefs.dur || 30) === m ? "on" : ""} onClick={() => set("dur", m)}>{relMin(m)}</button>)}</div></div>
         <div className="fr"><div className="l">Ne kadar önce</div><div className="seg">{[5, 10, 15, 30].map((m) => <button key={m} className={prefs.lead === m ? "on" : ""} onClick={() => set("lead", m)}>{m} dk</button>)}</div></div>
       </div>
+      <h2 className="rise" style={dly(0.15)}>Arşiv</h2>
+      <ArchiveBox archive={archive} />
       <h2 className="rise" style={dly(0.16)}>Veriler</h2>
       <div className="box form rise" style={dly(0.18)}>
         <div className="fr"><div className="l">Örnek verileri temizle<small>Başlangıçtaki örnek görevleri ve geçmişi kaldırır, seninkiler kalır</small></div><button className="btn" onClick={clearSample}>Temizle</button></div>
@@ -1829,6 +1857,43 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
         <div className="fr"><div className="l" style={{ color: "var(--red)" }}>Her şeyi sıfırla<small>Örnek verilerle baştan başlar</small></div><button className="btn" onClick={resetAll}>Sıfırla</button></div>
       </div>
     </>
+  );
+}
+
+/* Ayarlar › Arşiv: seçilen tarihten önce tamamlanan görevleri sıkıştırıp kaldır; geri yükle ya da sil */
+function ArchiveBox({ archive }) {
+  const [before, setBefore] = useState(() => addDays(today(), -90));
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(null);
+  const n = archive.candidates(before).length;
+  const kb = (c) => Math.max(1, Math.round(((c.z || c.j || "").length * 0.75) / 1024));
+  const fmt = (d) => new Date(d + "T12:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+  const run = async () => { setBusy(true); try { await archive.make(before); } finally { setBusy(false); } };
+  return (
+    <div className="box form rise" style={dly(0.155)}>
+      <div className="fr arc-pick">
+        <div className="l">Eski görevleri arşivle<small>Bu tarihten önce tamamlanan görevler listelerden kaldırılır, sıkıştırılıp saklanır. Verimlilik istatistiklerin olduğu gibi kalır.</small></div>
+        <div className="arc-ctl">
+          <label className="arc-date"><LuCalendarDays size={14} /><input type="date" aria-label="Arşiv tarihi" value={before} max={today()} onChange={(e) => e.target.value && setBefore(e.target.value)} /></label>
+          <div className="seg sm">{[[30, "30 gün"], [90, "90 gün"], [365, "1 yıl"]].map(([g, l]) => <button key={g} className={before === addDays(today(), -g) ? "on" : ""} onClick={() => setBefore(addDays(today(), -g))}>{l}</button>)}</div>
+        </div>
+      </div>
+      <div className="fr">
+        <div className="l">{n ? <><b>{n}</b> görev arşivlenecek</> : "Bu tarihten önce tamamlanmış görev yok"}<small>{fmt(before)} öncesi</small></div>
+        <button className="btn pri" disabled={!n || busy} onClick={run}><LuArchive size={12} />{busy ? "Arşivleniyor…" : "Arşivle"}</button>
+      </div>
+      {archive.list.length > 0 && archive.list.slice().sort((a, b) => b.at - a.at).map((c) => (
+        <div key={c.id} className="fr arc-row">
+          <div className="l"><span className="arc-ic"><LuArchive size={14} /></span>{fmt(c.before)} öncesi · {c.n} görev<small>{new Date(c.at).toLocaleDateString("tr-TR", { day: "numeric", month: "short" })} tarihinde arşivlendi · {kb(c)} KB</small></div>
+          <div className="arc-act">
+            <button className="btn" onClick={() => archive.restore(c)}><LuRotateCcw size={11} />Geri yükle</button>
+            {confirm === c.id
+              ? <button className="btn danger" onClick={() => { setConfirm(null); archive.remove(c); }}>Kalıcı sil?</button>
+              : <button className="btn" aria-label="Arşivi sil" onClick={() => setConfirm(c.id)}><LuTrash2 size={11} /></button>}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -2066,6 +2131,7 @@ function App() {
   useEffect(() => { if (tasks.some((t) => t.prio > 2)) setTasks((ts) => ts.map((t) => (t.prio > 2 ? { ...t, prio: 2 } : t))); }, []);
   const [lists, setLists] = usePersist("lists", LISTS0);
   const [habits, setHabits] = usePersist("habits", seedHabits);
+  const [archive, setArchive] = usePersist("archive", () => []);
   const [notes, setNotes] = usePersist("notes", () => ({ [today()]: "Sabah koşusu iyi geçti. Öğleden sonraki sunum için son slaytları gözden geçir.\n\n— Haftaya: diş hekimi, atölye." }));
   const [sample, setSample] = usePersist("sample", sampleHistory);
   const [openLists, setOpenLists] = usePersist("openLists", true);
@@ -2099,9 +2165,9 @@ function App() {
   }, []);
   const pwa = usePWA(notify);
   /* ── bulut eşitleme ── */
-  const bundle = useMemo(() => ({ tasks, lists, habits, notes }), [tasks, lists, habits, notes]);
-  const applyCloud = useCallback((m) => { setTasks(m.tasks || []); m.lists?.length && setLists(m.lists); setHabits(m.habits || []); setNotes(m.notes || {}); }, []);
-  const resetLocal = () => { undo.current = []; setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setNotes({}); setSample(sampleHistory()); };
+  const bundle = useMemo(() => ({ tasks, lists, habits, notes, archive }), [tasks, lists, habits, notes, archive]);
+  const applyCloud = useCallback((m) => { setTasks(m.tasks || []); m.lists?.length && setLists(m.lists); setHabits(m.habits || []); setNotes(m.notes || {}); if (Array.isArray(m.archive)) setArchive(m.archive); }, []);
+  const resetLocal = () => { undo.current = []; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setNotes({}); setSample(sampleHistory()); };
   const sync = useCloudSync({ state: bundle, apply: applyCloud, notify, reset: resetLocal });
   const [acctOpen, setAcctOpen] = useState(false), [acctSet, setAcctSet] = useState(false);
   const acct = { ...sync, open: () => setAcctOpen(true), settings: () => setAcctSet(true), signOut: async () => { try { await sync.signOut(); notify("Çıkış yapıldı · hesabının verileri bu cihazdan kaldırıldı", null, "ok"); } catch (e) { notify(fbErr(e), null, "err"); } } };
@@ -2185,9 +2251,10 @@ function App() {
   const counts = useMemo(() => {
     const c = { ...(sample || {}) };
     tasks.forEach((x) => { if (x.done && x.doneAt) { const d = ymd(new Date(x.doneAt)); c[d] = (c[d] || 0) + 1; } });
+    archive.forEach((a) => Object.entries(a.days || {}).forEach(([d, n]) => (c[d] = (c[d] || 0) + n)));
     habits.forEach((h) => Object.keys(h.log).forEach((d) => h.log[d] && (c[d] = (c[d] || 0) + 1)));
     return c;
-  }, [tasks, habits, sample]);
+  }, [tasks, habits, sample, archive]);
 
   /* ── reminders (while the page is open) ── */
   const fired = useRef(new Set());
@@ -2254,9 +2321,34 @@ function App() {
 
   /* ── data tools ── */
   const clearSample = () => { const prev = tasks; setTasks((ts) => ts.filter((x) => !x.seed)); setSample({}); pushUndo("örnek verileri temizleme", prev); notify("Örnek veriler temizlendi", { label: "Geri Al", run: () => { setTasks(prev); setSample(sampleHistory()); } }); };
-  const exportData = async () => { const json = JSON.stringify({ v: 1, tasks, lists, habits, notes }); try { await navigator.clipboard.writeText(json); notify("Yedek panoya kopyalandı", null, "ok"); } catch { notify("Panoya kopyalanamadı"); } };
-  const importData = (txt) => { try { const d = JSON.parse(txt); if (!Array.isArray(d.tasks)) throw 0; setTasks(d.tasks); d.lists && setLists(d.lists); d.habits && setHabits(d.habits); d.notes && setNotes(d.notes); setSample({}); notify("Yedek geri yüklendi", null, "ok"); return true; } catch { notify("Bu metin geçerli bir yedek değil", null, "err"); return false; } };
-  const resetAll = () => { const prev = { tasks, lists, habits, notes }; setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); } }); };
+  /* ── arşiv: belli bir tarihten önce tamamlanan görevleri sıkıştırıp kenara kaldır ── */
+  const archiveApi = {
+    list: archive,
+    candidates: (before) => tasks.filter((x) => x.done && x.doneAt && ymd(new Date(x.doneAt)) < before),
+    make: async (before) => {
+      const pick = archiveApi.candidates(before); if (!pick.length) return;
+      const days = {}, byList = {};
+      pick.forEach((x) => { const d = ymd(new Date(x.doneAt)); days[d] = (days[d] || 0) + 1; byList[x.list] = (byList[x.list] || 0) + 1; });
+      const packed = await gzPack(pick);
+      const chunk = { id: "a" + Date.now().toString(36), at: Date.now(), before, n: pick.length, days, lists: byList, ...packed };
+      const ids = new Set(pick.map((x) => x.id));
+      setTasks((ts) => ts.filter((x) => !ids.has(x.id)));
+      setArchive((a) => [...a, chunk]);
+      notify(`${pick.length} görev arşivlendi`, { label: "Geri Al", run: () => { setTasks((ts) => [...ts, ...pick.filter((x) => !ts.some((y) => y.id === x.id))]); setArchive((a) => a.filter((c) => c.id !== chunk.id)); } }, "ok");
+    },
+    restore: async (c) => {
+      try {
+        const back = await gzUnpack(c);
+        setTasks((ts) => { const have = new Set(ts.map((x) => x.id)); return [...ts, ...back.filter((x) => !have.has(x.id))]; });
+        setArchive((a) => a.filter((y) => y.id !== c.id));
+        notify(`${back.length} görev arşivden geri geldi`, null, "ok");
+      } catch { notify("Arşiv açılamadı"); }
+    },
+    remove: (c) => { setArchive((a) => a.filter((y) => y.id !== c.id)); notify(`Arşiv silindi · ${c.n} görev`, { label: "Geri Al", run: () => setArchive((a) => [...a, c]) }); },
+  };
+  const exportData = async () => { const json = JSON.stringify({ v: 1, tasks, lists, habits, notes, archive }); try { await navigator.clipboard.writeText(json); notify("Yedek panoya kopyalandı", null, "ok"); } catch { notify("Panoya kopyalanamadı"); } };
+  const importData = (txt) => { try { const d = JSON.parse(txt); if (!Array.isArray(d.tasks)) throw 0; setTasks(d.tasks); d.lists && setLists(d.lists); d.habits && setHabits(d.habits); d.notes && setNotes(d.notes); Array.isArray(d.archive) && setArchive(d.archive); setSample({}); notify("Yedek geri yüklendi", null, "ok"); return true; } catch { notify("Bu metin geçerli bir yedek değil", null, "err"); return false; } };
+  const resetAll = () => { const prev = { tasks, lists, habits, notes, archive }; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); setArchive(prev.archive); } }); };
   const refresh = () => { setFocus(today()); notify("Güncellendi", null, "ok"); };
 
   useEffect(() => { try { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? ((prefs.mainTone || "black") === "black" ? "#000000" : "#2a282f") : "#ffffff"); document.documentElement.style.background = document.body.style.background = dark ? "#000" : "#fff"; } catch {} }, [dark, prefs.mainTone]);
@@ -2309,10 +2401,10 @@ function App() {
     takvim: <CalendarPage tasks={tasks} lists={lists} act={act} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
     gorevler: <TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
     aliskanliklar: <HabitsPage habits={habits} setHabits={setHabits} notify={notify} />,
-    verimlilik: <ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} />,
+    verimlilik: <ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} />,
     notlar: <NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} />,
     ipuclari: <Tips />,
-    ayarlar: <Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} />,
+    ayarlar: <Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} archive={archiveApi} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;

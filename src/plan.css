@@ -1301,3 +1301,28 @@ html,body{background:#000}
 .settled .cell.lv::after{animation-delay:calc(var(--l) * .12)}
 .nomotion .cell.lv::after{animation:none!important}
 .grid[data-hot="0"] .cell[data-r="0"]:not(.dim),.grid[data-hot="1"] .cell[data-r="1"]:not(.dim),.grid[data-hot="2"] .cell[data-r="2"]:not(.dim),.grid[data-hot="3"] .cell[data-r="3"]:not(.dim),.grid[data-hot="4"] .cell[data-r="4"]:not(.dim),.grid[data-hot="5"] .cell[data-r="5"]:not(.dim),.grid[data-hot="6"] .cell[data-r="6"]:not(.dim){filter:brightness(1.25)}
+
+/* Ayarlar › Arşiv */
+.arc-pick{flex-wrap:wrap;gap:10px}
+.arc-ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.arc-date{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;background:var(--fill);color:var(--tx2)}
+.arc-date input{background:none;border:0;color:var(--tx);font:inherit;font-size:14px;outline:none}
+.arc-row .l{display:flex;flex-direction:column}
+.arc-row .l .arc-ic{display:none}
+.arc-act{display:flex;gap:6px;flex:none}
+.btn.danger{background:var(--red);color:#fff}
+@media (max-width:860px){
+  .arc-pick{flex-direction:column;align-items:stretch}
+  .arc-ctl{width:100%}
+  .arc-date{height:36px}
+  .arc-date input{font-size:16px}
+  .arc-row{flex-wrap:wrap;gap:8px}
+  .arc-act{width:100%;justify-content:flex-end}
+}
+
+/* üst kaydırma kenarı: sayfa kayınca arama/hesap düğmelerinin arkası solar, içerik altlarında okunmaz/karışmaz */
+@media (max-width:860px){
+  .main::after{content:"";position:absolute;left:0;right:0;top:0;z-index:24;height:calc(var(--sat) + 70px);pointer-events:none;opacity:0;transition:opacity .2s;
+    background:linear-gradient(to bottom,var(--content) 0,var(--content) calc(var(--sat) + 40px),color-mix(in srgb,var(--content) 0%,transparent))}
+  .main.scrolled::after{opacity:1}
+}
