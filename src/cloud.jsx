@@ -126,6 +126,7 @@ Kurallar:
 - baslik: kısa, düzgün yazılmış, büyük harfle başlayan Türkçe ifade; kullanıcının ağzından yaz ("anneni ara" → "Annemi ara"). Not için tam cümle olabilir, nokta koyma.
 - tarih: YYYY-MM-DD. "yarın", "cuma", "haftaya" gibi ifadeleri bugüne göre çöz. Görevde tarih yoksa ama saat varsa bugünü kullan (saat geçtiyse yine bugün). Not için tarih yoksa boş bırak.
 - saat: 24 saat HH:MM. "9.30" → "09:30"; "akşam 7" → "19:00"; "öğlen" → "12:00". Saat yoksa boş.
+- Metin sesle yazılmış olabilir; saatler yazıyla gelebilir: "onda" → "10:00", "dokuz buçukta" → "09:30", "üçe çeyrek kala" → "14:45", "dokuzu çeyrek geçe" → "09:15". Sabah/akşam belirtilmemişse 1–6 arası saatleri öğleden sonra say ("ikide" → "14:00"). Metin içinde "saat 10:00" gibi düzeltilmiş bir saat varsa onu kullan.
 - sure: dakika; belirtilmemişse 0.
 - liste: yukarıdaki id'lerden en uygunu (iş → is, alışveriş → alisveris vb.); emin değilsen "kisisel".
 - oncelik: 0 normal, 1 düşük önem işaretleri yok sayılır; "önemli" → 2, "acil", "çok önemli" → 3.

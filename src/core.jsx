@@ -149,8 +149,37 @@ const sortTasks = (a, b) => (a.date || "9999").localeCompare(b.date || "9999") |
 /* ───────── quick-add parser (Türkçe doğal dil) ───────── */
 const GUN_TOK = ["pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"];
 const AY_TOK = ["ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık"];
+/* Konuşma dilindeki saatler: "onda", "yarın dokuz buçukta", "üçe çeyrek kala", "akşam yedide", "10'da" → "saat HH:MM" */
+const TNW = "(?:(?:on|yirmi)\\s?(?:bir|iki|üç|dör[td]|beş|altı|yedi|sekiz|dokuz)|on|yirmi|bir|iki|üç|dör[td]|beş|altı|yedi|sekiz|dokuz|\\d{1,2})";
+const tNum = (w) => {
+  w = lower(w).replace(/\s/g, ""); if (/^\d+$/.test(w)) return +w;
+  let n = 0; if (w.startsWith("yirmi")) { n = 20; w = w.slice(5); } else if (w.startsWith("on")) { n = 10; w = w.slice(2); }
+  return n + ({ bir: 1, iki: 2, "üç": 3, "dörd": 4, "dört": 4, "beş": 5, "altı": 6, yedi: 7, sekiz: 8, dokuz: 9 }[w] || 0);
+};
+let spokenRe = null;
+function spokenTime(text) {
+  spokenRe ??= new RegExp(
+    `(^|[,;.]\\s*|(?:^|\\s)(?:saat|yarın|bugün|ve|sonra|${GUN_TOK.join("|")})[a-zçğıöşü]*\\s+)` +
+    `(?:(sabah|öğleden\\s+sonra|öğlen?|akşam|gece)\\s+)?(?:saat\\s+)?(${TNW})` +
+    `(\\s*buçuk(?:ta|da)|[a-zçğıöşü'’]{0,3}\\s+çeyrek\\s+geçe|[a-zçğıöşü'’]{0,3}\\s+çeyrek\\s+kala|\\s+(otuz|kırk\\s?beş|on\\s?beş|yirmi|kırk|elli|\\d{2})(?:da|de|ta|te)|['’]?(?:da|de|ta|te))(?=[\\s,.!?;]|$)`, "gi");
+  return text.replace(spokenRe, (all, pre, per, hw, form, mw) => {
+    let h = tNum(hw), m = 0;
+    if (/buçuk/i.test(form)) m = 30;
+    else if (/geçe/i.test(form)) m = 15;
+    else if (/kala/i.test(form)) { h -= 1; m = 45; }
+    else if (mw) m = tNum(mw.replace(/otuz/i, "30").replace(/kırk\s?beş/i, "45").replace(/kırk/i, "40").replace(/elli/i, "50"));
+    if (h < 0 || h > 23 || m > 59) return all;
+    const P = lower(per || "");
+    if (/akşam|sonra/.test(P) && h < 12) h += 12;
+    else if (P === "gece" && h >= 7 && h < 12) h += 12;
+    else if (/öğle/.test(P) && h < 6) h += 12;
+    else if (!P && h >= 1 && h <= 6) h += 12;
+    if (h === 24) h = 0;
+    return `${pre}saat ${pad(h)}:${pad(m)}`;
+  });
+}
 function parseQuick(text, lists, defList) {
-  let s = " " + text + " ";
+  let s = " " + spokenTime(text) + " ";
   const out = { date: null, time: null, dur: null, list: defList, prio: 0, repeat: "none" };
   const take = (re, fn) => { const m = s.match(re); if (m) { fn(m); s = s.replace(m[0], " "); } return !!m; };
   const t = today();

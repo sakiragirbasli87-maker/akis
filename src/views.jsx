@@ -384,7 +384,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni gÃ
     const text = (typeof t === "string" ? t : v).trim(); if (!text || ai?.busy) return;
     setMenu(null); setAi({ busy: true });
     try {
-      const raw = await act.aiOrganize(text);
+      const raw = await act.aiOrganize(spokenTime(text));
       const ids = new Set(lists.map((l) => l.id));
       const items = raw.map((r, i) => {
         const tur = r.tur === "not" ? "not" : "gorev";
