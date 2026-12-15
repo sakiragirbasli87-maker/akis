@@ -474,11 +474,21 @@ function aiLoad() {
     return { ai, inst: ai.getAI(app, { backend: new ai.GoogleAIBackend() }) };
   })().catch((e) => { aiP = null; throw Object.assign(Error("Gemini modülü yüklenemedi."), { user: true, detail: String(e?.message || e).slice(0, 300) }); }));
 }
-const aiErr = (e) => {
-  const m = String(e?.message || e || "");
-  if (/quota|429|RESOURCE_EXHAUSTED/i.test(m)) return "Yapay zekâ kotası doldu. Biraz sonra tekrar dene.";
-  if (/not.?enabled|has not been used|PERMISSION_DENIED|403|api-not-enabled|firebasevertexai|firebaseml/i.test(m)) return "Gemini bu projede henüz açık değil (Firebase › AI Logic).";
-  if (/network|fetch|Failed to fetch|timeout/i.test(m)) return "Gemini'ye ulaşılamadı. İnternetini kontrol et.";
+const aiWhy = (e) => {
+  const c = e?.customErrorData || {}, st = c.status || (String(e?.message || "").match(/\[(\d{3})/) || [])[1] || "";
+  const det = (c.errorDetails || []).map((d) => d.reason || d.message || "").filter(Boolean).join(", ");
+  const msg = String(e?.message || e || "").replace(/https?:\/\/\S+/g, "").replace(/^AI:\s*Error fetching from\s*:?\s*/i, "").trim();
+  return { st: String(st), text: [msg, det].filter(Boolean).join(" · ").slice(0, 260), code: String(e?.code || "") };
+};
+const aiErr = (w) => {
+  const m = w.code + " " + w.text;
+  if (w.st === "429" || /quota|RESOURCE_EXHAUSTED/i.test(m)) return "Gemini kotası doldu. Biraz sonra tekrar dene.";
+  if (w.st === "404" || /not found|NOT_FOUND/i.test(m)) return "Gemini modeli bulunamadı.";
+  if (/has not been used|is disabled|SERVICE_DISABLED|api-not-enabled|API_DISABLED/i.test(m)) return "Gemini bu projede henüz açık değil (Firebase › AI Logic).";
+  if (/app.?check/i.test(m)) return "App Check isteği reddetti.";
+  if (w.st === "403" || /PERMISSION_DENIED/i.test(m)) return "Gemini isteği reddetti (izin).";
+  if (w.st === "400" || /INVALID_ARGUMENT/i.test(m)) return "Gemini isteği geçersiz buldu.";
+  if (/network|Failed to fetch|timeout/i.test(m)) return "Gemini'ye ulaşılamadı. İnternetini kontrol et.";
   return "Gemini şu an yanıt vermedi.";
 };
 const aiApi = {
@@ -509,7 +519,7 @@ Yalnızca şu JSON'u döndür: {"kayitlar":[{"tur":"gorev"|"not","baslik":"","ta
 
 Metin: """${String(text).slice(0, 800)}"""`;
     const { ai, inst } = await aiLoad();
-    let lastErr = null;
+    const errs = [];
     for (const model of AI_MODELS) {
       try {
         const m = ai.getGenerativeModel(inst, { model, generationConfig: { responseMimeType: "application/json", temperature: 0.2 } });
@@ -518,9 +528,10 @@ Metin: """${String(text).slice(0, 800)}"""`;
         const j = JSON.parse(raw);
         store.set(k, used + 1);
         return Array.isArray(j?.kayitlar) ? j.kayitlar : Array.isArray(j) ? j : [];
-      } catch (e) { lastErr = e; if (/quota|429|network|Failed to fetch|timeout/i.test(String(e?.message || e))) break; }
+      } catch (e) { const w = aiWhy(e); errs.push({ model, w }); console.warn("[Akış AI]", model, e); if (w.st === "429" || /Failed to fetch|timeout/i.test(w.text)) break; }
     }
-    throw Object.assign(Error(aiErr(lastErr)), { user: true, cause: lastErr, detail: String(lastErr?.code || "") + " " + String(lastErr?.message || lastErr || "").slice(0, 300) });
+    const main = errs.find((x) => x.w.st !== "404") || errs[0];
+    throw Object.assign(Error(aiErr(main.w)), { user: true, detail: errs.map((x) => `${x.model}: ${x.w.st || "?"} ${x.w.text}`).join("\n") });
   },
 };
 
