@@ -930,7 +930,14 @@ function DayFlow({ tasks, lists, act, go }) {
   const feed = tasks.filter((x) => x.date && x.date >= addDays(t, -3) && x.date <= addDays(t, 3)).sort(sortTasks);
   const past = (x) => x.date < t || (x.date === t && (x.time ? hm(x.time) + x.dur <= nm : x.done));
   let pivot = feed.findIndex((x) => !past(x)); if (pivot < 0) pivot = feed.length;
-  const N = 14, len = feed.length, step = 21;
+  // kare boyutu kartın genişliğine göre: dar ekranda daha az ama daha büyük kare
+  const runsRef = useRef(null);
+  const [rw, setRw] = useState(320);
+  useEffect(() => {
+    const el = runsRef.current; if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setRw(Math.round(e.contentRect.width))); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  const N = rw < 440 ? 11 : 14, len = feed.length, step = Math.max(24, Math.min(36, Math.floor((rw + 6) / N))), SQ = step - 6;
   const [auto, setAuto] = usePersist("feedAuto", true);
   const [hover, setHover] = useState(false);
   const [tick, setTick] = useState(0);
@@ -966,7 +973,7 @@ function DayFlow({ tasks, lists, act, go }) {
         <button className={`live ${auto ? "on" : ""}`} onClick={() => { setAuto(!auto); if (auto) setTick(0); }} title={auto ? "Akışı durdur" : "Akışı başlat"}><span className="pulse" />{mhm(nm)}</button>
         <button className="tb" onClick={() => go("takvim")} aria-label="Takvime git"><LuChevronRight size={15} /></button>
       </div>
-      <div className="runs feed" onMouseEnter={() => setHover(true)} onMouseLeave={() => { setHot(-1); setHover(false); }}>
+      <div className="runs feed" ref={runsRef} style={{ "--sq": `${SQ}px` }} onMouseEnter={() => setHover(true)} onMouseLeave={() => { setHot(-1); setHover(false); }}>
         {nowIdx >= 0 && shown.length > 0 && <span className="nowmark" style={{ left: nowIdx * step - 3 }} title="Şimdi" />}
         {slots.map(({ x, idx, key }) => {
           const st = status(x, t, nm), leaving = idx < 0;
@@ -976,7 +983,7 @@ function DayFlow({ tasks, lists, act, go }) {
               style={{ ...dly(tick > 0 ? 0 : 1.0 + Math.max(0, idx) * 0.07), left: idx * step, "--lc": L[x.list]?.color, "--from": `${(N - idx) * step + 40}px` }} tabIndex={leaving ? -1 : 0}
               aria-label={`${x.title} ${dayLabel(x.date, true)} ${x.time || ""}`} onMouseEnter={() => setHot(idx)} onFocus={() => setHot(idx)} onBlur={() => setHot(-1)} onClick={() => setPin(pin === key ? null : key)}>
               {(st === "r" || cur) && <span className="ring" />}
-              <span className="sq-in" key={st}>{st === "d" ? <LuCheck size={10} strokeWidth={3.4} color="#fff" /> : x.prio >= 1 ? <PrioIcon n={x.prio} size={9} /> : null}</span>
+              <span className="sq-in" key={st}>{st === "d" ? <LuCheck size={Math.round(SQ * 0.55)} strokeWidth={3.2} color="#fff" /> : x.prio >= 1 ? <PrioIcon n={x.prio} size={Math.round(SQ * 0.5)} /> : null}</span>
             </button>
           );
         })}
