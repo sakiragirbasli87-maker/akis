@@ -1174,3 +1174,4 @@ html,body{background:#000}
   .sheet.wide .lpick button,.sheet.wide .prio-seg button{font-size:13px}
   .sheet.wide .sheet-f .btn{font-size:14px}
 }
+@media (max-width:600px){.sheet.wide .fld input:not([type=checkbox]),.sheet.wide .fld textarea,.sheet.wide .fld select{font-size:16px}}
