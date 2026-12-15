@@ -20,7 +20,7 @@ function DayFlow({ tasks, lists, act, go }) {
     const el = runsRef.current; if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(([e]) => setRw(Math.round(e.contentRect.width))); ro.observe(el); return () => ro.disconnect();
   }, []);
-  const N = rw < 440 ? 11 : 14, len = feed.length, step = Math.max(24, Math.min(36, Math.floor((rw + 6) / N))), SQ = step - 6;
+  const N = rw < 440 ? 8 : 12, len = feed.length, step = Math.max(30, Math.min(48, Math.floor((rw + 8) / N))), SQ = step - 8;
   const [auto, setAuto] = usePersist("feedAuto", true);
   const [hover, setHover] = useState(false);
   const [tick, setTick] = useState(0);
