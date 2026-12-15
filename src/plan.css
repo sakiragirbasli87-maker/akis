@@ -1243,3 +1243,31 @@ html,body{background:#000}
   .glass-opak.theme-light .tabbar{background:#fff}
   .glass-opak .tedge{backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+
+/* ══ inceleme düzeltmeleri ══ */
+/* masaüstü koyu tema: duvar kâğıdı yerine düz siyah (.desk temanın kendisi olduğu için birleşik seçici) */
+.desk.theme-dark{background:#000}
+@media (max-width:860px){
+  /* çekmece açıkken üstteki düğmeler de kararır ve dokunulmaz */
+  .desk.drawer .toolbar > *{opacity:.4;pointer-events:none;transition:opacity .2s}
+  /* bildirim kutusu başlık satırının altında; arama/hesap düğmesini örtmez */
+  .notif{top:calc(var(--sat) + 64px)}
+  /* pencereler başlık satırının altından başlar */
+  .sheet{top:calc(var(--sat) + 64px);max-height:calc(100% - 76px - var(--sat) - var(--sab))}
+  /* dokunma alanları: görünüm aynı, parmak alanı ≥ 40px */
+  .ck{position:relative}
+  .ck::before{content:"";position:absolute;inset:-12px;border-radius:50%}
+  .accs{gap:12px;flex-wrap:wrap}
+  .acc{width:28px;height:28px;border-radius:14px}
+  .box.form .seg button,.seg.sm button{min-height:32px;padding-left:12px;padding-right:12px}
+  .hb-x{width:32px;height:32px;border-radius:16px;top:4px;right:4px;opacity:.7}
+  .sec .sec-add{opacity:.8}
+  .sec .sec-add,.sec .sec-add+button{width:34px;height:34px;display:grid;place-items:center;border-radius:17px}
+}
+@media (max-width:860px){.sec{height:auto;min-height:34px}.sec button{opacity:.8}}
+@media (max-width:860px){
+  .seg button{min-height:32px}
+  .btn{height:34px;padding:0 14px;border-radius:9px}
+  .sw::before{content:"";position:absolute;inset:-11px -6px}
+}
+@media (max-width:860px){.acc.on::after{inset:9px;border-radius:50%}}
