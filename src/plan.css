@@ -1114,3 +1114,8 @@ tr.soonrow td:first-child,tr.nowrow td:first-child{box-shadow:inset 3px 0 0 var(
   .theme-dark.main-black,.theme-dark.main-black .window,.theme-dark.main-black .main{--win:#000;background:#000}
 }
 html,body{background:#000}
+/* telefonda arama ve hesap düğmesi sağda yan yana */
+@media (max-width:860px){
+  .toolbar .tsearch-in{margin-left:auto}
+  .toolbar .tb-right{margin-left:0;padding-left:8px}
+}
