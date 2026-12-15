@@ -1315,3 +1315,32 @@ html,body{background:#000}
   .desk .tabbar{background:#1c1c1e;backdrop-filter:none;-webkit-backdrop-filter:none}
   .desk.theme-light .tabbar{background:#fff}
 }
+/* ══ alt menü: "Cam" = berrak cam (clear Liquid Glass) — seçilen şablon B ══ */
+@media (max-width:860px){
+  .glass-cam .tabbar{background:rgba(40,40,46,.28);backdrop-filter:blur(10px) saturate(1.9);-webkit-backdrop-filter:blur(10px) saturate(1.9);
+    box-shadow:0 10px 32px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.3)}
+  .glass-cam.theme-light .tabbar{background:rgba(255,255,255,.55);backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);
+    box-shadow:0 10px 30px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.08)}
+  /* üstten vuran ışık ve sol üstten parlayan kenar */
+  .glass-cam .tabbar::before{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(to bottom,rgba(255,255,255,.10),rgba(255,255,255,0) 55%)}
+  .glass-cam.theme-light .tabbar::before{background:linear-gradient(to bottom,rgba(255,255,255,.55),rgba(255,255,255,0) 55%)}
+  .glass-cam .tabbar::after{content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;padding:1.2px;pointer-events:none;
+    background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.08) 32%,rgba(255,255,255,0) 55%,rgba(255,255,255,.35));
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+  .glass-cam.theme-light .tabbar::after{background:linear-gradient(135deg,rgba(255,255,255,1),rgba(255,255,255,.3) 32%,rgba(0,0,0,.04) 60%,rgba(0,0,0,.10))}
+  /* seçim: beyaz cam mercek; simge ve etiket sekmenin kendi renginde */
+  .glass-cam .tlens{background:rgba(255,255,255,.14);
+    box-shadow:inset 0 .5px 0 rgba(255,255,255,.35),inset 0 0 0 .5px rgba(255,255,255,.12),0 4px 12px rgba(0,0,0,.25)}
+  .glass-cam.theme-light .tlens{background:rgba(0,0,0,.06);box-shadow:inset 0 .5px 0 rgba(255,255,255,.9),inset 0 0 0 .5px rgba(255,255,255,.5),0 4px 12px rgba(0,0,0,.06)}
+  .glass-cam .tabbar button{color:rgba(255,255,255,.7);text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .glass-cam.theme-light .tabbar button{color:rgba(0,0,0,.62);text-shadow:none}
+  .glass-cam .tabbar button.on{color:var(--tc)}
+  /* berrak camın ardı görünsün: alt kenar solması yalnızca kapsülün altında */
+  .glass-cam .tedge{height:calc(40px + var(--sab));backdrop-filter:none;-webkit-backdrop-filter:none;-webkit-mask-image:none;mask-image:none;
+    background:linear-gradient(to bottom,transparent,var(--content) 85%)}
+}
+@media (max-width:860px) and (prefers-reduced-transparency:reduce){
+  .glass-cam .tabbar::before,.glass-cam .tabbar::after{display:none}
+}
