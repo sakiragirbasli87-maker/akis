@@ -172,6 +172,7 @@ function spokenTime(text) {
     const P = lower(per || "");
     if (/akşam|sonra/.test(P) && h < 12) h += 12;
     else if (P === "gece" && h >= 7 && h < 12) h += 12;
+    else if (P === "gece" && h === 12) h = 0;
     else if (/öğle/.test(P) && h < 6) h += 12;
     else if (!P && h >= 1 && h <= 6) h += 12;
     if (h === 24) h = 0;
