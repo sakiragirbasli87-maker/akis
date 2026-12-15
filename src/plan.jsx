@@ -2251,7 +2251,7 @@ function App() {
             <button className={`tb ${hist.i === 0 ? "hide-narrow" : ""}`} onClick={back} disabled={hist.i === 0} aria-label="Geri"><LuChevronLeft size={18} /></button>
             <button className="tb hide-narrow" onClick={fwd} disabled={hist.i >= hist.list.length - 1} aria-label="İleri"><LuChevronRight size={18} /></button>
             <label className="tsearch-in only-narrow"><LuSearch size={15} />
-              <input type="search" enterKeyHint="search" autoComplete="off" value={sq} placeholder="Ara ya da ekle" aria-label="Ara ya da ekle"
+              <input type="search" enterKeyHint="search" autoComplete="off" value={sq} placeholder="Ara / ekle" aria-label="Ara ya da ekle"
                 onFocus={() => { setSInline(true); setSpot(true); }} onChange={(e) => { setSq(e.target.value); setSInline(true); setSpot(true); }} />
             </label>
             <button className="tsearch hide-narrow" onClick={() => { setSInline(false); setSpot(true); }} aria-label="Ara ya da ekle"><LuSearch size={14} /><span>Ara ya da ekle</span><span className="k">⌘K</span></button>
@@ -2293,7 +2293,8 @@ function App() {
         <div className="notif" role="status" key={note.id}>
           <div className="nicon" data-k={note.kind}>{note.kind === "err" ? <LuTriangleAlert size={17} /> : note.kind === "ok" ? <LuCheck size={18} strokeWidth={2.6} /> : note.kind === "bell" ? <LuBell size={17} /> : <AppLogo size={34} />}</div>
           <div style={{ minWidth: 0, flex: 1 }}><b>{note.title}</b><span>{note.m}</span></div>
-          {note.action ? <button className="btn" onClick={() => { note.action.run(); setNote(null); }}>{note.action.label}</button> : <small>şimdi</small>}
+          {note.action && <button className="btn" onClick={() => { note.action.run(); setNote(null); }}>{note.action.label}</button>}
+          <button className="nclose" aria-label="Bildirimi kapat" onClick={() => { clearTimeout(nRef.current); setNote(null); }}><LuX size={15} strokeWidth={2.4} /></button>
           <div className="ntimer" style={{ animationDuration: note.action ? "6s" : "3.2s" }} />
         </div>
       )}
