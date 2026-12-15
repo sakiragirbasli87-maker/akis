@@ -1028,3 +1028,6 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
   .tabbar button.on .tl{font-weight:650}
   .tabbar .ti em{top:-4px;left:calc(50% + 7px);box-shadow:0 0 0 2px var(--toolbar)}
 }
+
+/* koyu tema + "Siyah" ana alan: içerik arka planı düz siyah */
+.theme-dark.main-black{--content:#000}
