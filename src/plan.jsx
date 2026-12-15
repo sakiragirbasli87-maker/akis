@@ -1049,21 +1049,24 @@ function Heatmap({ counts, onDay }) {
   const first = 68 - range;
   const total = cells.reduce((a, x) => a + (x.c >= first ? counts[x.d] || 0 : 0), 0);
   let streak = 0; for (let i = 0; i < 400; i++) { if (counts[addDays(t, -i)]) streak++; else if (i > 0) break; }
-  const show = (e, x) => { const r = e.currentTarget.getBoundingClientRect(); setTip({ x: r.left + r.width / 2, y: r.top - 6, d: x.d, n: counts[x.d] || 0 }); setRowHot(x.r); };
+  const show = (el, x) => { const r = el.getBoundingClientRect(); setTip({ x: r.left + r.width / 2, y: r.top - 6, d: x.d, n: counts[x.d] || 0 }); setRowHot(x.r); };
+  // tek dinleyici: hangi kareye gelindiğini data-i ile bul (476 ayrı dinleyici yerine)
+  const cellAt = (e) => { const el = e.target.closest?.(".cell[data-i]"); return el ? [el, cells[+el.dataset.i]] : null; };
+  const grid = useMemo(() => cells.map((x, i) => {
+    if (x.future) return <div key={i} />;
+    const n = counts[x.d] || 0, L = lvlOf(n), isT = x.d === t;
+    return (
+      <div key={isT ? `t${n}` : i} data-i={i} data-r={x.r} className={`cell ${x.c < first ? "dim" : ""} ${isT ? "today" : ""} ${isT && bumped ? "bump" : ""} ${L > 0 && !(isT && bumped) ? "lv" : ""}`}
+        style={{ "--a": `${1.3 + x.c * 0.015 + x.r * 0.01}s`, "--c": LVL[L], ...(L > 0 ? { "--l": `${2.1 + x.c * 0.011 + x.j * 0.2}s` } : null) }} />
+    );
+  }), [cells, counts, first, bumped, t]);
   return (
     <div className="box heat rise" style={dly(1.2)}>
       <div className="heat-scroll" ref={sc} onScroll={() => setTip(null)}>
-        <div className="grid" onMouseLeave={() => { setTip(null); setRowHot(-1); }}>
-          {cells.map((x, i) => {
-            if (x.future) return <div key={i} />;
-            const n = counts[x.d] || 0, L = lvlOf(n), isT = x.d === t;
-            return (
-              <div key={isT ? `t${n}` : i} className={`cell ${x.c < first ? "dim" : ""} ${rowHot === x.r ? "rowhot" : ""} ${isT ? "today" : ""} ${isT && bumped ? "bump" : ""}`}
-                style={{ "--a": `${1.3 + x.c * 0.015 + x.r * 0.01}s`, "--c": LVL[L] }} onMouseEnter={(e) => show(e, x)} onClick={(e) => { show(e, x); onDay(x.d); }}>
-                {L > 0 && !(isT && bumped) && <i style={{ "--l": `${2.1 + x.c * 0.011 + x.j * 0.2}s`, "--g": L >= 3 ? "5px" : "0px" }} />}
-              </div>
-            );
-          })}
+        <div className="grid" data-hot={rowHot} onMouseLeave={() => { setTip(null); setRowHot(-1); }}
+          onMouseOver={(e) => { const h = cellAt(e); if (h) show(...h); }}
+          onClick={(e) => { const h = cellAt(e); if (h) { show(...h); onDay(h[1].d); } }}>
+          {grid}
         </div>
       </div>
       <div className="heat-f">
@@ -1116,7 +1119,7 @@ function TRow({ x, i, base, selected, q, L, st, act, onPointerSel, onCtx }) {
   const until = !x.done && x.time && x.date === today() ? hm(x.time) - nowMin() : null;
   const hot = st === "r" ? "nowrow" : until != null && until >= 0 && until <= 30 ? "soonrow" : "";
   return (
-    <tr className={`${selected ? "sel" : ""} ${x.done ? "isdone" : ""} ${hot}`} style={{ "--rc": L[x.list]?.color || "var(--acc)",  ...dly(base + Math.min(i, 8) * 0.04), transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }}
+    <tr className={`${selected ? "sel" : ""} ${x.done ? "isdone" : ""} ${hot}`} style={{ "--rc": L[x.list]?.color || "var(--acc)",  ...(i < 24 ? dly(base + Math.min(i, 8) * 0.04) : { animation: "none" }), transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }}
       {...h} onClick={(e) => { if (dx) return; isTouch() ? act.edit(x.id) : onPointerSel(e, x.id); }} onDoubleClick={() => act.edit(x.id)}
       onContextMenu={(e) => { e.preventDefault(); onCtx(e, x); }}>
       <td className="firstc"><span className="swok"><LuCheck size={15} strokeWidth={3} />{x.done ? "Geri Al" : "Tamamla"}</span>
@@ -1146,6 +1149,9 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
   }).sort(tab === "bitti" ? (a, b) => (b.doneAt || 0) - (a.doneAt || 0) : sortTasks), [tasks, tab, q]);
   const ids = rows.map((r) => r.id);
   useEffect(() => setSel((s) => s.filter((id) => ids.includes(id))), [tasks, tab, q]);
+  // büyük listelerde hepsini birden çizme: önce 60 satır, sonra "Daha fazla göster"
+  const [lim, setLim] = useState(60);
+  useEffect(() => setLim(60), [tab, q]);
   useEffect(() => { if (!ctx) return; const off = () => setCtx(null); addEventListener("pointerdown", off); addEventListener("scroll", off, true); return () => { removeEventListener("pointerdown", off); removeEventListener("scroll", off, true); }; }, [ctx]);
   const counts = useMemo(() => Object.fromEntries(TABS.map(([k]) => [k, tasks.filter((x) => { const st = status(x, t, nm); return { bugun: x.date === t || (st === "m" && !x.done), yakin: !x.done && x.date && x.date > t && x.date <= addDays(t, 7), gecikmis: st === "m", tumu: !x.done, bitti: x.done }[k]; }).length])), [tasks]);
   const pointerSel = (e, id) => {
@@ -1181,9 +1187,10 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
         <table className="tbl">
           <thead><tr><th>Görev</th><th className="col-hide" style={{ width: 140 }}>Liste</th><th style={{ width: 160 }}>Zaman</th></tr></thead>
           <tbody key={tab}>
-            {rows.map((x, i) => <TRow key={x.id} x={x} i={i} base={base} selected={sel.includes(x.id)} q={q} L={L} st={status(x, t, nm)} act={act} onPointerSel={pointerSel} onCtx={openCtx} />)}
+            {rows.slice(0, lim).map((x, i) => <TRow key={x.id} x={x} i={i} base={base} selected={sel.includes(x.id)} q={q} L={L} st={status(x, t, nm)} act={act} onPointerSel={pointerSel} onCtx={openCtx} />)}
           </tbody>
         </table>
+        {rows.length > lim && <button className="more-btn" onClick={() => setLim((n) => n + 100)}>Daha fazla göster <span>{rows.length - lim} görev daha</span></button>}
         {!rows.length && <div className="empty">{q ? `“${q}” ile eşleşen görev yok` : tab === "gecikmis" ? "Geciken görev yok, harika!" : "Burada görev yok"}</div>}
       </div>
       {ctx && <MenuList cls="ctx" style={{ left: ctx.x, top: ctx.y }} close={() => setCtx(null)} items={many ? [
@@ -1610,6 +1617,8 @@ function ListRow({ x, L, act }) {
 }
 function TasksPage({ tasks, lists, act, listId }) {
   const [showDone, setShowDone] = usePersist("showDone", false);
+  const [lim, setLim] = useState({});
+  const more = (g, n) => setLim((m) => ({ ...m, [g]: (m[g] || n) + 100 }));
   const t = today();
   const list = lists.find((l) => l.id === listId);
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
@@ -1629,7 +1638,8 @@ function TasksPage({ tasks, lists, act, listId }) {
         return (
           <section key={g} className="grp rise" style={dly(0.08 + gi * 0.04)}>
             <h2 className={g === "gecikmis" ? "warn" : ""}>{label} <span><Num v={items.length} /></span></h2>
-            <div className="box lbox">{items.map((x) => <ListRow key={x.id} x={x} L={L} act={act} />)}</div>
+            <div className="box lbox">{items.slice(0, lim[g] || 40).map((x) => <ListRow key={x.id} x={x} L={L} act={act} />)}</div>
+            {items.length > (lim[g] || 40) && <button className="more-btn" onClick={() => more(g, 40)}>Daha fazla göster <span>{items.length - (lim[g] || 40)} görev daha</span></button>}
           </section>
         );
       })}
@@ -1637,7 +1647,8 @@ function TasksPage({ tasks, lists, act, listId }) {
       {done.length > 0 && (
         <section className="grp rise" style={dly(0.3)}>
           <button className="showdone" onClick={() => setShowDone(!showDone)}><LuChevronRight size={13} className={showDone ? "open" : ""} />Tamamlananlar <span>{done.length}</span></button>
-          {showDone && <div className="box lbox">{done.slice(0, 50).map((x) => <ListRow key={x.id} x={x} L={L} act={act} />)}</div>}
+          {showDone && <div className="box lbox">{done.slice(0, lim.done || 50).map((x) => <ListRow key={x.id} x={x} L={L} act={act} />)}</div>}
+          {showDone && done.length > (lim.done || 50) && <button className="more-btn" onClick={() => more("done", 50)}>Daha fazla göster <span>{done.length - (lim.done || 50)} görev daha</span></button>}
         </section>
       )}
     </>

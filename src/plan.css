@@ -1291,3 +1291,13 @@ html,body{background:#000}
 .adt{line-height:1.25;min-height:22px}
 /* masaüstü koyu tema: siyah zeminde pencere kenarı belli olsun */
 .desk.theme-dark .window{box-shadow:0 0 0 .5px rgba(255,255,255,.16),0 24px 60px rgba(0,0,0,.6)}
+
+/* performans: "Daha fazla göster" */
+.more-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:40px;margin:8px 0 4px;border-radius:10px;background:var(--fill);color:var(--acc);font-weight:600;font-size:14px}
+.more-btn span{color:var(--tx3);font-weight:500}
+.more-btn:hover{background:var(--fill2)}
+/* ısı haritası: renkli dolgu artık ayrı öğe değil, ::after; satır vurgusu CSS ile */
+.cell.lv::after{content:"";display:block;width:100%;height:100%;border-radius:3px;background:var(--c);animation:light .5s ease-out backwards;animation-delay:var(--l)}
+.settled .cell.lv::after{animation-delay:calc(var(--l) * .12)}
+.nomotion .cell.lv::after{animation:none!important}
+.grid[data-hot="0"] .cell[data-r="0"]:not(.dim),.grid[data-hot="1"] .cell[data-r="1"]:not(.dim),.grid[data-hot="2"] .cell[data-r="2"]:not(.dim),.grid[data-hot="3"] .cell[data-r="3"]:not(.dim),.grid[data-hot="4"] .cell[data-r="4"]:not(.dim),.grid[data-hot="5"] .cell[data-r="5"]:not(.dim),.grid[data-hot="6"] .cell[data-r="6"]:not(.dim){filter:brightness(1.25)}
