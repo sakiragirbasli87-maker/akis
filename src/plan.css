@@ -1344,3 +1344,12 @@ html,body{background:#000}
 @media (max-width:860px) and (prefers-reduced-transparency:reduce){
   .glass-cam .tabbar::before,.glass-cam .tabbar::after{display:none}
 }
+/* berrak cam kenarı: simetrik — iki uç eşit parlak, üstte hafif ışık, altta yansıma */
+@media (max-width:860px){
+  .glass-cam .tabbar::after{background:
+    linear-gradient(90deg,rgba(255,255,255,.55),rgba(255,255,255,.06) 26%,rgba(255,255,255,.06) 74%,rgba(255,255,255,.55)),
+    linear-gradient(to bottom,rgba(255,255,255,.30),rgba(255,255,255,0) 50%,rgba(255,255,255,.10))}
+  .glass-cam.theme-light .tabbar::after{background:
+    linear-gradient(90deg,rgba(255,255,255,1),rgba(255,255,255,.35) 26%,rgba(255,255,255,.35) 74%,rgba(255,255,255,1)),
+    linear-gradient(to bottom,rgba(255,255,255,.6),rgba(0,0,0,.05) 60%,rgba(0,0,0,.10))}
+}
