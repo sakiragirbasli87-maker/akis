@@ -1271,3 +1271,23 @@ html,body{background:#000}
   .sw::before{content:"";position:absolute;inset:-11px -6px}
 }
 @media (max-width:860px){.acc.on::after{inset:9px;border-radius:50%}}
+/* ══ hizalama turu ══ */
+@media (max-width:860px){
+  /* takvim de diğer sayfalarla aynı kenar boşluğunda ve başlık hizasında */
+  .content.page:has(.cal-page){padding:calc(var(--sat) + 18px) 16px calc(88px + var(--sab))}
+  .cal-head .cal-title{flex:1 1 100%;min-width:0;font-size:20px;white-space:nowrap}
+  /* alışkanlık kartı: Kaldır düğmesi sağ altta, onay halkasıyla çakışmaz */
+  .habit .hb-x{top:auto;bottom:8px;right:8px}
+  /* vurgu renkleri dar ekranda tek satır */
+  .accs{gap:8px}
+  .acc{width:26px;height:26px;border-radius:13px}
+  .acc.on::after{inset:8px}
+}
+@media (max-width:400px){
+  .list-h h1{font-size:22px}
+  .list-h .big-n{font-size:22px;margin-left:8px}
+}
+/* takvim tüm gün çipleri dikeyde kesilmesin */
+.adt{line-height:1.25;min-height:22px}
+/* masaüstü koyu tema: siyah zeminde pencere kenarı belli olsun */
+.desk.theme-dark .window{box-shadow:0 0 0 .5px rgba(255,255,255,.16),0 24px 60px rgba(0,0,0,.6)}
