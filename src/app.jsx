@@ -168,7 +168,7 @@ function App() {
   const act = {
     defDur: prefs.dur || 30,
     add: (p) => {
-      const x = { id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || st.current.prefs.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", note: p.note || "", done: false, doneAt: null };
+      const x = { ...(p.icon ? { icon: p.icon } : {}), id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || st.current.prefs.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", note: p.note || "", done: false, doneAt: null };
       setTasks((ts) => [...ts, x]);
       notify(`Eklendi: ${x.title}`, { label: "Düzenle", run: () => setSheet({ ...x }) }, "ok", x.date ? `${dayLabel(x.date, true)}${x.time ? " · " + x.time : ""}` : "Tarihsiz");
     },
@@ -348,7 +348,7 @@ function App() {
   const lights = <Lights onClose={() => setMin(true)} onMin={() => setMin(true)} onZoom={() => setZoom((z) => !z)} />;
   const openDay = (d) => { setFocus(d); setCalMode("hafta"); go("takvim"); };
   const page = {
-    bugun: <TodayPage tasks={tasks} lists={lists} act={act} go={go} counts={counts} openDay={openDay} />,
+    bugun: <TodayPage tasks={tasks} lists={lists} act={act} go={go} counts={counts} openDay={openDay} prefs={prefs} />,
     takvim: <CalendarPage tasks={tasks} lists={lists} act={act} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
     gorevler: <TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
     aliskanliklar: <HabitsPage habits={habits} setHabits={setHabits} notify={notify} />,

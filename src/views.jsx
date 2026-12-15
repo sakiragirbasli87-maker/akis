@@ -85,7 +85,7 @@ function DayFlow({ tasks, lists, act, go }) {
 function TaskPop({ x, L, st, left, act, close }) {
   return (
     <div className="pop" style={{ left }}>
-      <div className="pop-h"><ListIcon color={L[x.list]?.color || "#8E8E93"} sm /><b>{x.title}</b><span className="stl" style={{ color: ST_COLOR[st] }}>{ST_LABEL[st]}</span></div>
+      <div className="pop-h"><TaskIcon x={x} color={L[x.list]?.color || "#8E8E93"} sm /><b>{x.title}</b><span className="stl" style={{ color: ST_COLOR[st] }}>{ST_LABEL[st]}</span></div>
       <div className="pop-g">
         <span>Zaman</span><b>{x.date ? dayLabel(x.date, true) : "Tarihsiz"}{x.time ? ` · ${x.time}–${mhm(hm(x.time) + x.dur)}` : ""}</b>
         <span>Liste</span><b>{L[x.list]?.name}</b>
@@ -103,7 +103,7 @@ function TaskPop({ x, L, st, left, act, close }) {
 }
 const REPEAT_L = { none: "Yok", daily: "Her gün", weekdays: "Hafta içi", weekly: "Her hafta" };
 
-function UpNext({ tasks, lists, act }) {
+function UpNext({ tasks, lists, act, planCard }) {
   useNow(15000);
   const t = today(), nm = nowMin();
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
@@ -117,7 +117,7 @@ function UpNext({ tasks, lists, act }) {
         const sub = st === "r" ? `Şimdi · ${relMin(s + x.dur - nm)} kaldı` : until != null ? `${relMin(until)} sonra` : `${dayLabel(x.date, true)} · ${x.time}`;
         return (
           <div key={x.id} className={`box rc rise ${st === "r" ? "busy" : ""}`} style={dly(0.85 + i * 0.08)}>
-            <div className="rc-h"><ListIcon color={L[x.list]?.color || "#8E8E93"} /><div style={{ minWidth: 0 }}><b>{x.title}</b><small>{x.time}–{mhm(s + x.dur)} · {L[x.list]?.name}</small></div></div>
+            <div className="rc-h"><TaskIcon x={x} color={L[x.list]?.color || "#8E8E93"} /><div style={{ minWidth: 0 }}><b>{x.title}</b><small>{x.time}–{mhm(s + x.dur)} · {L[x.list]?.name}</small></div></div>
             {st === "r" ? <div className="prog thin"><span style={{ width: `${Math.min(100, ((nm - s) / x.dur) * 100)}%` }} /></div>
               : <div className={`prog thin wait ${until != null && until <= 30 ? "soon" : ""}`} title="Başlamasına kalan süre"><span style={{ width: `${until == null ? 0 : Math.max(4, Math.min(100, (1 - until / 240) * 100))}%` }} /></div>}
             <div className="rc-f">
@@ -127,7 +127,7 @@ function UpNext({ tasks, lists, act }) {
           </div>
         );
       })}
-      {!up.length && (
+      {!up.length && planCard && (
         <div className="box rc rise done-card" style={dly(0.85)}>
           <div className="rc-h"><div className="appi" style={{ background: "linear-gradient(160deg,#4cd964,#22a447)" }}><LuPartyPopper size={16} strokeWidth={2.2} /></div><div><b>Sırada bir şey yok</b><small>Yaklaşan saatli plan kalmadı</small></div></div>
           <div className="rc-f"><span /><button className="btn pri" onClick={() => act.create({ date: today() })}><LuPlus size={12} />Plan Ekle</button></div>
@@ -226,7 +226,7 @@ function TRow({ x, i, base, selected, q, L, st, act, onPointerSel, onCtx }) {
       {...h} onClick={(e) => { if (dx) return; isTouch() ? act.edit(x.id) : onPointerSel(e, x.id); }} onDoubleClick={() => act.edit(x.id)}
       onContextMenu={(e) => { e.preventDefault(); onCtx(e, x); }}>
       <td className="firstc"><span className="swok"><LuCheck size={15} strokeWidth={3} />{x.done ? "Geri Al" : "Tamamla"}</span>
-        <div className="nm"><Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} /><span className="nmt"><Hl text={x.title} q={q} /></span><Prio n={x.prio} />{x.repeat !== "none" && <LuRepeat size={11} className="rep" />}</div>
+        <div className="nm"><Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} /><span className="nmt">{x.icon && <IconGlyph k={x.icon} />}<Hl text={x.title} q={q} /></span><Prio n={x.prio} />{x.repeat !== "none" && <LuRepeat size={11} className="rep" />}</div>
       </td>
       <td className="col-hide"><span className="lchip"><span className="dot" style={{ background: L[x.list]?.color }} />{L[x.list]?.name}</span></td>
       <td className={`lastc ${st === "m" ? "late" : ""}`}>{x.date ? `${dayLabel(x.date, true)}${x.time ? " " + x.time : ""}` : "—"}<span className="swdel"><LuTrash2 size={15} />Sil</span></td>
@@ -445,7 +445,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   );
 }
 
-function TodayPage({ tasks, lists, act, go, counts, openDay }) {
+function TodayPage({ tasks, lists, act, go, counts, openDay, prefs }) {
   const t = today(), d = pd(t);
   return (
     <>
@@ -454,7 +454,7 @@ function TodayPage({ tasks, lists, act, go, counts, openDay }) {
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
       <div className="row1">
         <DayFlow tasks={tasks} lists={lists} act={act} go={go} />
-        <UpNext tasks={tasks} lists={lists} act={act} />
+        <UpNext tasks={tasks} lists={lists} act={act} planCard={!!prefs?.planCard} />
       </div>
       <TaskTable tasks={tasks} lists={lists} act={act} />
     </>
@@ -636,7 +636,7 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
                 <div key={x.id} className={`ev ${x.done ? "isdone" : ""} ${dg?.moved ? "dragging" : ""} ${st === "r" ? "now" : ""} ${x.seed ? "" : "fresh"}`}
                   style={{ top: (min / 60) * HOUR_H + 1, height: Math.max(18, (du / 60) * HOUR_H - 2), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 5px)`, "--lc": lc }}
                   onPointerDown={(e) => down(e, x, "move")} onDoubleClick={() => act.edit(x.id)} onClick={(e) => e.stopPropagation()}>
-                  <b>{x.title}</b>
+                  <b>{x.icon && <IconGlyph k={x.icon} size={12} />}{x.title}</b>
                   {du >= 40 && <small>{mhm(min)}–{mhm(min + du)}</small>}
                   {dg?.moved && <em className="evtime">{mhm(min)}</em>}
                   <span className="rz" onPointerDown={(e) => down(e, x, "resize")} />
@@ -699,7 +699,7 @@ function ListRow({ x, L, act }) {
       <span className="swok"><LuCheck size={15} strokeWidth={3} /></span>
       <Check on={x.done || leaving} color={L[x.list]?.color} onClick={tog} />
       <div className="lr-m">
-        <div className="lr-t">{x.title}<Prio n={x.prio} /></div>
+        <div className="lr-t">{x.icon && <IconGlyph k={x.icon} />}{x.title}<Prio n={x.prio} /></div>
         <div className="lr-s">
           {x.date && <span className={st === "m" ? "late" : ""}>{dayLabel(x.date, true)}{x.time ? ` ${x.time}` : ""}</span>}
           {x.repeat !== "none" && <span><LuRepeat size={10} /> {REPEAT_L[x.repeat]}</span>}
@@ -807,7 +807,10 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay }) {
   const tRef = useRef();
   useEffect(() => { setVal(notes[d] || ""); setSaved(true); }, [d]);
   const change = (v) => { setVal(v); setSaved(false); clearTimeout(tRef.current); tRef.current = setTimeout(() => { setNotes((n) => { const m = { ...n }; if (v.trim()) m[d] = v; else delete m[d]; return m; }); setSaved(true); }, 500); };
-  const days = Array.from(new Set([today(), ...Object.keys(notes)])).sort().reverse();
+  const days = Array.from(new Set([today(), ...Object.keys(notes).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))])).sort().reverse();
+  const [ipOpen, setIpOpen] = useState(false);
+  const icon = notes["icon:" + d];
+  const setIcon = (k) => { setNotes((n) => { const m = { ...n }; if (k) m["icon:" + d] = k; else delete m["icon:" + d]; return m; }); setIpOpen(false); };
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
   const dayTasks = tasks.filter((x) => x.date === d).sort(sortTasks);
   const words = val.trim() ? val.trim().split(/\s+/).length : 0;
@@ -820,13 +823,14 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay }) {
           <label className="ndate"><LuCalendarDays size={14} /><input type="date" value={d} onChange={(e) => e.target.value && setNoteDay(e.target.value)} /></label>
           {days.map((k) => (
             <button key={k} className={`nli ${k === d ? "on" : ""}`} onClick={() => setNoteDay(k)}>
-              <b>{dayLabel(k)}</b><small>{(k === d ? val : notes[k] || "").split("\n")[0].slice(0, 60) || "Boş not"}</small>
+              <b>{notes["icon:" + k] && <IconGlyph k={notes["icon:" + k]} size={13} />}{dayLabel(k)}</b><small>{(k === d ? val : notes[k] || "").split("\n")[0].slice(0, 60) || "Boş not"}</small>
             </button>
           ))}
         </div>
         <div className="box neditor rise" style={dly(0.15)}>
-          <div className="ne-h"><b>{dayLabel(d)}</b>{HOL[d] && <span className="stl" style={{ color: "var(--red)" }}>{HOL[d]}</span>}<span className={`saved ${saved ? "on" : ""}`}>{saved ? <><LuCheck size={11} /> Kaydedildi</> : "Yazılıyor…"}</span></div>
-          {dayTasks.length > 0 && <div className="ne-tasks">{dayTasks.map((x) => <span key={x.id} className={`chip ${x.done ? "isdone" : ""}`}><span className="dot" style={{ background: L[x.list]?.color }} />{x.time && `${x.time} `}{x.title}</span>)}</div>}
+          <div className="ne-h"><button className={`ne-ic ${icon ? "set" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-label="Nota ikon seç" title="İkon seç">{icon ? <IconTile k={icon} size={26} /> : <LuPlus size={14} />}</button><b>{dayLabel(d)}</b>{HOL[d] && <span className="stl" style={{ color: "var(--red)" }}>{HOL[d]}</span>}<span className={`saved ${saved ? "on" : ""}`}>{saved ? <><LuCheck size={11} /> Kaydedildi</> : "Yazılıyor…"}</span></div>
+          {ipOpen && <div className="ne-ip"><IconPicker value={icon} onPick={setIcon} /></div>}
+          {dayTasks.length > 0 && <div className="ne-tasks">{dayTasks.map((x) => <span key={x.id} className={`chip ${x.done ? "isdone" : ""}`}>{x.icon ? <IconGlyph k={x.icon} size={12} /> : <span className="dot" style={{ background: L[x.list]?.color }} />}{x.time && `${x.time} `}{x.title}</span>)}</div>}
           <textarea value={val} onChange={(e) => change(e.target.value)} placeholder="Bugün neler oldu? Aklındakileri yaz…" />
           <div className="ne-f">{words} kelime</div>
         </div>
@@ -899,6 +903,7 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
         <div className="fr"><div className="l">Kenar çubuğu rengi<small>Soldaki menü</small></div><div className="seg">{[["tint", "Renkli"], ["black", "Siyah"]].map(([k, l]) => <button key={k} className={(prefs.sideTone || "tint") === k ? "on" : ""} onClick={() => set("sideTone", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Ana alan rengi<small>Sağdaki içerik alanı</small></div><div className="seg">{[["black", "Siyah"], ["tint", "Renkli"]].map(([k, l]) => <button key={k} className={(prefs.mainTone || "black") === k ? "on" : ""} onClick={() => set("mainTone", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Açılış animasyonu<small>Pencere açılırken bloklar sırayla gelir</small></div><button className={`sw ${prefs.motion ? "on" : ""}`} aria-pressed={prefs.motion} onClick={() => set("motion", !prefs.motion)} /></div>
+        <div className="fr"><div className="l">“Plan Ekle” kartı<small>Bugün sayfasında yaklaşan plan kalmayınca “Sırada bir şey yok · Plan Ekle” kartını göster</small></div><button className={`sw ${prefs.planCard ? "on" : ""}`} aria-label="Plan Ekle kartı" aria-pressed={!!prefs.planCard} onClick={() => set("planCard", !prefs.planCard)} /></div>
       </div>
       <h2 className="rise" style={dly(0.12)}>Hatırlatmalar</h2>
       <div className="box form rise" style={dly(0.14)}>
@@ -927,12 +932,13 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
   const ok = f.title.trim().length > 0;
   const save = () => ok && onSave({ ...f, title: f.title.trim() });
   const lc = lists.find((l) => l.id === f.list)?.color;
+  const [ipOpen, setIpOpen] = useState(false);
   return (
     <>
       <div className="sheet-scrim" onMouseDown={close} />
       <div className="sheet wide" role="dialog" onKeyDown={(e) => { if (e.key === "Escape") close(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save(); }}>
         <div className="sheet-b">
-          <h3><ListIcon color={lc || "#8E8E93"} />{editing ? "Planı Düzenle" : "Yeni Plan"}</h3>
+          <h3><TaskIcon x={f} color={lc || "#8E8E93"} />{editing ? "Planı Düzenle" : "Yeni Plan"}</h3>
           <p>{editing ? "Değişiklikler kaydedince uygulanır." : "Görev ya da saatli etkinlik ekle."}</p>
           <div className="fld"><label>Başlık:</label><input autoFocus value={f.title} onChange={(e) => set("title", e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Ne yapılacak?" /></div>
           <div className="fld"><label>Tarih:</label>
@@ -944,6 +950,15 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
               <button className={`sw ${f.time ? "on" : ""}`} aria-label="Saatli" aria-pressed={!!f.time} onClick={() => set("time", f.time ? null : (f.date === today() ? mhm(Math.min(23 * 60, Math.ceil((nowMin() + 1) / 30) * 30)) : "09:00"))} />
               {f.time ? <><TimeWheel value={f.time} onChange={(v) => set("time", v)} />
                 <select value={f.dur} onChange={(e) => set("dur", +e.target.value)}>{[15, 30, 45, 60, 90, 120, 180].map((m) => <option key={m} value={m}>{relMin(m)}</option>)}</select></> : <small style={{ color: "var(--tx2)" }}>Tüm gün</small>}
+            </div>
+          </div>
+          <div className="fld top"><label>İkon:</label>
+            <div className="ifield">
+              <button className={`ichoose ${ipOpen ? "open" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-expanded={ipOpen}>
+                {f.icon && ICONS[f.icon] ? <><IconTile k={f.icon} size={22} /><span>{ICONS[f.icon].l}</span></> : <><span className="inone"><LuPlus size={13} /></span><span>İkon seç</span></>}
+                <LuChevronDown size={13} className="ich-c" />
+              </button>
+              {ipOpen && <IconPicker value={f.icon} onPick={(k) => { set("icon", k); setIpOpen(false); }} />}
             </div>
           </div>
           <div className="fld"><label>Liste:</label><div className="lpick">{lists.map((l) => <button key={l.id} className={f.list === l.id ? "on" : ""} style={{ "--lc": l.color }} onClick={() => set("list", l.id)}><span className="dot" style={{ background: l.color }} />{l.name}</button>)}</div></div>

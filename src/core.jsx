@@ -7,6 +7,9 @@ import {
   LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
   LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
 } from "react-icons/lu";
+import {
+  LuApple, LuBaby, LuBanknote, LuBath, LuBed, LuBeer, LuBike, LuBird, LuBookMarked, LuBookOpen, LuBrain, LuBriefcase, LuCake, LuCalculator, LuCalendarCheck, LuCamera, LuCar, LuCat, LuChartLine, LuCloudSun, LuCode, LuCoffee, LuCoins, LuCookingPot, LuCreditCard, LuDog, LuDroplet, LuDumbbell, LuFileText, LuFilm, LuFish, LuFlower2, LuFootprints, LuGamepad2, LuGift, LuGlobe, LuGraduationCap, LuGuitar, LuHandshake, LuHeart, LuHeartPulse, LuHouse, LuIceCreamCone, LuKeyRound, LuLanguages, LuLaptop, LuLeaf, LuMapPin, LuMegaphone, LuMessageCircle, LuMoon, LuMountain, LuMusic, LuNewspaper, LuPackage, LuPalette, LuPawPrint, LuPenTool, LuPhone, LuPiggyBank, LuPill, LuPizza, LuPlane, LuPlug, LuPresentation, LuReceipt, LuSalad, LuScissors, LuShieldCheck, LuShirt, LuShoppingBag, LuShoppingCart, LuSmartphone, LuSmile, LuSofa, LuSoup, LuSparkles, LuSprout, LuStar, LuStethoscope, LuStickyNote, LuStore, LuSyringe, LuTarget, LuTent, LuTreePine, LuTrophy, LuTruck, LuUmbrella, LuUsers, LuUtensils, LuVideo, LuWallet, LuWashingMachine, LuWaves, LuWine, LuWrench,
+} from "react-icons/lu";
 
 /* ───────── utils ───────── */
 const AY = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
@@ -231,6 +234,37 @@ const Lights = ({ onClose, onMin, onZoom }) => (
 const ListIcon = ({ color, sm }) => (
   <div className={`appi ${sm ? "sm" : ""}`} style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${color} 75%, #fff), ${color})` }}><LuList size={sm ? 12 : 16} strokeWidth={2.4} /></div>
 );
+/* ── görev ve not ikonları: konuya göre renkli simgeler ── */
+const ICON_GROUPS = [
+  ["İş & Okul", [["is", LuBriefcase, "#0A84FF", "İş"], ["laptop", LuLaptop, "#5E5CE6", "Bilgisayar"], ["sunum", LuPresentation, "#FF9F0A", "Sunum"], ["eposta", LuMail, "#0A84FF", "E-posta"], ["telefon", LuPhone, "#30D158", "Telefon"], ["toplanti", LuUsers, "#5AC8FA", "Toplantı"], ["anlasma", LuHandshake, "#FF9F0A", "Anlaşma"], ["grafik", LuChartLine, "#34C759", "Rapor"], ["hesap", LuCalculator, "#8E8E93", "Hesap"], ["kod", LuCode, "#5E5CE6", "Kod"], ["belge", LuFileText, "#64D2FF", "Belge"], ["duyuru", LuMegaphone, "#FF453A", "Duyuru"], ["okul", LuGraduationCap, "#5856D6", "Okul"], ["kitap", LuBookOpen, "#FF9F0A", "Kitap"], ["dil", LuLanguages, "#32ADE6", "Dil"], ["tasarim", LuPenTool, "#BF5AF2", "Tasarım"]]],
+  ["Ev & Günlük", [["ev", LuHouse, "#FF9F0A", "Ev"], ["koltuk", LuSofa, "#AC8E68", "Salon"], ["camasir", LuWashingMachine, "#64D2FF", "Çamaşır"], ["banyo", LuBath, "#5AC8FA", "Banyo"], ["uyku", LuBed, "#5E5CE6", "Uyku"], ["tamir", LuWrench, "#8E8E93", "Tamir"], ["fatura", LuPlug, "#FFD60A", "Elektrik"], ["anahtar", LuKeyRound, "#FFD60A", "Anahtar"], ["kargo", LuPackage, "#AC8E68", "Kargo"], ["tasima", LuTruck, "#FF9F0A", "Taşıma"], ["magaza", LuStore, "#FF375F", "Mağaza"], ["market", LuShoppingCart, "#30D158", "Market"], ["alisveris", LuShoppingBag, "#FF375F", "Alışveriş"], ["giyim", LuShirt, "#BF5AF2", "Giyim"], ["kuafor", LuScissors, "#FF6482", "Kuaför"]]],
+  ["Sağlık & Spor", [["spor", LuDumbbell, "#FF453A", "Spor"], ["nabiz", LuHeartPulse, "#FF375F", "Sağlık"], ["yuruyus", LuFootprints, "#FF9F0A", "Yürüyüş"], ["bisiklet", LuBike, "#30D158", "Bisiklet"], ["doktor", LuStethoscope, "#64D2FF", "Doktor"], ["ilac", LuPill, "#FF6482", "İlaç"], ["asi", LuSyringe, "#5AC8FA", "Aşı"], ["su", LuDroplet, "#0A84FF", "Su"], ["zihin", LuBrain, "#FF6482", "Zihin"], ["mutlu", LuSmile, "#FFD60A", "Keyif"], ["gece", LuMoon, "#5E5CE6", "Gece"]]],
+  ["Yemek", [["yemek", LuUtensils, "#FF9F0A", "Yemek"], ["kahve", LuCoffee, "#AC8E68", "Kahve"], ["pizza", LuPizza, "#FF6B3D", "Pizza"], ["salata", LuSalad, "#30D158", "Salata"], ["corba", LuSoup, "#FF9F0A", "Çorba"], ["tencere", LuCookingPot, "#8E8E93", "Yemek yap"], ["elma", LuApple, "#FF453A", "Meyve"], ["pasta", LuCake, "#FF6482", "Pasta"], ["dondurma", LuIceCreamCone, "#FF6482", "Tatlı"], ["sarap", LuWine, "#BF5AF2", "Akşam"], ["bira", LuBeer, "#FFD60A", "Buluşma"]]],
+  ["Para", [["cuzdan", LuWallet, "#30D158", "Cüzdan"], ["bozuk", LuCoins, "#FFD60A", "Ödeme"], ["nakit", LuBanknote, "#34C759", "Nakit"], ["kart", LuCreditCard, "#0A84FF", "Kart"], ["birikim", LuPiggyBank, "#FF6482", "Birikim"], ["fis", LuReceipt, "#8E8E93", "Fiş"]]],
+  ["Seyahat & Dışarı", [["ucak", LuPlane, "#0A84FF", "Uçak"], ["araba", LuCar, "#FF453A", "Araba"], ["konum", LuMapPin, "#FF375F", "Konum"], ["dunya", LuGlobe, "#32ADE6", "Seyahat"], ["dag", LuMountain, "#30D158", "Doğa"], ["kamp", LuTent, "#FF9F0A", "Kamp"], ["deniz", LuWaves, "#0A84FF", "Deniz"], ["orman", LuTreePine, "#30D158", "Orman"], ["semsiye", LuUmbrella, "#5E5CE6", "Yağmur"], ["hava", LuCloudSun, "#FFD60A", "Hava"]]],
+  ["Eğlence & Sosyal", [["muzik", LuMusic, "#FF375F", "Müzik"], ["gitar", LuGuitar, "#FF9F0A", "Gitar"], ["film", LuFilm, "#BF5AF2", "Film"], ["oyun", LuGamepad2, "#5E5CE6", "Oyun"], ["foto", LuCamera, "#8E8E93", "Fotoğraf"], ["sanat", LuPalette, "#FF9F0A", "Sanat"], ["hediye", LuGift, "#FF453A", "Hediye"], ["parti", LuPartyPopper, "#FFD60A", "Kutlama"], ["kalp", LuHeart, "#FF375F", "Sevgi"], ["yildiz", LuStar, "#FFD60A", "Önemli"], ["parilti", LuSparkles, "#BF5AF2", "Özel"], ["mesaj", LuMessageCircle, "#30D158", "Mesaj"], ["video", LuVideo, "#FF453A", "Görüntülü"], ["mobil", LuSmartphone, "#8E8E93", "Telefon işi"], ["haber", LuNewspaper, "#8E8E93", "Haber"]]],
+  ["Doğa & Aile", [["yaprak", LuLeaf, "#30D158", "Bitki"], ["filiz", LuSprout, "#34C759", "Bahçe"], ["cicek", LuFlower2, "#FF6482", "Çiçek"], ["pati", LuPawPrint, "#AC8E68", "Evcil"], ["kopek", LuDog, "#AC8E68", "Köpek"], ["kedi", LuCat, "#FF9F0A", "Kedi"], ["kus", LuBird, "#5AC8FA", "Kuş"], ["balik", LuFish, "#0A84FF", "Balık"], ["bebek", LuBaby, "#FF6482", "Bebek"]]],
+  ["Hedef & Zaman", [["hedef", LuTarget, "#FF453A", "Hedef"], ["odul", LuTrophy, "#FFD60A", "Başarı"], ["bayrak", LuFlag, "#FF9F0A", "Kilometre taşı"], ["alev", LuFlame, "#FF6B3D", "Seri"], ["fikir", LuLightbulb, "#FFD60A", "Fikir"], ["guven", LuShieldCheck, "#30D158", "Güvenlik"], ["randevu", LuCalendarCheck, "#0A84FF", "Randevu"], ["saat", LuClock, "#8E8E93", "Süre"], ["isaret", LuBookMarked, "#FF9F0A", "Kaydet"], ["not", LuStickyNote, "#FFD60A", "Not"]]]
+];
+const ICONS = Object.fromEntries(ICON_GROUPS.flatMap(([, a]) => a.map(([k, I, c, l]) => [k, { I, c, l }])));
+const IconTile = ({ k, sm, size }) => {
+  const ic = ICONS[k]; if (!ic) return null; const { I, c } = ic;
+  return <div className={`appi ${sm ? "sm" : ""}`} style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${c} 72%, #fff), ${c})`, ...(size ? { width: size, height: size, borderRadius: size * 0.26 } : null) }}><I size={size ? size * 0.56 : sm ? 12 : 17} strokeWidth={2.2} /></div>;
+};
+const IconGlyph = ({ k, size = 14 }) => { const ic = ICONS[k]; if (!ic) return null; const { I, c } = ic; return <I className="iglyph" size={size} strokeWidth={2.2} style={{ color: c }} />; };
+const TaskIcon = ({ x, color, sm }) => (x?.icon && ICONS[x.icon] ? <IconTile k={x.icon} sm={sm} /> : <ListIcon color={color} sm={sm} />);
+function IconPicker({ value, onPick }) {
+  return (
+    <div className="ipick">
+      <button className={`ipk none ${!value ? "on" : ""}`} onClick={() => onPick(null)} aria-label="İkon yok" title="İkon yok"><LuX size={15} /></button>
+      {ICON_GROUPS.map(([g, a]) => (
+        <div key={g} className="ipg"><small>{g}</small>
+          <div className="ipgrid">{a.map(([k, , , l]) => <button key={k} className={`ipk ${value === k ? "on" : ""}`} onClick={() => onPick(k)} title={l} aria-label={l}><IconTile k={k} size={30} /></button>)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
 const Check = ({ on, color = "var(--acc)", onClick, label }) => (
   <button className={`ck ${on ? "on" : ""}`} style={{ "--cc": color }} onClick={(e) => { e.stopPropagation(); onClick?.(); }} aria-label={label || (on ? "Tamamlanmadı olarak işaretle" : "Tamamla")} aria-pressed={on}>
     <LuCheck size={11} strokeWidth={3.6} />

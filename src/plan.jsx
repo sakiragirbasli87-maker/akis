@@ -7,6 +7,9 @@ import {
   LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
   LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
 } from "react-icons/lu";
+import {
+  LuApple, LuBaby, LuBanknote, LuBath, LuBed, LuBeer, LuBike, LuBird, LuBookMarked, LuBookOpen, LuBrain, LuBriefcase, LuCake, LuCalculator, LuCalendarCheck, LuCamera, LuCar, LuCat, LuChartLine, LuCloudSun, LuCode, LuCoffee, LuCoins, LuCookingPot, LuCreditCard, LuDog, LuDroplet, LuDumbbell, LuFileText, LuFilm, LuFish, LuFlower2, LuFootprints, LuGamepad2, LuGift, LuGlobe, LuGraduationCap, LuGuitar, LuHandshake, LuHeart, LuHeartPulse, LuHouse, LuIceCreamCone, LuKeyRound, LuLanguages, LuLaptop, LuLeaf, LuMapPin, LuMegaphone, LuMessageCircle, LuMoon, LuMountain, LuMusic, LuNewspaper, LuPackage, LuPalette, LuPawPrint, LuPenTool, LuPhone, LuPiggyBank, LuPill, LuPizza, LuPlane, LuPlug, LuPresentation, LuReceipt, LuSalad, LuScissors, LuShieldCheck, LuShirt, LuShoppingBag, LuShoppingCart, LuSmartphone, LuSmile, LuSofa, LuSoup, LuSparkles, LuSprout, LuStar, LuStethoscope, LuStickyNote, LuStore, LuSyringe, LuTarget, LuTent, LuTreePine, LuTrophy, LuTruck, LuUmbrella, LuUsers, LuUtensils, LuVideo, LuWallet, LuWashingMachine, LuWaves, LuWine, LuWrench,
+} from "react-icons/lu";
 
 /* ───────── utils ───────── */
 const AY = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
@@ -231,6 +234,37 @@ const Lights = ({ onClose, onMin, onZoom }) => (
 const ListIcon = ({ color, sm }) => (
   <div className={`appi ${sm ? "sm" : ""}`} style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${color} 75%, #fff), ${color})` }}><LuList size={sm ? 12 : 16} strokeWidth={2.4} /></div>
 );
+/* ── görev ve not ikonları: konuya göre renkli simgeler ── */
+const ICON_GROUPS = [
+  ["İş & Okul", [["is", LuBriefcase, "#0A84FF", "İş"], ["laptop", LuLaptop, "#5E5CE6", "Bilgisayar"], ["sunum", LuPresentation, "#FF9F0A", "Sunum"], ["eposta", LuMail, "#0A84FF", "E-posta"], ["telefon", LuPhone, "#30D158", "Telefon"], ["toplanti", LuUsers, "#5AC8FA", "Toplantı"], ["anlasma", LuHandshake, "#FF9F0A", "Anlaşma"], ["grafik", LuChartLine, "#34C759", "Rapor"], ["hesap", LuCalculator, "#8E8E93", "Hesap"], ["kod", LuCode, "#5E5CE6", "Kod"], ["belge", LuFileText, "#64D2FF", "Belge"], ["duyuru", LuMegaphone, "#FF453A", "Duyuru"], ["okul", LuGraduationCap, "#5856D6", "Okul"], ["kitap", LuBookOpen, "#FF9F0A", "Kitap"], ["dil", LuLanguages, "#32ADE6", "Dil"], ["tasarim", LuPenTool, "#BF5AF2", "Tasarım"]]],
+  ["Ev & Günlük", [["ev", LuHouse, "#FF9F0A", "Ev"], ["koltuk", LuSofa, "#AC8E68", "Salon"], ["camasir", LuWashingMachine, "#64D2FF", "Çamaşır"], ["banyo", LuBath, "#5AC8FA", "Banyo"], ["uyku", LuBed, "#5E5CE6", "Uyku"], ["tamir", LuWrench, "#8E8E93", "Tamir"], ["fatura", LuPlug, "#FFD60A", "Elektrik"], ["anahtar", LuKeyRound, "#FFD60A", "Anahtar"], ["kargo", LuPackage, "#AC8E68", "Kargo"], ["tasima", LuTruck, "#FF9F0A", "Taşıma"], ["magaza", LuStore, "#FF375F", "Mağaza"], ["market", LuShoppingCart, "#30D158", "Market"], ["alisveris", LuShoppingBag, "#FF375F", "Alışveriş"], ["giyim", LuShirt, "#BF5AF2", "Giyim"], ["kuafor", LuScissors, "#FF6482", "Kuaför"]]],
+  ["Sağlık & Spor", [["spor", LuDumbbell, "#FF453A", "Spor"], ["nabiz", LuHeartPulse, "#FF375F", "Sağlık"], ["yuruyus", LuFootprints, "#FF9F0A", "Yürüyüş"], ["bisiklet", LuBike, "#30D158", "Bisiklet"], ["doktor", LuStethoscope, "#64D2FF", "Doktor"], ["ilac", LuPill, "#FF6482", "İlaç"], ["asi", LuSyringe, "#5AC8FA", "Aşı"], ["su", LuDroplet, "#0A84FF", "Su"], ["zihin", LuBrain, "#FF6482", "Zihin"], ["mutlu", LuSmile, "#FFD60A", "Keyif"], ["gece", LuMoon, "#5E5CE6", "Gece"]]],
+  ["Yemek", [["yemek", LuUtensils, "#FF9F0A", "Yemek"], ["kahve", LuCoffee, "#AC8E68", "Kahve"], ["pizza", LuPizza, "#FF6B3D", "Pizza"], ["salata", LuSalad, "#30D158", "Salata"], ["corba", LuSoup, "#FF9F0A", "Çorba"], ["tencere", LuCookingPot, "#8E8E93", "Yemek yap"], ["elma", LuApple, "#FF453A", "Meyve"], ["pasta", LuCake, "#FF6482", "Pasta"], ["dondurma", LuIceCreamCone, "#FF6482", "Tatlı"], ["sarap", LuWine, "#BF5AF2", "Akşam"], ["bira", LuBeer, "#FFD60A", "Buluşma"]]],
+  ["Para", [["cuzdan", LuWallet, "#30D158", "Cüzdan"], ["bozuk", LuCoins, "#FFD60A", "Ödeme"], ["nakit", LuBanknote, "#34C759", "Nakit"], ["kart", LuCreditCard, "#0A84FF", "Kart"], ["birikim", LuPiggyBank, "#FF6482", "Birikim"], ["fis", LuReceipt, "#8E8E93", "Fiş"]]],
+  ["Seyahat & Dışarı", [["ucak", LuPlane, "#0A84FF", "Uçak"], ["araba", LuCar, "#FF453A", "Araba"], ["konum", LuMapPin, "#FF375F", "Konum"], ["dunya", LuGlobe, "#32ADE6", "Seyahat"], ["dag", LuMountain, "#30D158", "Doğa"], ["kamp", LuTent, "#FF9F0A", "Kamp"], ["deniz", LuWaves, "#0A84FF", "Deniz"], ["orman", LuTreePine, "#30D158", "Orman"], ["semsiye", LuUmbrella, "#5E5CE6", "Yağmur"], ["hava", LuCloudSun, "#FFD60A", "Hava"]]],
+  ["Eğlence & Sosyal", [["muzik", LuMusic, "#FF375F", "Müzik"], ["gitar", LuGuitar, "#FF9F0A", "Gitar"], ["film", LuFilm, "#BF5AF2", "Film"], ["oyun", LuGamepad2, "#5E5CE6", "Oyun"], ["foto", LuCamera, "#8E8E93", "Fotoğraf"], ["sanat", LuPalette, "#FF9F0A", "Sanat"], ["hediye", LuGift, "#FF453A", "Hediye"], ["parti", LuPartyPopper, "#FFD60A", "Kutlama"], ["kalp", LuHeart, "#FF375F", "Sevgi"], ["yildiz", LuStar, "#FFD60A", "Önemli"], ["parilti", LuSparkles, "#BF5AF2", "Özel"], ["mesaj", LuMessageCircle, "#30D158", "Mesaj"], ["video", LuVideo, "#FF453A", "Görüntülü"], ["mobil", LuSmartphone, "#8E8E93", "Telefon işi"], ["haber", LuNewspaper, "#8E8E93", "Haber"]]],
+  ["Doğa & Aile", [["yaprak", LuLeaf, "#30D158", "Bitki"], ["filiz", LuSprout, "#34C759", "Bahçe"], ["cicek", LuFlower2, "#FF6482", "Çiçek"], ["pati", LuPawPrint, "#AC8E68", "Evcil"], ["kopek", LuDog, "#AC8E68", "Köpek"], ["kedi", LuCat, "#FF9F0A", "Kedi"], ["kus", LuBird, "#5AC8FA", "Kuş"], ["balik", LuFish, "#0A84FF", "Balık"], ["bebek", LuBaby, "#FF6482", "Bebek"]]],
+  ["Hedef & Zaman", [["hedef", LuTarget, "#FF453A", "Hedef"], ["odul", LuTrophy, "#FFD60A", "Başarı"], ["bayrak", LuFlag, "#FF9F0A", "Kilometre taşı"], ["alev", LuFlame, "#FF6B3D", "Seri"], ["fikir", LuLightbulb, "#FFD60A", "Fikir"], ["guven", LuShieldCheck, "#30D158", "Güvenlik"], ["randevu", LuCalendarCheck, "#0A84FF", "Randevu"], ["saat", LuClock, "#8E8E93", "Süre"], ["isaret", LuBookMarked, "#FF9F0A", "Kaydet"], ["not", LuStickyNote, "#FFD60A", "Not"]]]
+];
+const ICONS = Object.fromEntries(ICON_GROUPS.flatMap(([, a]) => a.map(([k, I, c, l]) => [k, { I, c, l }])));
+const IconTile = ({ k, sm, size }) => {
+  const ic = ICONS[k]; if (!ic) return null; const { I, c } = ic;
+  return <div className={`appi ${sm ? "sm" : ""}`} style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${c} 72%, #fff), ${c})`, ...(size ? { width: size, height: size, borderRadius: size * 0.26 } : null) }}><I size={size ? size * 0.56 : sm ? 12 : 17} strokeWidth={2.2} /></div>;
+};
+const IconGlyph = ({ k, size = 14 }) => { const ic = ICONS[k]; if (!ic) return null; const { I, c } = ic; return <I className="iglyph" size={size} strokeWidth={2.2} style={{ color: c }} />; };
+const TaskIcon = ({ x, color, sm }) => (x?.icon && ICONS[x.icon] ? <IconTile k={x.icon} sm={sm} /> : <ListIcon color={color} sm={sm} />);
+function IconPicker({ value, onPick }) {
+  return (
+    <div className="ipick">
+      <button className={`ipk none ${!value ? "on" : ""}`} onClick={() => onPick(null)} aria-label="İkon yok" title="İkon yok"><LuX size={15} /></button>
+      {ICON_GROUPS.map(([g, a]) => (
+        <div key={g} className="ipg"><small>{g}</small>
+          <div className="ipgrid">{a.map(([k, , , l]) => <button key={k} className={`ipk ${value === k ? "on" : ""}`} onClick={() => onPick(k)} title={l} aria-label={l}><IconTile k={k} size={30} /></button>)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
 const Check = ({ on, color = "var(--acc)", onClick, label }) => (
   <button className={`ck ${on ? "on" : ""}`} style={{ "--cc": color }} onClick={(e) => { e.stopPropagation(); onClick?.(); }} aria-label={label || (on ? "Tamamlanmadı olarak işaretle" : "Tamamla")} aria-pressed={on}>
     <LuCheck size={11} strokeWidth={3.6} />
@@ -930,7 +964,7 @@ function DayFlow({ tasks, lists, act, go }) {
 function TaskPop({ x, L, st, left, act, close }) {
   return (
     <div className="pop" style={{ left }}>
-      <div className="pop-h"><ListIcon color={L[x.list]?.color || "#8E8E93"} sm /><b>{x.title}</b><span className="stl" style={{ color: ST_COLOR[st] }}>{ST_LABEL[st]}</span></div>
+      <div className="pop-h"><TaskIcon x={x} color={L[x.list]?.color || "#8E8E93"} sm /><b>{x.title}</b><span className="stl" style={{ color: ST_COLOR[st] }}>{ST_LABEL[st]}</span></div>
       <div className="pop-g">
         <span>Zaman</span><b>{x.date ? dayLabel(x.date, true) : "Tarihsiz"}{x.time ? ` · ${x.time}–${mhm(hm(x.time) + x.dur)}` : ""}</b>
         <span>Liste</span><b>{L[x.list]?.name}</b>
@@ -948,7 +982,7 @@ function TaskPop({ x, L, st, left, act, close }) {
 }
 const REPEAT_L = { none: "Yok", daily: "Her gün", weekdays: "Hafta içi", weekly: "Her hafta" };
 
-function UpNext({ tasks, lists, act }) {
+function UpNext({ tasks, lists, act, planCard }) {
   useNow(15000);
   const t = today(), nm = nowMin();
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
@@ -962,7 +996,7 @@ function UpNext({ tasks, lists, act }) {
         const sub = st === "r" ? `Şimdi · ${relMin(s + x.dur - nm)} kaldı` : until != null ? `${relMin(until)} sonra` : `${dayLabel(x.date, true)} · ${x.time}`;
         return (
           <div key={x.id} className={`box rc rise ${st === "r" ? "busy" : ""}`} style={dly(0.85 + i * 0.08)}>
-            <div className="rc-h"><ListIcon color={L[x.list]?.color || "#8E8E93"} /><div style={{ minWidth: 0 }}><b>{x.title}</b><small>{x.time}–{mhm(s + x.dur)} · {L[x.list]?.name}</small></div></div>
+            <div className="rc-h"><TaskIcon x={x} color={L[x.list]?.color || "#8E8E93"} /><div style={{ minWidth: 0 }}><b>{x.title}</b><small>{x.time}–{mhm(s + x.dur)} · {L[x.list]?.name}</small></div></div>
             {st === "r" ? <div className="prog thin"><span style={{ width: `${Math.min(100, ((nm - s) / x.dur) * 100)}%` }} /></div>
               : <div className={`prog thin wait ${until != null && until <= 30 ? "soon" : ""}`} title="Başlamasına kalan süre"><span style={{ width: `${until == null ? 0 : Math.max(4, Math.min(100, (1 - until / 240) * 100))}%` }} /></div>}
             <div className="rc-f">
@@ -972,7 +1006,7 @@ function UpNext({ tasks, lists, act }) {
           </div>
         );
       })}
-      {!up.length && (
+      {!up.length && planCard && (
         <div className="box rc rise done-card" style={dly(0.85)}>
           <div className="rc-h"><div className="appi" style={{ background: "linear-gradient(160deg,#4cd964,#22a447)" }}><LuPartyPopper size={16} strokeWidth={2.2} /></div><div><b>Sırada bir şey yok</b><small>Yaklaşan saatli plan kalmadı</small></div></div>
           <div className="rc-f"><span /><button className="btn pri" onClick={() => act.create({ date: today() })}><LuPlus size={12} />Plan Ekle</button></div>
@@ -1071,7 +1105,7 @@ function TRow({ x, i, base, selected, q, L, st, act, onPointerSel, onCtx }) {
       {...h} onClick={(e) => { if (dx) return; isTouch() ? act.edit(x.id) : onPointerSel(e, x.id); }} onDoubleClick={() => act.edit(x.id)}
       onContextMenu={(e) => { e.preventDefault(); onCtx(e, x); }}>
       <td className="firstc"><span className="swok"><LuCheck size={15} strokeWidth={3} />{x.done ? "Geri Al" : "Tamamla"}</span>
-        <div className="nm"><Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} /><span className="nmt"><Hl text={x.title} q={q} /></span><Prio n={x.prio} />{x.repeat !== "none" && <LuRepeat size={11} className="rep" />}</div>
+        <div className="nm"><Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} /><span className="nmt">{x.icon && <IconGlyph k={x.icon} />}<Hl text={x.title} q={q} /></span><Prio n={x.prio} />{x.repeat !== "none" && <LuRepeat size={11} className="rep" />}</div>
       </td>
       <td className="col-hide"><span className="lchip"><span className="dot" style={{ background: L[x.list]?.color }} />{L[x.list]?.name}</span></td>
       <td className={`lastc ${st === "m" ? "late" : ""}`}>{x.date ? `${dayLabel(x.date, true)}${x.time ? " " + x.time : ""}` : "—"}<span className="swdel"><LuTrash2 size={15} />Sil</span></td>
@@ -1290,7 +1324,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   );
 }
 
-function TodayPage({ tasks, lists, act, go, counts, openDay }) {
+function TodayPage({ tasks, lists, act, go, counts, openDay, prefs }) {
   const t = today(), d = pd(t);
   return (
     <>
@@ -1299,7 +1333,7 @@ function TodayPage({ tasks, lists, act, go, counts, openDay }) {
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
       <div className="row1">
         <DayFlow tasks={tasks} lists={lists} act={act} go={go} />
-        <UpNext tasks={tasks} lists={lists} act={act} />
+        <UpNext tasks={tasks} lists={lists} act={act} planCard={!!prefs?.planCard} />
       </div>
       <TaskTable tasks={tasks} lists={lists} act={act} />
     </>
@@ -1481,7 +1515,7 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
                 <div key={x.id} className={`ev ${x.done ? "isdone" : ""} ${dg?.moved ? "dragging" : ""} ${st === "r" ? "now" : ""} ${x.seed ? "" : "fresh"}`}
                   style={{ top: (min / 60) * HOUR_H + 1, height: Math.max(18, (du / 60) * HOUR_H - 2), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 5px)`, "--lc": lc }}
                   onPointerDown={(e) => down(e, x, "move")} onDoubleClick={() => act.edit(x.id)} onClick={(e) => e.stopPropagation()}>
-                  <b>{x.title}</b>
+                  <b>{x.icon && <IconGlyph k={x.icon} size={12} />}{x.title}</b>
                   {du >= 40 && <small>{mhm(min)}–{mhm(min + du)}</small>}
                   {dg?.moved && <em className="evtime">{mhm(min)}</em>}
                   <span className="rz" onPointerDown={(e) => down(e, x, "resize")} />
@@ -1544,7 +1578,7 @@ function ListRow({ x, L, act }) {
       <span className="swok"><LuCheck size={15} strokeWidth={3} /></span>
       <Check on={x.done || leaving} color={L[x.list]?.color} onClick={tog} />
       <div className="lr-m">
-        <div className="lr-t">{x.title}<Prio n={x.prio} /></div>
+        <div className="lr-t">{x.icon && <IconGlyph k={x.icon} />}{x.title}<Prio n={x.prio} /></div>
         <div className="lr-s">
           {x.date && <span className={st === "m" ? "late" : ""}>{dayLabel(x.date, true)}{x.time ? ` ${x.time}` : ""}</span>}
           {x.repeat !== "none" && <span><LuRepeat size={10} /> {REPEAT_L[x.repeat]}</span>}
@@ -1652,7 +1686,10 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay }) {
   const tRef = useRef();
   useEffect(() => { setVal(notes[d] || ""); setSaved(true); }, [d]);
   const change = (v) => { setVal(v); setSaved(false); clearTimeout(tRef.current); tRef.current = setTimeout(() => { setNotes((n) => { const m = { ...n }; if (v.trim()) m[d] = v; else delete m[d]; return m; }); setSaved(true); }, 500); };
-  const days = Array.from(new Set([today(), ...Object.keys(notes)])).sort().reverse();
+  const days = Array.from(new Set([today(), ...Object.keys(notes).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))])).sort().reverse();
+  const [ipOpen, setIpOpen] = useState(false);
+  const icon = notes["icon:" + d];
+  const setIcon = (k) => { setNotes((n) => { const m = { ...n }; if (k) m["icon:" + d] = k; else delete m["icon:" + d]; return m; }); setIpOpen(false); };
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
   const dayTasks = tasks.filter((x) => x.date === d).sort(sortTasks);
   const words = val.trim() ? val.trim().split(/\s+/).length : 0;
@@ -1665,13 +1702,14 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay }) {
           <label className="ndate"><LuCalendarDays size={14} /><input type="date" value={d} onChange={(e) => e.target.value && setNoteDay(e.target.value)} /></label>
           {days.map((k) => (
             <button key={k} className={`nli ${k === d ? "on" : ""}`} onClick={() => setNoteDay(k)}>
-              <b>{dayLabel(k)}</b><small>{(k === d ? val : notes[k] || "").split("\n")[0].slice(0, 60) || "Boş not"}</small>
+              <b>{notes["icon:" + k] && <IconGlyph k={notes["icon:" + k]} size={13} />}{dayLabel(k)}</b><small>{(k === d ? val : notes[k] || "").split("\n")[0].slice(0, 60) || "Boş not"}</small>
             </button>
           ))}
         </div>
         <div className="box neditor rise" style={dly(0.15)}>
-          <div className="ne-h"><b>{dayLabel(d)}</b>{HOL[d] && <span className="stl" style={{ color: "var(--red)" }}>{HOL[d]}</span>}<span className={`saved ${saved ? "on" : ""}`}>{saved ? <><LuCheck size={11} /> Kaydedildi</> : "Yazılıyor…"}</span></div>
-          {dayTasks.length > 0 && <div className="ne-tasks">{dayTasks.map((x) => <span key={x.id} className={`chip ${x.done ? "isdone" : ""}`}><span className="dot" style={{ background: L[x.list]?.color }} />{x.time && `${x.time} `}{x.title}</span>)}</div>}
+          <div className="ne-h"><button className={`ne-ic ${icon ? "set" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-label="Nota ikon seç" title="İkon seç">{icon ? <IconTile k={icon} size={26} /> : <LuPlus size={14} />}</button><b>{dayLabel(d)}</b>{HOL[d] && <span className="stl" style={{ color: "var(--red)" }}>{HOL[d]}</span>}<span className={`saved ${saved ? "on" : ""}`}>{saved ? <><LuCheck size={11} /> Kaydedildi</> : "Yazılıyor…"}</span></div>
+          {ipOpen && <div className="ne-ip"><IconPicker value={icon} onPick={setIcon} /></div>}
+          {dayTasks.length > 0 && <div className="ne-tasks">{dayTasks.map((x) => <span key={x.id} className={`chip ${x.done ? "isdone" : ""}`}>{x.icon ? <IconGlyph k={x.icon} size={12} /> : <span className="dot" style={{ background: L[x.list]?.color }} />}{x.time && `${x.time} `}{x.title}</span>)}</div>}
           <textarea value={val} onChange={(e) => change(e.target.value)} placeholder="Bugün neler oldu? Aklındakileri yaz…" />
           <div className="ne-f">{words} kelime</div>
         </div>
@@ -1744,6 +1782,7 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
         <div className="fr"><div className="l">Kenar çubuğu rengi<small>Soldaki menü</small></div><div className="seg">{[["tint", "Renkli"], ["black", "Siyah"]].map(([k, l]) => <button key={k} className={(prefs.sideTone || "tint") === k ? "on" : ""} onClick={() => set("sideTone", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Ana alan rengi<small>Sağdaki içerik alanı</small></div><div className="seg">{[["black", "Siyah"], ["tint", "Renkli"]].map(([k, l]) => <button key={k} className={(prefs.mainTone || "black") === k ? "on" : ""} onClick={() => set("mainTone", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Açılış animasyonu<small>Pencere açılırken bloklar sırayla gelir</small></div><button className={`sw ${prefs.motion ? "on" : ""}`} aria-pressed={prefs.motion} onClick={() => set("motion", !prefs.motion)} /></div>
+        <div className="fr"><div className="l">“Plan Ekle” kartı<small>Bugün sayfasında yaklaşan plan kalmayınca “Sırada bir şey yok · Plan Ekle” kartını göster</small></div><button className={`sw ${prefs.planCard ? "on" : ""}`} aria-label="Plan Ekle kartı" aria-pressed={!!prefs.planCard} onClick={() => set("planCard", !prefs.planCard)} /></div>
       </div>
       <h2 className="rise" style={dly(0.12)}>Hatırlatmalar</h2>
       <div className="box form rise" style={dly(0.14)}>
@@ -1772,12 +1811,13 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
   const ok = f.title.trim().length > 0;
   const save = () => ok && onSave({ ...f, title: f.title.trim() });
   const lc = lists.find((l) => l.id === f.list)?.color;
+  const [ipOpen, setIpOpen] = useState(false);
   return (
     <>
       <div className="sheet-scrim" onMouseDown={close} />
       <div className="sheet wide" role="dialog" onKeyDown={(e) => { if (e.key === "Escape") close(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save(); }}>
         <div className="sheet-b">
-          <h3><ListIcon color={lc || "#8E8E93"} />{editing ? "Planı Düzenle" : "Yeni Plan"}</h3>
+          <h3><TaskIcon x={f} color={lc || "#8E8E93"} />{editing ? "Planı Düzenle" : "Yeni Plan"}</h3>
           <p>{editing ? "Değişiklikler kaydedince uygulanır." : "Görev ya da saatli etkinlik ekle."}</p>
           <div className="fld"><label>Başlık:</label><input autoFocus value={f.title} onChange={(e) => set("title", e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Ne yapılacak?" /></div>
           <div className="fld"><label>Tarih:</label>
@@ -1789,6 +1829,15 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
               <button className={`sw ${f.time ? "on" : ""}`} aria-label="Saatli" aria-pressed={!!f.time} onClick={() => set("time", f.time ? null : (f.date === today() ? mhm(Math.min(23 * 60, Math.ceil((nowMin() + 1) / 30) * 30)) : "09:00"))} />
               {f.time ? <><TimeWheel value={f.time} onChange={(v) => set("time", v)} />
                 <select value={f.dur} onChange={(e) => set("dur", +e.target.value)}>{[15, 30, 45, 60, 90, 120, 180].map((m) => <option key={m} value={m}>{relMin(m)}</option>)}</select></> : <small style={{ color: "var(--tx2)" }}>Tüm gün</small>}
+            </div>
+          </div>
+          <div className="fld top"><label>İkon:</label>
+            <div className="ifield">
+              <button className={`ichoose ${ipOpen ? "open" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-expanded={ipOpen}>
+                {f.icon && ICONS[f.icon] ? <><IconTile k={f.icon} size={22} /><span>{ICONS[f.icon].l}</span></> : <><span className="inone"><LuPlus size={13} /></span><span>İkon seç</span></>}
+                <LuChevronDown size={13} className="ich-c" />
+              </button>
+              {ipOpen && <IconPicker value={f.icon} onPick={(k) => { set("icon", k); setIpOpen(false); }} />}
             </div>
           </div>
           <div className="fld"><label>Liste:</label><div className="lpick">{lists.map((l) => <button key={l.id} className={f.list === l.id ? "on" : ""} style={{ "--lc": l.color }} onClick={() => set("list", l.id)}><span className="dot" style={{ background: l.color }} />{l.name}</button>)}</div></div>
@@ -2045,7 +2094,7 @@ function App() {
   const act = {
     defDur: prefs.dur || 30,
     add: (p) => {
-      const x = { id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || st.current.prefs.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", note: p.note || "", done: false, doneAt: null };
+      const x = { ...(p.icon ? { icon: p.icon } : {}), id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || st.current.prefs.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", note: p.note || "", done: false, doneAt: null };
       setTasks((ts) => [...ts, x]);
       notify(`Eklendi: ${x.title}`, { label: "Düzenle", run: () => setSheet({ ...x }) }, "ok", x.date ? `${dayLabel(x.date, true)}${x.time ? " · " + x.time : ""}` : "Tarihsiz");
     },
@@ -2225,7 +2274,7 @@ function App() {
   const lights = <Lights onClose={() => setMin(true)} onMin={() => setMin(true)} onZoom={() => setZoom((z) => !z)} />;
   const openDay = (d) => { setFocus(d); setCalMode("hafta"); go("takvim"); };
   const page = {
-    bugun: <TodayPage tasks={tasks} lists={lists} act={act} go={go} counts={counts} openDay={openDay} />,
+    bugun: <TodayPage tasks={tasks} lists={lists} act={act} go={go} counts={counts} openDay={openDay} prefs={prefs} />,
     takvim: <CalendarPage tasks={tasks} lists={lists} act={act} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
     gorevler: <TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
     aliskanliklar: <HabitsPage habits={habits} setHabits={setHabits} notify={notify} />,
