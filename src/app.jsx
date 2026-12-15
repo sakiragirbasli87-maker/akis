@@ -408,7 +408,7 @@ function App() {
       {meMenu && acct.user && (
         <>
           <div className="spot-scrim" style={{ zIndex: 119 }} onMouseDown={() => setMeMenu(null)} />
-          <MenuList cls="ctx" style={meMenu} close={() => setMeMenu(null)} items={[
+          <MenuList cls="ctx mectx" style={meMenu} close={() => setMeMenu(null)} items={[
             { label: acct.user.email || acct.user.name, disabled: true },
             { sep: true },
             { label: "Hesap Ayarları…", run: acct.settings },

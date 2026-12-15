@@ -1151,3 +1151,7 @@ html,body{background:#000}
   .list-h h1{white-space:nowrap;font-size:24px}
   .list-h .big-n{font-size:26px}
 }
+/* hesap menüsü: koyu temada düz siyah panel, ince kenar */
+.theme-dark .ctx.mectx{background:#000;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 14px 36px rgba(0,0,0,.7)}
+.theme-dark .ctx.mectx hr{border-top-color:rgba(255,255,255,.12)}
+@media (max-width:860px){.ctx.mectx{padding:6px;border-radius:14px;min-width:220px}.ctx.mectx button{height:40px;padding:0 14px;border-radius:9px}.ctx.mectx hr{margin:4px 8px}}
