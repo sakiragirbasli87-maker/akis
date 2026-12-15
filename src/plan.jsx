@@ -803,13 +803,14 @@ function InstallCard({ pwa, compact }) {
 }
 
 /* mobile bottom tab bar */
-const TABS_M = [["bugun", "Bugün", LuSun], ["takvim", "Takvim", LuCalendar], ["gorevler", "Görevler", LuListTodo], ["aliskanliklar", "Alışkanlık", LuFlame], ["notlar", "Notlar", LuNotebookPen]];
+// her sekmenin kendi tonu (Apple sistem renkleri): sabah güneşi, takvim, görevler, alev, defter
+const TABS_M = [["bugun", "Bugün", LuSun, "#FF9F0A"], ["takvim", "Takvim", LuCalendar, "#5E5CE6"], ["gorevler", "Görevler", LuListTodo, "#0A84FF"], ["aliskanliklar", "Alışkanlık", LuFlame, "#FF375F"], ["notlar", "Notlar", LuNotebookPen, "#30D158"]];
 function TabBar({ view, go, badge }) {
   return (
     <nav className="tabbar" aria-label="Sekmeler">
-      {TABS_M.map(([k, l, I]) => (
-        <button key={k} className={view === k ? "on" : ""} onClick={() => { if (view !== k) { navigator.vibrate?.(5); go(k); } }} aria-current={view === k ? "page" : undefined}>
-          <span className="ti"><I size={21} strokeWidth={view === k ? 2.3 : 1.8} />{k === "bugun" && badge > 0 && <em>{badge}</em>}</span>
+      {TABS_M.map(([k, l, I, c]) => (
+        <button key={k} className={view === k ? "on" : ""} style={{ "--tc": c }} onClick={() => { if (view !== k) { navigator.vibrate?.(5); go(k); } }} aria-current={view === k ? "page" : undefined}>
+          <span className="ti"><I size={21} strokeWidth={view === k ? 2.2 : 1.9} shapeRendering="geometricPrecision" />{k === "bugun" && badge > 0 && <em>{badge}</em>}</span>
           <span className="tl">{l}</span>
         </button>
       ))}

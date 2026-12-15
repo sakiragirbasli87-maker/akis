@@ -1015,3 +1015,16 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
   .acct-btn.guest{padding:0 12px 0 2px;box-shadow:inset 0 0 0 .5px var(--sep);background:transparent}
   .acct-btn.warn::after{left:26px;top:1px}
 }
+
+/* alt sekme çubuğu: her sekmenin kendi tonu; pasifte yumuşak, aktifte renkli kapsül */
+@media (max-width:860px){
+  .tabbar button{color:color-mix(in srgb,var(--tc) 22%,var(--tx2));transition:color .25s}
+  .tabbar .ti{width:52px;height:30px;border-radius:15px;transition:background .25s,transform .3s cubic-bezier(.3,1.8,.5,1)}
+  .tabbar .ti svg{color:color-mix(in srgb,var(--tc) 78%,var(--tx2));transition:color .25s;transform:translateZ(0)}
+  .tabbar button.on{color:var(--tc)}
+  .tabbar button.on .ti{background:color-mix(in srgb,var(--tc) 17%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--tc) 30%,transparent)}
+  .tabbar button.on .ti svg{color:var(--tc)}
+  .tabbar .tl{font-weight:550;letter-spacing:-.005em}
+  .tabbar button.on .tl{font-weight:650}
+  .tabbar .ti em{top:-4px;left:calc(50% + 7px);box-shadow:0 0 0 2px var(--toolbar)}
+}
