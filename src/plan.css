@@ -1362,3 +1362,31 @@ html,body{background:#000}
 .runs.feed .sq .ring{left:-50%;top:-50%;width:200%;height:200%}
 .runs.feed .nowmark{height:calc(var(--sq,17px) + 8px)}
 .runs.feed .sq-in svg{width:45%;height:45%}
+
+/* ══ akış kareleri · stil C: ikon + duruma göre rozet ══
+   bitti: liste renginde dolu, beyaz ikon, sağ altta yeşil tik · gecikti: turuncu kenar ve ünlem
+   şimdi: yeşil parlayan halka · sırada: koyu kare, liste renginde ikon ve ince kenar */
+.runs.feed .sq.v2{overflow:visible;box-shadow:none;background:none}
+.runs.feed .sq.v2 .sq-in{inset:0;border-radius:calc(var(--sq) * .27);display:grid;place-items:center;
+  background:color-mix(in srgb,var(--tx) 7%,var(--content))!important;color:var(--lc,var(--tx2));
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--lc,var(--tx3)) 42%,transparent)!important;transition:background .25s,box-shadow .25s}
+.runs.feed .sq.v2 .sq-in svg{width:52%;height:52%;color:inherit!important;stroke:currentColor!important}
+.runs.feed .sq.v2 .sqt{font-size:calc(var(--sq) * .27);font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:inherit}
+.runs.feed .sq.v2 .sqt.big{font-size:calc(var(--sq) * .42)}
+.runs.feed .sq.v2.d .sq-in{background:var(--lc,var(--acc))!important;color:#fff;box-shadow:none!important}
+.runs.feed .sq.v2.m .sq-in{color:var(--orange);box-shadow:inset 0 0 0 2px var(--orange)!important}
+.runs.feed .sq.v2.r .sq-in,.runs.feed .sq.v2.cur:not(.d):not(.m) .sq-in{color:var(--green);
+  box-shadow:0 0 0 2px var(--green),0 0 14px color-mix(in srgb,var(--green) 45%,transparent)!important;animation:sqGlow 2.4s ease-in-out infinite}
+@keyframes sqGlow{50%{box-shadow:0 0 0 2px var(--green),0 0 22px color-mix(in srgb,var(--green) 65%,transparent)}}
+.runs.feed .sq.v2.other:not(.d) .sq-in{opacity:.55}
+.runs.feed .sq.v2.hot .sq-in{transform:translateY(-2px);background:color-mix(in srgb,var(--lc,var(--acc)) 22%,var(--content))!important}
+.runs.feed .sq.v2.d.hot .sq-in{background:var(--lc,var(--acc))!important;filter:brightness(1.12)}
+.runs.feed .sq.v2::before,.runs.feed .sq.v2::after,.runs.feed .sq.v2 .ring{display:none}
+.sqb{position:absolute;z-index:2;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;line-height:1;
+  box-shadow:0 0 0 2px var(--content);pointer-events:none}
+.sqb.ok{right:-4px;bottom:-4px;background:var(--green);color:#fff}
+.sqb.late{right:-4px;top:-4px;background:var(--orange);color:#1c1c1f}
+.sqb.urg{left:-4px;top:-4px;background:#2a1410;color:#ff6a2b}
+.sqb.urg svg{width:11px;height:11px}
+.nomotion .runs.feed .sq.v2 .sq-in{animation:none}
+@media (prefers-reduced-motion:reduce){.runs.feed .sq.v2 .sq-in{animation:none}}
