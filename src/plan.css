@@ -1427,3 +1427,4 @@ html,body{background:#000}
   .ai-x{order:1}
   .ai-f .btn{height:40px;padding:0 18px;font-size:15px}
 }
+.ai-det{display:block;margin-top:8px;font:11px/1.35 ui-monospace,Menlo,monospace;color:var(--tx3);word-break:break-word;user-select:text;-webkit-user-select:text}

@@ -89,7 +89,7 @@ function aiLoad() {
   return (aiP ??= (async () => {
     const [{ app }, ai] = await Promise.all([fbLoad(), fbImport(FB_SDK + "firebase-ai.js")]);
     return { ai, inst: ai.getAI(app, { backend: new ai.GoogleAIBackend() }) };
-  })().catch((e) => { aiP = null; throw e; }));
+  })().catch((e) => { aiP = null; throw Object.assign(Error("Gemini modülü yüklenemedi."), { user: true, detail: String(e?.message || e).slice(0, 300) }); }));
 }
 const aiErr = (e) => {
   const m = String(e?.message || e || "");
@@ -137,7 +137,7 @@ Metin: """${String(text).slice(0, 800)}"""`;
         return Array.isArray(j?.kayitlar) ? j.kayitlar : Array.isArray(j) ? j : [];
       } catch (e) { lastErr = e; if (/quota|429|network|Failed to fetch|timeout/i.test(String(e?.message || e))) break; }
     }
-    throw Object.assign(Error(aiErr(lastErr)), { user: true, cause: lastErr });
+    throw Object.assign(Error(aiErr(lastErr)), { user: true, cause: lastErr, detail: String(lastErr?.code || "") + " " + String(lastErr?.message || lastErr || "").slice(0, 300) });
   },
 };
 

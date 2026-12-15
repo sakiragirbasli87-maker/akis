@@ -394,7 +394,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
           dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio: Math.max(0, Math.min(3, +r.oncelik || 0)), icon: ICONS[r.ikon] ? r.ikon : null };
       }).filter((x) => x.title);
       setAi(items.length ? { items } : { err: "Bu metinden bir görev ya da not çıkarılamadı." });
-    } catch (e) { setAi({ err: e.user ? e.message : "Gemini şu an yanıt vermedi." }); }
+    } catch (e) { console.warn("[Akış AI]", e?.cause || e); setAi({ err: e.user ? e.message : "Gemini şu an yanıt vermedi.", detail: e.detail || String(e?.message || e) }); }
   };
   const aiAdd = () => {
     const sel = (ai?.items || []).filter((x) => x.on);
@@ -498,7 +498,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
         <div className="tsheet-bg ai-bg" onClick={(e) => { if (e.target === e.currentTarget) setAi(null); }}>
           <div className="aisheet" role="dialog" aria-label="Gemini önerileri">
             <div className="ai-h"><span className="ai-badge"><LuSparkles size={14} /></span><div><b>{ai.err ? "Düzenlenemedi" : `${ai.items.length} kayıt önerildi`}</b><small>“{v.trim().slice(0, 80)}{v.trim().length > 80 ? "…" : ""}”</small></div></div>
-            {ai.err && <p className="ai-err">{ai.err}<br /><span>Metni yine de normal şekilde ekleyebilirsin.</span></p>}
+            {ai.err && <p className="ai-err">{ai.err}<br /><span>Metni yine de normal şekilde ekleyebilirsin.</span>{ai.detail && <code className="ai-det">{ai.detail}</code>}</p>}
             {ai.items && <div className="ai-list">{ai.items.map((x) => (
               <div key={x.k} className={`ai-row ${x.on ? "" : "off"}`}>
                 <div className="seg sm ai-kind">{[["gorev", "Görev"], ["not", "Not"]].map(([t, l]) => <button key={t} className={x.tur === t ? "on" : ""} onClick={() => aiSet(x.k, { tur: t })}>{l}</button>)}</div>
