@@ -126,6 +126,7 @@ function App() {
   const [spot, setSpot] = useState(false);
   const [meMenu, setMeMenu] = useState(null);
   const [sq, setSq] = useState(""), [sInline, setSInline] = useState(false);
+  const sRef = useRef(null);
   const [sheet, setSheet] = useState(null);
   const [note, setNote] = useState(null);
   const [settled, setSettled] = useState(false);
@@ -375,8 +376,9 @@ function App() {
             <button className="tb hide-narrow" onClick={() => setSide((s) => !s)} aria-label="Kenar çubuğu"><LuPanelLeft size={16} /></button>
             <button className={`tb ${hist.i === 0 ? "hide-narrow" : ""}`} onClick={back} disabled={hist.i === 0} aria-label="Geri"><LuChevronLeft size={18} /></button>
             <button className="tb hide-narrow" onClick={fwd} disabled={hist.i >= hist.list.length - 1} aria-label="İleri"><LuChevronRight size={18} /></button>
-            <label className="tsearch-in only-narrow"><LuSearch size={15} />
-              <input type="search" enterKeyHint="search" autoComplete="off" value={sq} placeholder="Ara / ekle" aria-label="Ara ya da ekle"
+            {!(spot && sInline) && !sq && <button className="tsearch-ic only-narrow" aria-label="Ara ya da ekle" onClick={() => { setSInline(true); setSpot(true); setTimeout(() => sRef.current?.focus(), 0); }}><LuSearch size={18} strokeWidth={2.2} /></button>}
+            <label className={`tsearch-in only-narrow ${(spot && sInline) || sq ? "open" : ""}`}><LuSearch size={15} />
+              <input ref={sRef} type="search" enterKeyHint="search" autoComplete="off" value={sq} placeholder="Ara / ekle" aria-label="Ara ya da ekle"
                 onFocus={() => { setSInline(true); setSpot(true); }} onChange={(e) => { setSq(e.target.value); setSInline(true); setSpot(true); }} />
             </label>
             <button className="tsearch hide-narrow" onClick={() => { setSInline(false); setSpot(true); }} aria-label="Ara ya da ekle"><LuSearch size={14} /><span>Ara ya da ekle</span><span className="k">⌘K</span></button>

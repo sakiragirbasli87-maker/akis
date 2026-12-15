@@ -1119,3 +1119,35 @@ html,body{background:#000}
   .toolbar .tsearch-in{margin-left:auto}
   .toolbar .tb-right{margin-left:0;padding-left:8px}
 }
+/* telefonda üst satır yok: arama ve hesap düğmesi sayfa başlığıyla aynı hizada, sağda (sayfa kayınca yerinde kalır) */
+.tsearch-ic{display:none}
+@media (max-width:860px){
+  .toolbar,.main-tint .toolbar{position:absolute;top:0;right:0;left:auto;z-index:25;height:calc(var(--sat) + 18px + 38px);padding:calc(var(--sat) + 18px) calc(16px + var(--sar)) 0 0;
+    background:transparent;pointer-events:none;gap:8px}
+  .toolbar > *{pointer-events:auto}
+  .toolbar > .tb,.toolbar .ttl{display:none!important}
+  .content{padding-top:calc(var(--sat) + 18px)}
+  h1:has(> .pmenu){gap:8px;min-height:38px;padding-right:92px}
+  .tsearch-ic{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;color:var(--tx);
+    background:color-mix(in srgb,var(--tx) 9%,var(--content));box-shadow:inset 0 0 0 .5px var(--sep);transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
+  .tsearch-ic:active{transform:scale(.9)}
+  .toolbar .tsearch-in{display:none}
+  .toolbar .tsearch-in.open{display:flex;position:absolute;left:calc(16px + var(--sal));right:calc(16px + var(--sar) + 46px);top:calc(var(--sat) + 18px);width:auto;height:38px;margin:0;border-radius:19px;padding:0 14px;
+    background:color-mix(in srgb,var(--tx) 11%,var(--content));box-shadow:inset 0 0 0 .5px var(--sep);animation:fade .15s both}
+  .toolbar .tb-right{margin-left:0;padding-left:0}
+  .acct-btn.guest{padding:0 2px;box-shadow:none}
+  .acct-btn.guest .acct-n{display:none}
+  .acct-btn .av-ring{width:36px;height:36px}
+  .spot.inline{top:calc(var(--sat) + 18px + 38px + 8px)}
+  .spot-scrim.inline{top:0}
+}
+@media (max-width:860px){
+  .toolbar,.main-tint .toolbar{left:0;justify-content:flex-end}
+  .list-h{padding-right:92px;align-items:center}
+  .list-h h1:has(> .pmenu){padding-right:0;min-width:0}
+}
+@media (max-width:860px){
+  .toolbar .tsearch-in.open,.toolbar .tsearch-in.open:focus-within{background:color-mix(in srgb,var(--tx) 11%,var(--content))}
+  .list-h h1{white-space:nowrap;font-size:24px}
+  .list-h .big-n{font-size:26px}
+}
