@@ -1087,3 +1087,14 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
   .tabbar button{padding:6px 0 5px;border-radius:999px}
   .content{padding-bottom:calc(104px + var(--sab))}
 }
+
+/* telefonda üst bar yok: zemin sayfayla aynı, çizgi yok; menü düğmesi sayfa başlığının solunda */
+@media (max-width:860px){
+  .toolbar,.main-tint .toolbar{background:var(--content);border-bottom:0;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+  .toolbar .menu-btn{display:none}
+  .toolbar .tsearch-in{margin-left:0}
+  h1:has(> .pmenu){display:flex;align-items:center;gap:12px}
+  .pmenu{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--tx);background:var(--fill);
+    box-shadow:inset 0 0 0 .5px var(--sep);transition:background .15s,transform .2s cubic-bezier(.3,1.6,.5,1)}
+  .pmenu:active{transform:scale(.9);background:var(--fill2)}
+}

@@ -265,6 +265,9 @@ function IconPicker({ value, onPick }) {
     </div>
   );
 }
+/* telefonda sayfa başlığının solundaki menü düğmesi (soldaki çekmeceyi açar) */
+const DrawerCtx = React.createContext(null);
+const PageMenu = () => { const open = React.useContext(DrawerCtx); return open ? <button className="pmenu only-narrow" onClick={open} aria-label="Menüyü aç" title="Menü"><LuMenu size={18} strokeWidth={2.2} /></button> : null; };
 const Check = ({ on, color = "var(--acc)", onClick, label }) => (
   <button className={`ck ${on ? "on" : ""}`} style={{ "--cc": color }} onClick={(e) => { e.stopPropagation(); onClick?.(); }} aria-label={label || (on ? "Tamamlanmadı olarak işaretle" : "Tamamla")} aria-pressed={on}>
     <LuCheck size={11} strokeWidth={3.6} />
@@ -1328,7 +1331,7 @@ function TodayPage({ tasks, lists, act, go, counts, openDay, prefs }) {
   const t = today(), d = pd(t);
   return (
     <>
-      <h1 className="rise" style={dly(0.5)}>Bugün</h1>
+      <h1 className="rise" style={dly(0.5)}><PageMenu />Bugün</h1>
       <p className="sub-h rise" style={dly(0.55)}>{GUN_L[dow(t)]}, {d.getDate()} {AY_L[d.getMonth()]}{HOL[t] ? <> · <span style={{ color: "var(--red)" }}>{HOL[t]}</span></> : null}</p>
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
       <div className="row1">
@@ -1363,7 +1366,7 @@ function ProductivityPage({ counts, tasks, lists, openDay }) {
   ];
   return (
     <>
-      <h1 className="rise">Verimlilik</h1>
+      <h1 className="rise"><PageMenu />Verimlilik</h1>
       <p className="sub-h rise" style={dly(0.05)}>Tamamlanan görevler ve alışkanlıklar, gün gün</p>
       <div className="stat-row">
         {stats.map(([l, v, s, tr], i) => (
@@ -1425,7 +1428,7 @@ function CalendarPage({ tasks, lists, act, focus, setFocus, mode, setMode }) {
   return (
     <div className="cal-page">
       <div className="cal-head rise">
-        <h1 key={title} className="cal-title">{title}</h1>
+        <h1 key={title} className="cal-title"><PageMenu />{title}</h1>
         <div className="cal-ctl">
           <div className="seg"><button className={mode === "hafta" ? "on" : ""} onClick={() => setMode("hafta")}>{cols === 7 ? "Hafta" : "3 Gün"}</button><button className={mode === "ay" ? "on" : ""} onClick={() => setMode("ay")}>Ay</button></div>
           <div className="navbtns"><button className="tb" onClick={() => step(-1)} aria-label="Önceki"><LuChevronLeft size={17} /></button><button className="btn" onClick={() => { setDir(today() < focus ? -1 : 1); setFocus(today()); }}>Bugün</button><button className="tb" onClick={() => step(1)} aria-label="Sonraki"><LuChevronRight size={17} /></button></div>
@@ -1601,7 +1604,7 @@ function TasksPage({ tasks, lists, act, listId }) {
   return (
     <>
       <div className="list-h rise">
-        <h1 style={{ color }}>{list ? list.name : "Tüm Görevler"}</h1>
+        <h1 style={{ color }}><PageMenu />{list ? list.name : "Tüm Görevler"}</h1>
         <span className="big-n" style={{ color }}><Num v={open.length} /></span>
       </div>
       <div className="rise" style={{ ...dly(0.05), marginBottom: 18 }}><QuickAdd lists={lists} defList={list?.id || "kisisel"} act={act} /></div>
@@ -1640,7 +1643,7 @@ function HabitsPage({ habits, setHabits, notify }) {
   const doneToday = habits.filter((h) => h.log[t]).length;
   return (
     <>
-      <h1 className="rise">Alışkanlıklar</h1>
+      <h1 className="rise"><PageMenu />Alışkanlıklar</h1>
       <p className="sub-h rise" style={dly(0.05)}>Bugün <b style={{ color: "var(--tx)" }}><Num v={doneToday} /> / {habits.length}</b> tamamlandı</p>
       <div className="habits">
         {habits.map((h, i) => {
@@ -1695,7 +1698,7 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay }) {
   const words = val.trim() ? val.trim().split(/\s+/).length : 0;
   return (
     <>
-      <h1 className="rise">Notlar</h1>
+      <h1 className="rise"><PageMenu />Notlar</h1>
       <p className="sub-h rise" style={dly(0.05)}>Günlük notlar — yazdıkça kaydedilir</p>
       <div className="notes">
         <div className="box nlist rise" style={dly(0.1)}>
@@ -1730,7 +1733,7 @@ function Tips() {
   ];
   return (
     <>
-      <h1 className="rise">İpuçları</h1>
+      <h1 className="rise"><PageMenu />İpuçları</h1>
       <p className="sub-h rise" style={dly(0.05)}>Akış'ı daha hızlı kullanmanın yolları</p>
       <div className="cards">{tips.map(([t, s], i) => <div key={t} className="box pc rise" style={dly(0.1 + i * 0.04)}><div className="appi" style={{ background: "linear-gradient(160deg,#ffd54a,#f5a623)" }}><LuLightbulb size={16} strokeWidth={2.2} /></div><b>{t}</b><small>{s}</small></div>)}</div>
     </>
@@ -1742,7 +1745,7 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
   const [imp, setImp] = useState(null);
   return (
     <>
-      <h1 className="rise">Ayarlar</h1>
+      <h1 className="rise"><PageMenu />Ayarlar</h1>
       <p className="sub-h rise" style={dly(0.05)}>Görünüm, hatırlatmalar ve veriler</p>
       <h2 className="rise only-narrow" style={dly(0.04)}>Uygulama</h2>
       <div className="box form rise only-narrow" style={dly(0.05)}><InstallCard pwa={pwa} /></div>
@@ -2048,6 +2051,7 @@ function App() {
   const [noteDay, setNoteDay] = useState(null);
   const [min, setMin] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const openDrawer = useCallback(() => setDrawer(true), []);
   const [spot, setSpot] = useState(false);
   const [meMenu, setMeMenu] = useState(null);
   const [sq, setSq] = useState(""), [sInline, setSInline] = useState(false);
@@ -2293,7 +2297,7 @@ function App() {
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
         <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habits} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} />
         <div className="scrim" onClick={() => setDrawer(false)} />
-        <main className="main">
+        <DrawerCtx.Provider value={openDrawer}><main className="main">
           <div className="toolbar">
             {!side && <div className="hide-narrow" style={{ marginRight: 6 }}>{lights}</div>}
             <button className="tb menu-btn" onClick={() => setDrawer(true)} aria-label="Menü"><LuMenu size={17} /></button>
@@ -2322,7 +2326,7 @@ function App() {
           <Scroller key={view === "takvim" ? "takvim" : route} dir={hist.dir} onRefresh={refresh}>{page}</Scroller>
           <TabBar view={view} go={go} badge={tasks.filter((x) => x.date === today() && !x.done).length} />
           {sheet && <TaskSheet init={sheet} lists={lists} close={() => setSheet(null)} onSave={saveSheet} onDelete={(id) => { act.remove(tasks.filter((x) => x.id === id)); setSheet(null); }} />}
-        </main>
+        </main></DrawerCtx.Provider>
       </div>
       {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon logo"><AppLogo size={48} /></div><span className="run" /></button></div>}
       {acctOpen && <AccountSheet close={() => setAcctOpen(false)} avail={sync.avail} notify={notify} />}

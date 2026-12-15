@@ -122,6 +122,7 @@ function App() {
   const [noteDay, setNoteDay] = useState(null);
   const [min, setMin] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const openDrawer = useCallback(() => setDrawer(true), []);
   const [spot, setSpot] = useState(false);
   const [meMenu, setMeMenu] = useState(null);
   const [sq, setSq] = useState(""), [sInline, setSInline] = useState(false);
@@ -367,7 +368,7 @@ function App() {
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
         <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habits} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} />
         <div className="scrim" onClick={() => setDrawer(false)} />
-        <main className="main">
+        <DrawerCtx.Provider value={openDrawer}><main className="main">
           <div className="toolbar">
             {!side && <div className="hide-narrow" style={{ marginRight: 6 }}>{lights}</div>}
             <button className="tb menu-btn" onClick={() => setDrawer(true)} aria-label="Menü"><LuMenu size={17} /></button>
@@ -396,7 +397,7 @@ function App() {
           <Scroller key={view === "takvim" ? "takvim" : route} dir={hist.dir} onRefresh={refresh}>{page}</Scroller>
           <TabBar view={view} go={go} badge={tasks.filter((x) => x.date === today() && !x.done).length} />
           {sheet && <TaskSheet init={sheet} lists={lists} close={() => setSheet(null)} onSave={saveSheet} onDelete={(id) => { act.remove(tasks.filter((x) => x.id === id)); setSheet(null); }} />}
-        </main>
+        </main></DrawerCtx.Provider>
       </div>
       {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon logo"><AppLogo size={48} /></div><span className="run" /></button></div>}
       {acctOpen && <AccountSheet close={() => setAcctOpen(false)} avail={sync.avail} notify={notify} />}

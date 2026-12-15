@@ -265,6 +265,9 @@ function IconPicker({ value, onPick }) {
     </div>
   );
 }
+/* telefonda sayfa başlığının solundaki menü düğmesi (soldaki çekmeceyi açar) */
+const DrawerCtx = React.createContext(null);
+const PageMenu = () => { const open = React.useContext(DrawerCtx); return open ? <button className="pmenu only-narrow" onClick={open} aria-label="Menüyü aç" title="Menü"><LuMenu size={18} strokeWidth={2.2} /></button> : null; };
 const Check = ({ on, color = "var(--acc)", onClick, label }) => (
   <button className={`ck ${on ? "on" : ""}`} style={{ "--cc": color }} onClick={(e) => { e.stopPropagation(); onClick?.(); }} aria-label={label || (on ? "Tamamlanmadı olarak işaretle" : "Tamamla")} aria-pressed={on}>
     <LuCheck size={11} strokeWidth={3.6} />
