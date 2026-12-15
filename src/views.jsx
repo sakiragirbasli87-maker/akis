@@ -379,6 +379,32 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   const [menu, setMenu] = useState(null);
   const [shake, setShake] = useState(0);
   const box = useRef(null), inp = useRef(null);
+  const [ai, setAi] = useState(null); // { busy } | { items } | { err }
+  const runAi = async () => {
+    const text = v.trim(); if (!text || ai?.busy) return;
+    setMenu(null); setAi({ busy: true });
+    try {
+      const raw = await act.aiOrganize(text);
+      const ids = new Set(lists.map((l) => l.id));
+      const items = raw.map((r, i) => {
+        const tur = r.tur === "not" ? "not" : "gorev";
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(r.tarih || "") ? r.tarih : null;
+        const time = /^\d{2}:\d{2}$/.test(r.saat || "") ? r.saat : null;
+        return { k: i, on: true, tur, title: String(r.baslik || "").trim().slice(0, 140), date: date || (tur === "gorev" && time ? today() : null), time,
+          dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio: Math.max(0, Math.min(3, +r.oncelik || 0)), icon: ICONS[r.ikon] ? r.ikon : null };
+      }).filter((x) => x.title);
+      setAi(items.length ? { items } : { err: "Bu metinden bir görev ya da not çıkarılamadı." });
+    } catch (e) { setAi({ err: e.user ? e.message : "Gemini şu an yanıt vermedi." }); }
+  };
+  const aiAdd = () => {
+    const sel = (ai?.items || []).filter((x) => x.on);
+    sel.forEach((x) => {
+      if (x.tur === "not") act.addNote(x.title, x.date || date || today());
+      else act.add({ title: x.title, date: x.date || date || today(), time: x.time, dur: x.time ? x.dur || act.defDur || 30 : 0, list: x.list, prio: x.prio, repeat: "none", icon: x.icon });
+    });
+    setAi(null); setV(""); setOv({}); setKind(null);
+  };
+  const aiSet = (k, patch) => setAi((a) => ({ ...a, items: a.items.map((x) => (x.k === k ? { ...x, ...patch } : x)) }));
   const p0 = v.trim() ? parseQuick(v, lists, defList) : null;
   const hinted = !!p0 && (!!p0.date || !!p0.time || p0.prio !== 0 || p0.repeat !== "none" || /(^|\s)#\S/.test(v));
   const k = kind ?? (noteFirst && !hinted ? "not" : null);
@@ -438,6 +464,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
     <div className="qa box" ref={box} key={shake} data-shake={shake ? 1 : 0}>
       <LuPlus size={16} className="qa-i" />
       <input ref={inp} value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") { if (menu) setMenu(null); else setV(""); } }} aria-label="Hızlı görev ekle" />
+      {act.aiOn && v.trim().length > 2 && <button className={`qa-ai ${ai?.busy ? "busy" : ""}`} onClick={runAi} disabled={ai?.busy} aria-label="Gemini ile düzenle" title="Gemini ile düzenle: görev ve notlara ayır"><LuSparkles size={15} /><span>{ai?.busy ? "Düzenleniyor…" : "Düzenle"}</span></button>}
       {p && (
         <div className="qa-chips">
           <button className={`chip btn-chip ${menu?.k === "list" ? "open" : ""}`} onClick={open("list")}><span className="dot" style={{ background: L[curK]?.color }} />{L[curK]?.name}<LuChevronDown size={10} className="cv" /></button>
@@ -466,6 +493,30 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
       {narrow && menu?.k === "time" && p && createPortal(
         <div className="tsheet-bg" onClick={(e) => { if (e.target === e.currentTarget) pick({}); }}>
           <div className="qa-menu tsheet" role="dialog" aria-label="Saat seç">{timeBody}</div>
+        </div>, box.current?.closest("[class*='theme-']") || document.body)}
+      {ai && !ai.busy && createPortal(
+        <div className="tsheet-bg ai-bg" onClick={(e) => { if (e.target === e.currentTarget) setAi(null); }}>
+          <div className="aisheet" role="dialog" aria-label="Gemini önerileri">
+            <div className="ai-h"><span className="ai-badge"><LuSparkles size={14} /></span><div><b>{ai.err ? "Düzenlenemedi" : `${ai.items.length} kayıt önerildi`}</b><small>“{v.trim().slice(0, 80)}{v.trim().length > 80 ? "…" : ""}”</small></div></div>
+            {ai.err && <p className="ai-err">{ai.err}<br /><span>Metni yine de normal şekilde ekleyebilirsin.</span></p>}
+            {ai.items && <div className="ai-list">{ai.items.map((x) => (
+              <div key={x.k} className={`ai-row ${x.on ? "" : "off"}`}>
+                <div className="seg sm ai-kind">{[["gorev", "Görev"], ["not", "Not"]].map(([t, l]) => <button key={t} className={x.tur === t ? "on" : ""} onClick={() => aiSet(x.k, { tur: t })}>{l}</button>)}</div>
+                <div className="ai-main">
+                  <div className="ai-title">{x.tur === "gorev" && x.icon ? <IconTile k={x.icon} size={22} /> : <span className="dot" style={{ background: x.tur === "not" ? "var(--red)" : L[x.list]?.color }} />}
+                    <input value={x.title} onChange={(e) => aiSet(x.k, { title: e.target.value })} aria-label="Başlık" /></div>
+                  <div className="ai-meta">{x.tur === "gorev"
+                    ? <>{dayLabel(x.date || date || today(), true)}{x.time ? " · " + x.time : ""} · {L[x.list]?.name || "Kişisel"}{x.prio ? " · " + prioOf(x.prio)[1] : ""}</>
+                    : <>{dayLabel(x.date || date || today(), true)} notuna eklenecek</>}</div>
+                </div>
+                <button className="ai-x" onClick={() => aiSet(x.k, { on: !x.on })} aria-label={x.on ? "Çıkar" : "Geri al"}>{x.on ? <LuX size={14} /> : <LuRotateCcw size={13} />}</button>
+              </div>))}</div>}
+            <div className="ai-f">
+              <button className="btn" onClick={() => setAi(null)}>Vazgeç</button>
+              {ai.items ? <button className="btn pri" disabled={!ai.items.some((x) => x.on && x.title.trim())} onClick={aiAdd}>{(() => { const n = ai.items.filter((x) => x.on).length; return n > 1 ? `${n} kaydı ekle` : "Ekle"; })()}</button>
+                : <button className="btn pri" onClick={() => { setAi(null); submit(); }}>Normal ekle</button>}
+            </div>
+          </div>
         </div>, box.current?.closest("[class*='theme-']") || document.body)}
     </div>
   );

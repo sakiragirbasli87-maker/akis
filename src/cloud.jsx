@@ -81,6 +81,66 @@ async function kodApi(path, body) {
   return j;
 }
 const fbErr = (e) => FB_MSG[e?.code] || e?.message || "İşlem tamamlanamadı.";
+/* ── Gemini (Firebase AI Logic): hızlı ekle metnini görev/not taslaklarına çevirir ── */
+const AI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+const AI_DAILY = 60;
+let aiP = null;
+function aiLoad() {
+  return (aiP ??= (async () => {
+    const [{ app }, ai] = await Promise.all([fbLoad(), fbImport(FB_SDK + "firebase-ai.js")]);
+    return { ai, inst: ai.getAI(app, { backend: new ai.GoogleAIBackend() }) };
+  })().catch((e) => { aiP = null; throw e; }));
+}
+const aiErr = (e) => {
+  const m = String(e?.message || e || "");
+  if (/quota|429|RESOURCE_EXHAUSTED/i.test(m)) return "Yapay zekâ kotası doldu. Biraz sonra tekrar dene.";
+  if (/not.?enabled|has not been used|PERMISSION_DENIED|403|api-not-enabled|firebasevertexai|firebaseml/i.test(m)) return "Gemini bu projede henüz açık değil (Firebase › AI Logic).";
+  if (/network|fetch|Failed to fetch|timeout/i.test(m)) return "Gemini'ye ulaşılamadı. İnternetini kontrol et.";
+  return "Gemini şu an yanıt vermedi.";
+};
+const aiApi = {
+  left: () => { const k = "aiUse:" + today(); return AI_DAILY - (store.get(k, 0) || 0); },
+  organize: async (text, { lists, icons }) => {
+    const k = "aiUse:" + today(), used = store.get(k, 0) || 0;
+    if (used >= AI_DAILY) throw Object.assign(Error("Bugünkü yapay zekâ düzenleme hakkın doldu (günde " + AI_DAILY + ")."), { user: true });
+    const now = new Date(), t = today();
+    const gun = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"][now.getDay()];
+    const prompt = `Sen Türkçe bir planlayıcı uygulamasının asistanısın. Kullanıcının hızlı ekleme kutusuna yazdığı metni görev ve not kayıtlarına ayır.
+Bugün: ${t} (${gun}), saat ${mhm(now.getHours() * 60 + now.getMinutes())}.
+Listeler (id: ad): ${lists.map((l) => l.id + ": " + l.name).join(", ")}.
+İkonlar (anahtar: anlam): ${icons}.
+
+Kurallar:
+- Metni anlamlı parçalara böl; her parça ayrı bir kayıt olsun (virgül, "ve", "sonra", nokta gibi yerlerden).
+- Saat ya da tarih içeren, yapılacak bir iş → tur "gorev". Saati/tarihi olmayan kısa şeyler, hatırlatmalar, alışveriş kalemleri, bilgiler → tur "not".
+- baslik: kısa, düzgün yazılmış, büyük harfle başlayan Türkçe ifade; kullanıcının ağzından yaz ("anneni ara" → "Annemi ara"). Not için tam cümle olabilir, nokta koyma.
+- tarih: YYYY-MM-DD. "yarın", "cuma", "haftaya" gibi ifadeleri bugüne göre çöz. Görevde tarih yoksa ama saat varsa bugünü kullan (saat geçtiyse yine bugün). Not için tarih yoksa boş bırak.
+- saat: 24 saat HH:MM. "9.30" → "09:30"; "akşam 7" → "19:00"; "öğlen" → "12:00". Saat yoksa boş.
+- sure: dakika; belirtilmemişse 0.
+- liste: yukarıdaki id'lerden en uygunu (iş → is, alışveriş → alisveris vb.); emin değilsen "kisisel".
+- oncelik: 0 normal, 1 düşük önem işaretleri yok sayılır; "önemli" → 2, "acil", "çok önemli" → 3.
+- ikon: yukarıdaki anahtarlardan konuya en uygun olan; uygun yoksa boş.
+- Uydurma bilgi ekleme; metinde olmayan tarih/saat verme.
+
+Yalnızca şu JSON'u döndür: {"kayitlar":[{"tur":"gorev"|"not","baslik":"","tarih":"","saat":"","sure":0,"liste":"","oncelik":0,"ikon":""}]}
+
+Metin: """${String(text).slice(0, 800)}"""`;
+    const { ai, inst } = await aiLoad();
+    let lastErr = null;
+    for (const model of AI_MODELS) {
+      try {
+        const m = ai.getGenerativeModel(inst, { model, generationConfig: { responseMimeType: "application/json", temperature: 0.2 } });
+        const r = await Promise.race([m.generateContent(prompt), new Promise((_, rej) => setTimeout(() => rej(Error("timeout")), 20000))]);
+        const raw = r.response.text().trim().replace(/^```(?:json)?|```$/g, "");
+        const j = JSON.parse(raw);
+        store.set(k, used + 1);
+        return Array.isArray(j?.kayitlar) ? j.kayitlar : Array.isArray(j) ? j : [];
+      } catch (e) { lastErr = e; if (/quota|429|network|Failed to fetch|timeout/i.test(String(e?.message || e))) break; }
+    }
+    throw Object.assign(Error(aiErr(lastErr)), { user: true, cause: lastErr });
+  },
+};
+
 const cloud = {
   watch: async (cb) => { const { auth, a } = await fbLoad(); return auth.onAuthStateChanged(a, (u) => cb(userOf(u))); },
   // zorunlu e-posta doğrulaması: doğrulama bağlantısı gönder, doğrulandı mı yeniden kontrol et

@@ -170,6 +170,8 @@ function App() {
   const restore = () => { const u = undo.current.pop(); if (!u) return; setTasks(u.prev); notify(`Geri alındı: ${u.label}`, null, "ok"); };
   const act = {
     defDur: prefs.dur || 30,
+    aiOn: !!sync.user?.verified && sync.avail === true,
+    aiOrganize: (text) => aiApi.organize(text, { lists, icons: ICON_GROUPS.flatMap(([, a]) => a.map(([k, , , l]) => k + ": " + l)).join(", ") }),
     add: (p) => {
       const x = { ...(p.icon ? { icon: p.icon } : {}), id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || st.current.prefs.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", note: p.note || "", done: false, doneAt: null };
       setTasks((ts) => [...ts, x]);
