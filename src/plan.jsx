@@ -1732,7 +1732,6 @@ function Tips() {
   const tips = [
     ["Doğal dille ekle", "“yarın 14:00 diş hekimi 45 dk #kişisel acil” yaz: tarih, saat, süre, liste ve öncelik kendiliğinden ayrılır. Öncelik için acil, yüksek (ya da !) ve düşük kelimelerini kullanabilirsin. “her gün”, “hafta içi”, “cuma”, “12 aralık” da çalışır."],
     ["Takvimde sürükle", "Etkinliği tutup başka güne ya da saate sürükle; alt kenarından çekerek süresini uzat. Boş bir saate tıklayınca oraya plan eklenir."],
-    ["⌘K ile her şey", "Spotlight'ta görev ara ya da doğrudan “cuma 10:00 sunum” yazıp ↩ ile ekle. ⌘1–8 sayfalar arasında geçer."],
     ["Kaydır, tamamla", "Telefonda satırı sağa kaydırınca tamamlanır, sola kaydırınca silinir. Yanlışlıkla mı sildin? Bildirimdeki Geri Al ya da ⌘Z."],
     ["Klavyeyle takvim", "Takvimde ← → hafta değiştirir, T bugüne döner, H hafta, A ay görünümü."],
     ["Verilerin nerede?", "Her şey bu tarayıcıda saklanır. Ayarlar'dan yedeğini kopyalayıp başka cihaza aktarabilirsin."],
