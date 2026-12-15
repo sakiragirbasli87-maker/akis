@@ -1016,19 +1016,6 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
   .acct-btn.warn::after{left:26px;top:1px}
 }
 
-/* alt sekme çubuğu: her sekmenin kendi tonu; pasifte yumuşak, aktifte renkli kapsül */
-@media (max-width:860px){
-  .tabbar button{color:color-mix(in srgb,var(--tc) 22%,var(--tx2));transition:color .25s}
-  .tabbar .ti{width:52px;height:30px;border-radius:15px;transition:background .25s,transform .3s cubic-bezier(.3,1.8,.5,1)}
-  .tabbar .ti svg{color:color-mix(in srgb,var(--tc) 78%,var(--tx2));transition:color .25s;transform:translateZ(0)}
-  .tabbar button.on{color:var(--tc)}
-  .tabbar button.on .ti{background:color-mix(in srgb,var(--tc) 17%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--tc) 30%,transparent)}
-  .tabbar button.on .ti svg{color:var(--tc)}
-  .tabbar .tl{font-weight:550;letter-spacing:-.005em}
-  .tabbar button.on .tl{font-weight:650}
-  .tabbar .ti em{top:-4px;left:calc(50% + 7px);box-shadow:0 0 0 2px var(--toolbar)}
-}
-
 /* koyu tema + "Siyah" ana alan: içerik arka planı düz siyah */
 .theme-dark.main-black{--content:#000}
 
@@ -1078,15 +1065,6 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
   .ipk{width:44px;height:44px}
 }
 @media (max-width:600px){.sheet.wide .sheet-f{position:sticky;bottom:0;z-index:2;background:var(--sheet);box-shadow:0 -.5px 0 var(--sep)}}
-/* alt menü: yüzen, kenarları tamamen yuvarlak kapsül; bulanıklık yok, net zemin */
-@media (max-width:860px){
-  .tabbar{left:calc(12px + var(--sal));right:calc(12px + var(--sar));bottom:calc(8px + var(--sab));padding:6px;border-radius:999px;border-top:0;
-    background:#1c1c1e;backdrop-filter:none;-webkit-backdrop-filter:none;
-    box-shadow:0 0 0 1px rgba(255,255,255,.13),0 10px 28px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.35)}
-  .theme-light .tabbar{background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.09),0 10px 28px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.06)}
-  .tabbar button{padding:6px 0 5px;border-radius:999px}
-  .content{padding-bottom:calc(104px + var(--sab))}
-}
 
 /* telefonda üst bar yok: zemin sayfayla aynı, çizgi yok; menü düğmesi sayfa başlığının solunda */
 @media (max-width:860px){
@@ -1114,6 +1092,7 @@ tr.soonrow td:first-child,tr.nowrow td:first-child{box-shadow:inset 3px 0 0 var(
   .theme-dark.main-black,.theme-dark.main-black .window,.theme-dark.main-black .main{--win:#000;background:#000}
 }
 html,body{background:#000}
+@media (prefers-color-scheme:light){html,body{background:#fff}}
 /* telefonda arama ve hesap düğmesi sağda yan yana */
 @media (max-width:860px){
   .toolbar .tsearch-in{margin-left:auto}
@@ -1179,7 +1158,6 @@ html,body{background:#000}
 .theme-dark .menubar{background:#000!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:.5px solid var(--sep)}
 .theme-dark .mbmenu{background:#000;backdrop-filter:none;-webkit-backdrop-filter:none}
 @media (min-width:861px){.theme-dark .toolbar{background:#000}}
-.theme-dark .desk{background:#000}
 
 /* ══ alt sekme çubuğu — Apple HIG / iOS 26 Liquid Glass ══
    tab-bars.md: çubuk içeriğin üstünde yüzer, öğeler Liquid Glass zemin üzerinde durur;
@@ -1223,8 +1201,8 @@ html,body{background:#000}
 }
 /* erişilebilirlik: saydamlığı azalt → opak; kontrastı artır → belirgin kenar ve tam renk etiket; hareketi azalt → mercek kaymaz */
 @media (max-width:860px) and (prefers-reduced-transparency:reduce){
-  .tabbar{background:#1c1c1e;backdrop-filter:none;-webkit-backdrop-filter:none}
-  .theme-light .tabbar{background:#fff}
+  .tabbar,.glass-yari .tabbar,.glass-cam .tabbar{background:#1c1c1e;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .theme-light .tabbar,.glass-yari.theme-light .tabbar,.glass-cam.theme-light .tabbar{background:#fff}
   .tedge{backdrop-filter:none;-webkit-backdrop-filter:none}
 }
 @media (max-width:860px) and (prefers-contrast:more){
@@ -1325,4 +1303,15 @@ html,body{background:#000}
   .main::after{content:"";position:absolute;left:0;right:0;top:0;z-index:24;height:calc(var(--sat) + 70px);pointer-events:none;opacity:0;transition:opacity .2s;
     background:linear-gradient(to bottom,var(--content) 0,var(--content) calc(var(--sat) + 40px),color-mix(in srgb,var(--content) 0%,transparent))}
   .main.scrolled::after{opacity:1}
+}
+
+/* zemin katmanları (mobil): renkli ana alan modunda zemin düz renk, böylece üst/alt solma bantları zeminle birebir aynı tonda */
+@media (max-width:860px){
+  .main-tint .main::before{background:var(--side-solid);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .ptr{top:calc(var(--sat) + 64px)}
+}
+/* saydamlığı azalt açıkken kullanıcı seçimi ne olursa olsun opak (sona yazıldı ki öncelikli olsun) */
+@media (max-width:860px) and (prefers-reduced-transparency:reduce){
+  .desk .tabbar{background:#1c1c1e;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .desk.theme-light .tabbar{background:#fff}
 }
