@@ -303,7 +303,7 @@ function App() {
   const resetAll = () => { const prev = { tasks, lists, habits, notes }; setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); } }); };
   const refresh = () => { setFocus(today()); notify("Güncellendi", null, "ok"); };
 
-  useEffect(() => { try { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#1b1b1d" : "#f6f6f6"); } catch {} }, [dark]);
+  useEffect(() => { try { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? ((prefs.mainTone || "black") === "black" ? "#000000" : "#2a282f") : "#ffffff"); document.documentElement.style.background = document.body.style.background = dark ? "#000" : "#fff"; } catch {} }, [dark, prefs.mainTone]);
   useEffect(() => {
     const onK = (e) => {
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
