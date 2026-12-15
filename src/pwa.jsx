@@ -1,3 +1,4 @@
+const APP_VER = "2026-12-15-40";
 /* ═════════ PWA: kurulum, service worker, güncelleme ═════════ */
 const isStandalone = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { return false; } };
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -14,8 +15,17 @@ function usePWA(notify) {
     addEventListener("appinstalled", done);
     let mq; try { mq = matchMedia("(display-mode: standalone)"); mq.addEventListener("change", () => setStandalone(isStandalone())); } catch {}
     if (canSW()) {
-      navigator.serviceWorker.register("./sw.js").then((reg) => {
-        const offer = (w) => notify("Akış'ın yeni sürümü hazır", { label: "Yenile", run: () => w.postMessage("skip") }, "app", "Güncelleme");
+      const t0 = Date.now();
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
+        // açılıştan hemen sonra ya da uygulama arka plandayken güncellemeyi sormadan uygula
+        const offer = (w) => {
+          const busy = () => document.querySelector(".aisheet,.tsheet-bg,.sheet,.qa-mic.on") || (document.activeElement?.tagName === "INPUT" && document.activeElement.value) || (document.activeElement?.tagName === "TEXTAREA");
+          if (Date.now() - t0 < 15000 && !busy()) return w.postMessage("skip");
+          const onHide = () => { if (document.visibilityState === "hidden") { document.removeEventListener("visibilitychange", onHide); w.postMessage("skip"); } };
+          document.addEventListener("visibilitychange", onHide);
+          notify("Akış'ın yeni sürümü hazır", { label: "Yenile", run: () => w.postMessage("skip") }, "app", "Güncelleme");
+        };
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
         if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
         reg.addEventListener("updatefound", () => {
           const w = reg.installing;
@@ -24,7 +34,7 @@ function usePWA(notify) {
         setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
       }).catch(() => {});
       let reloaded = false;
-      navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloaded) { reloaded = true; location.reload(); } });
+      navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloaded && navigator.serviceWorker.controller) { reloaded = true; location.reload(); } });
     }
     return () => { removeEventListener("beforeinstallprompt", bip); removeEventListener("appinstalled", done); };
   }, []);

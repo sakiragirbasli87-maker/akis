@@ -1439,3 +1439,4 @@ html,body{background:#000}
 @keyframes micPulse{from{transform:scale(.92);opacity:.9}to{transform:scale(1.18);opacity:0}}
 @media (prefers-reduced-motion:reduce){.qa-mic.on::after{animation:none;opacity:.5}}
 .theme-light .qa-mic{box-shadow:0 2px 8px rgba(10,132,255,.28)}
+.ver-tag{font:12px ui-monospace,Menlo,monospace;color:var(--tx3);padding:3px 8px;border-radius:6px;background:var(--fill)}

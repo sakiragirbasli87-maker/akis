@@ -1,5 +1,5 @@
 // Akış service worker: uygulama kabuğunu önbelleğe alır, çevrimdışı açılır.
-const VERSION = "akis-2026-12-15-39";
+const VERSION = "akis-2026-12-15-40";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png", "./icons/favicon.png"];
 
 self.addEventListener("install", (e) => {
@@ -25,7 +25,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith((async () => {
       const cache = await caches.open(VERSION);
       try {
-        const res = await Promise.race([fetch(req), timeout(3000)]);
+        const res = await Promise.race([fetch(req.url, { cache: "no-store", credentials: "same-origin" }), timeout(4000)]);
         if (res.ok) cache.put("./index.html", res.clone());
         return res;
       } catch {

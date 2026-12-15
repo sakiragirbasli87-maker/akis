@@ -393,6 +393,9 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
         return { k: i, on: true, tur, title: String(r.baslik || "").trim().slice(0, 140), date: date || (tur === "gorev" && time ? today() : null), time,
           dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio: Math.max(0, Math.min(3, +r.oncelik || 0)), icon: ICONS[r.ikon] ? r.ikon : null };
       }).filter((x) => x.title);
+      const loc = parseQuick(text, lists, defList), g = items.filter((x) => x.tur === "gorev");
+      if (loc.time && g.length === 1 && !g[0].time) { g[0].time = loc.time; g[0].date = g[0].date || loc.date; }
+      if (loc.time && !g.length && items.length === 1) Object.assign(items[0], { tur: "gorev", time: loc.time, date: items[0].date || loc.date, title: loc.title ? loc.title[0].toLocaleUpperCase("tr") + loc.title.slice(1) : items[0].title });
       setAi(items.length ? { items } : { err: "Bu metinden bir görev ya da not çıkarılamadı." });
     } catch (e) { console.warn("[Akış AI]", e?.cause || e); setAi({ err: e.user ? e.message : "Gemini şu an yanıt vermedi.", detail: e.detail || String(e?.message || e) }); }
   };
@@ -1019,6 +1022,7 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
         <div className="fr"><div className="l">Yedekten geri yükle<small>Kopyaladığın yedeği yapıştır</small></div><button className="btn" onClick={() => setImp("")}><LuUpload size={11} />Yükle</button></div>
         {imp != null && <div className="fr imp"><textarea autoFocus value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Yedek JSON'unu buraya yapıştır" /><div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={() => setImp(null)}>Vazgeç</button><button className="btn pri" disabled={!imp.trim()} onClick={() => { if (importData(imp)) setImp(null); }}>Geri Yükle</button></div></div>}
         <div className="fr"><div className="l" style={{ color: "var(--red)" }}>Her şeyi sıfırla<small>Örnek verilerle baştan başlar</small></div><button className="btn" onClick={resetAll}>Sıfırla</button></div>
+        <div className="fr"><div className="l">Sürüm<small>Yeni sürüm uygulama açılınca kendiliğinden yüklenir</small></div><span className="ver-tag">{APP_VER}</span></div>
       </div>
     </>
   );

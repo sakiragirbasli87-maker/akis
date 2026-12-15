@@ -156,7 +156,7 @@ const tNum = (w) => {
   let n = 0; if (w.startsWith("yirmi")) { n = 20; w = w.slice(5); } else if (w.startsWith("on")) { n = 10; w = w.slice(2); }
   return n + ({ bir: 1, iki: 2, "üç": 3, "dörd": 4, "dört": 4, "beş": 5, "altı": 6, yedi: 7, sekiz: 8, dokuz: 9 }[w] || 0);
 };
-let spokenRe = null;
+let spokenRe = null, spokenRe2 = null;
 function spokenTime(text) {
   spokenRe ??= new RegExp(
     `(^|[,;.]\\s*|(?:^|\\s)(?:saat|yarın|bugün|ve|sonra|${GUN_TOK.join("|")})[a-zçğıöşü]*\\s+)` +
@@ -177,7 +177,12 @@ function spokenTime(text) {
     else if (!P && h >= 1 && h <= 6) h += 12;
     if (h === 24) h = 0;
     return `${pre}saat ${pad(h)}:${pad(m)}`;
-  });
+  }).replace(spokenRe2 ??= new RegExp(`(^|\\s)saat\\s+(${TNW})(\\s+buçuk)?(?=[\\s,!?;]|\\.(?!\\d)|$)(?![\\s]*(?:dk|dakika|saat|sa)\\b)`, "gi"), (all, pre, hw, bu) => {
+    if (/[:.]\d/.test(all)) return all;
+    let h = tNum(hw); if (h < 0 || h > 23) return all;
+    if (h >= 1 && h <= 6) h += 12;
+    return `${pre}saat ${pad(h)}:${bu ? "30" : "00"}`;
+  }).replace(/(^|\s)öğlen(?=[\s,.!?;]|$)(?!\s+saat)/gi, "$1saat 12:00");
 }
 function parseQuick(text, lists, defList) {
   let s = " " + spokenTime(text) + " ";
@@ -193,7 +198,7 @@ function parseQuick(text, lists, defList) {
   take(/\sher\s+hafta(?=\s)/i, () => (out.repeat = "weekly"));
   take(/\shafta\s+içi(?=\s)/i, () => (out.repeat = "weekdays"));
   take(/\s(\d+(?:[.,]\d)?)\s*(dk|dakika|saat|sa)(?=\s)(?!\s*\d)/i, (m) => { const v = parseFloat(m[1].replace(",", ".")); out.dur = /^(dk|dakika)$/i.test(m[2]) ? Math.round(v) : Math.round(v * 60); });
-  take(/\s(?:saat\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)(?:'?(?:de|da|te|ta))?(?=\s)/i, (m) => (out.time = `${pad(+m[1])}:${m[2]}`)) ||
+  take(/\s(?:saat\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)(?:['’]?(?:de|da|te|ta)|\s+(?:de|da|te|ta))?(?=\s)/i, (m) => (out.time = `${pad(+m[1])}:${m[2]}`)) ||
     take(/\ssaat\s*([01]?\d|2[0-3])(?:'?(?:de|da|te|ta))?(?=\s)/i, (m) => (out.time = `${pad(+m[1])}:00`));
   take(/\s(bugün|bu\s+akşam|akşam)(?=\s)/i, (m) => { out.date = t; if (/akşam/i.test(m[1]) && !out.time) out.time = "19:00"; }) ||
     take(/\s(yarın)(?=\s)/i, () => (out.date = addDays(t, 1))) ||
@@ -211,7 +216,7 @@ function parseQuick(text, lists, defList) {
     });
   if (out.time && !out.date) out.date = t;
   if (out.time && !out.dur) out.dur = 30;
-  out.title = s.replace(/\s+/g, " ").trim();
+  out.title = s.replace(/\s+/g, " ").trim().replace(/^[,;.\-–]+\s*|\s*[,;.]+$/g, "");
   return out;
 }
 
