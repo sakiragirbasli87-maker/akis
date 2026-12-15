@@ -840,18 +840,27 @@ function InstallCard({ pwa, compact }) {
 }
 
 /* mobile bottom tab bar */
-// her sekmenin kendi tonu (Apple sistem renkleri): sabah güneşi, takvim, görevler, alev, defter
-const TABS_M = [["bugun", "Bugün", LuSun, "#FF9F0A"], ["takvim", "Takvim", LuCalendar, "#5E5CE6"], ["gorevler", "Görevler", LuListTodo, "#0A84FF"], ["aliskanliklar", "Alışkanlık", LuFlame, "#FF375F"], ["notlar", "Notlar", LuNotebookPen, "#30D158"]];
+// her sekmenin kendi tonu: [koyu tema, açık tema]; koyu/açık zeminde kalın etikette en az 3:1 kontrast (HIG › Accessibility)
+const TABS_M = [["bugun", "Bugün", LuSun, "#FF9F0A", "#C93400"], ["takvim", "Takvim", LuCalendar, "#8E8CFF", "#5856D6"], ["gorevler", "Görevler", LuListTodo, "#409CFF", "#007AFF"], ["aliskanliklar", "Alışkanlık", LuFlame, "#FF6482", "#D30F45"], ["notlar", "Notlar", LuNotebookPen, "#30D158", "#248A3D"]];
+
+/* alt sekme çubuğu — iOS 26 tarzı yüzen Liquid Glass kapsül:
+   seçili sekmenin arkasında kayan bir "mercek", pasif sekmeler tek renk, içerik çubuğa yaklaşırken yumuşakça solar */
 function TabBar({ view, go, badge }) {
+  const idx = TABS_M.findIndex(([k]) => k === view);
+  const cur = TABS_M[idx];
   return (
-    <nav className="tabbar" aria-label="Sekmeler">
-      {TABS_M.map(([k, l, I, c]) => (
-        <button key={k} className={view === k ? "on" : ""} style={{ "--tc": c }} onClick={() => { if (view !== k) { navigator.vibrate?.(5); go(k); } }} aria-current={view === k ? "page" : undefined}>
-          <span className="ti"><I size={21} strokeWidth={view === k ? 2.2 : 1.9} shapeRendering="geometricPrecision" />{k === "bugun" && badge > 0 && <em>{badge}</em>}</span>
-          <span className="tl">{l}</span>
-        </button>
-      ))}
-    </nav>
+    <>
+      <div className="tedge" aria-hidden="true" />
+      <nav className="tabbar" aria-label="Sekmeler">
+        {idx >= 0 && <span className="tlens" aria-hidden="true" style={{ "--i": idx, "--tcd": cur[3], "--tcl": cur[4] }} />}
+        {TABS_M.map(([k, l, I, cd, cl]) => (
+          <button key={k} className={view === k ? "on" : ""} style={{ "--tcd": cd, "--tcl": cl }} onClick={() => { if (view !== k) { navigator.vibrate?.(5); go(k); } }} aria-current={view === k ? "page" : undefined}>
+            <span className="ti"><I size={22} strokeWidth={view === k ? 2.2 : 1.9} shapeRendering="geometricPrecision" />{k === "bugun" && badge > 0 && <em aria-label={`${badge} gecikmiş`}>{badge}</em>}</span>
+            <span className="tl">{l}</span>
+          </button>
+        ))}
+      </nav>
+    </>
   );
 }
 

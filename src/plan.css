@@ -1180,3 +1180,57 @@ html,body{background:#000}
 .theme-dark .mbmenu{background:#000;backdrop-filter:none;-webkit-backdrop-filter:none}
 @media (min-width:861px){.theme-dark .toolbar{background:#000}}
 .theme-dark .desk{background:#000}
+
+/* ══ alt sekme çubuğu — Apple HIG / iOS 26 Liquid Glass ══
+   tab-bars.md: çubuk içeriğin üstünde yüzer, öğeler Liquid Glass zemin üzerinde durur;
+   liquid-glass.md: etiketler tek renk, renk yalnızca seçili sekmede; çubuğun altına düz renk yerine kenar solması */
+.tedge{display:none}
+@media (max-width:860px){
+  .tabbar button{--tc:var(--tcd)}
+  .theme-light .tabbar button,.theme-light .tlens{--tc:var(--tcl)}
+  .tlens{--tc:var(--tcd)}
+  /* kaydırma kenarı: içerik çubuğa yaklaşırken bulanıklaşıp solar */
+  .tedge{display:block;position:absolute;left:0;right:0;bottom:0;z-index:29;pointer-events:none;height:calc(96px + var(--sab));
+    background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--content) 70%,transparent) 45%,var(--content) 88%);
+    backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+    -webkit-mask-image:linear-gradient(to bottom,transparent,#000 40%);mask-image:linear-gradient(to bottom,transparent,#000 40%)}
+  /* cam kapsül: regular varyant — %72 dolgu, 28px bulanıklık, 1.6x doygunluk, üstte ince parlama */
+  .tabbar{left:calc(14px + var(--sal));right:calc(14px + var(--sar));bottom:calc(max(var(--sab),10px) + 2px);height:64px;padding:5px;gap:0;border-radius:32px;border:0;
+    background:rgba(30,30,32,.72);backdrop-filter:blur(28px) saturate(1.6);-webkit-backdrop-filter:blur(28px) saturate(1.6);
+    box-shadow:inset 0 .5px 0 rgba(255,255,255,.24),inset 0 0 0 .5px rgba(255,255,255,.10),0 10px 32px rgba(0,0,0,.48),0 1px 3px rgba(0,0,0,.32)}
+  .theme-light .tabbar{background:rgba(255,255,255,.74);
+    box-shadow:inset 0 .5px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(0,0,0,.08),0 10px 30px rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.08)}
+  /* seçili sekmenin arkasında kayan mercek */
+  .tlens{position:absolute;z-index:0;top:5px;bottom:5px;left:5px;width:calc((100% - 10px) / 5);border-radius:27px;pointer-events:none;
+    transform:translateX(calc(var(--i) * 100%));
+    background:color-mix(in srgb,var(--tc) 15%,rgba(255,255,255,.07));
+    box-shadow:inset 0 .5px 0 rgba(255,255,255,.2),inset 0 0 0 .5px color-mix(in srgb,var(--tc) 28%,transparent);
+    transition:transform .5s cubic-bezier(.32,1.25,.42,1),background .3s,box-shadow .3s}
+  .theme-light .tlens{background:color-mix(in srgb,var(--tc) 11%,rgba(0,0,0,.035));box-shadow:inset 0 .5px 0 rgba(255,255,255,.9),inset 0 0 0 .5px color-mix(in srgb,var(--tc) 22%,transparent)}
+  /* sekmeler: pasif tek renk, seçili kendi tonunda ve dolgulu simge */
+  .tabbar button{position:relative;z-index:1;flex:1;min-width:0;height:54px;padding:0;gap:2px;justify-content:center;border-radius:27px;color:rgba(255,255,255,.62);transition:color .25s}
+  .theme-light .tabbar button{color:rgba(0,0,0,.62)}
+  .tabbar .ti{width:auto;height:26px;border-radius:0;background:none!important;box-shadow:none!important}
+  .tabbar .ti svg{color:currentColor;fill:none;transition:fill .25s,color .25s}
+  .tabbar button.on{color:var(--tc)}
+  .tabbar button.on .ti svg{color:var(--tc);fill:color-mix(in srgb,var(--tc) 26%,transparent)}
+  .tabbar .tl{font-size:12px;font-weight:600;letter-spacing:-.01em;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tabbar button.on .tl{font-weight:700}
+  .tabbar button:active .ti{transform:scale(.86)}
+  .tabbar .ti em{top:-5px;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:9px;font-size:11px;background:#FF3B30;box-shadow:0 0 0 2px rgb(30,30,32)}
+  .theme-light .tabbar .ti em{box-shadow:0 0 0 2px #fff}
+  .content{padding-bottom:calc(110px + var(--sab))}
+}
+/* erişilebilirlik: saydamlığı azalt → opak; kontrastı artır → belirgin kenar ve tam renk etiket; hareketi azalt → mercek kaymaz */
+@media (max-width:860px) and (prefers-reduced-transparency:reduce){
+  .tabbar{background:#1c1c1e;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .theme-light .tabbar{background:#fff}
+  .tedge{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@media (max-width:860px) and (prefers-contrast:more){
+  .tabbar{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 10px 32px rgba(0,0,0,.5)}
+  .theme-light .tabbar{box-shadow:inset 0 0 0 1px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.12)}
+  .tabbar button{color:var(--tx)}
+}
+@media (prefers-reduced-motion:reduce){.tlens{transition:none}}
+.nomotion .tlens{transition:none}
