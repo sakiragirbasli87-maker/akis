@@ -1098,3 +1098,19 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
     box-shadow:inset 0 0 0 .5px var(--sep);transition:background .15s,transform .2s cubic-bezier(.3,1.6,.5,1)}
   .pmenu:active{transform:scale(.9);background:var(--fill2)}
 }
+
+/* yaklaşan görev: 30 dk kala satır yavaşça yanıp söner; süren görev hafif vurgulu */
+@keyframes rowPulse{0%,100%{background-color:color-mix(in srgb,var(--rc) 5%,transparent)}50%{background-color:color-mix(in srgb,var(--rc) 22%,transparent)}}
+tr.soonrow td,.lrow.soonrow{animation:rowPulse 2.6s ease-in-out infinite}
+tr.nowrow td,.lrow.nowrow{background-color:color-mix(in srgb,var(--rc) 12%,transparent)}
+tr.soonrow td:first-child,tr.nowrow td:first-child{box-shadow:inset 3px 0 0 var(--rc)}
+.lrow.soonrow,.lrow.nowrow{box-shadow:inset 3px 0 0 var(--rc)}
+.nomotion tr.soonrow td,.nomotion .lrow.soonrow{animation:none;background-color:color-mix(in srgb,var(--rc) 14%,transparent)}
+@media (prefers-reduced-motion:reduce){tr.soonrow td,.lrow.soonrow{animation:none;background-color:color-mix(in srgb,var(--rc) 14%,transparent)}}
+/* telefonda üstteki arama ve hesap düğmesi sayfa içeriğiyle aynı hizada (16px kenar) */
+@media (max-width:860px){
+  .toolbar{padding-left:calc(16px + var(--sal));padding-right:calc(16px + var(--sar))}
+  .toolbar .tb-right{padding-left:8px}
+  .theme-dark.main-black,.theme-dark.main-black .window,.theme-dark.main-black .main{--win:#000;background:#000}
+}
+html,body{background:#000}

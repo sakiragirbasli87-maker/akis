@@ -221,8 +221,11 @@ function useSwipe(onLeft, onRight) {
 
 function TRow({ x, i, base, selected, q, L, st, act, onPointerSel, onCtx }) {
   const [dx, h, dragging] = useSwipe(() => act.remove([x]), () => act.toggle(x.id));
+  // saati yaklaşan (30 dk içinde) görev yavaşça yanıp söner; şu an süren görev hafif vurgulu kalır
+  const until = !x.done && x.time && x.date === today() ? hm(x.time) - nowMin() : null;
+  const hot = st === "r" ? "nowrow" : until != null && until >= 0 && until <= 30 ? "soonrow" : "";
   return (
-    <tr className={`${selected ? "sel" : ""} ${x.done ? "isdone" : ""}`} style={{ ...dly(base + Math.min(i, 8) * 0.04), transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }}
+    <tr className={`${selected ? "sel" : ""} ${x.done ? "isdone" : ""} ${hot}`} style={{ "--rc": L[x.list]?.color || "var(--acc)",  ...dly(base + Math.min(i, 8) * 0.04), transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }}
       {...h} onClick={(e) => { if (dx) return; isTouch() ? act.edit(x.id) : onPointerSel(e, x.id); }} onDoubleClick={() => act.edit(x.id)}
       onContextMenu={(e) => { e.preventDefault(); onCtx(e, x); }}>
       <td className="firstc"><span className="swok"><LuCheck size={15} strokeWidth={3} />{x.done ? "Geri Al" : "Tamamla"}</span>
@@ -234,9 +237,10 @@ function TRow({ x, i, base, selected, q, L, st, act, onPointerSel, onCtx }) {
   );
 }
 
-const TABS = [["bugun", "Bugün"], ["yakin", "Yaklaşan"], ["gecikmis", "Gecikmiş"], ["tumu", "Tümü"], ["bitti", "Tamamlanan"]];
+const TABS = [["bugun", "Bugün"], ["gecikmis", "Gecikmiş"], ["tumu", "Tümü"], ["bitti", "Tamamlanan"]];
 function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
-  const [tab, setTab] = useState(defTab);
+  useNow(20000);
+  const [tab, setTab] = useState(defTab === "yakin" ? "bugun" : defTab);
   const [sel, setSel] = useState([]);
   const [anchor, setAnchor] = useState(null);
   const [q, setQ] = useState("");
@@ -692,9 +696,11 @@ function ListRow({ x, L, act }) {
   const [leaving, setLeaving] = useState(false);
   const [dx, h, dragging] = useSwipe(() => act.remove([x]), () => act.toggle(x.id));
   const st = status(x);
+  const until = !x.done && x.time && x.date === today() ? hm(x.time) - nowMin() : null;
+  const hot = st === "r" ? "nowrow" : until != null && until >= 0 && until <= 30 ? "soonrow" : "";
   const tog = () => { if (!x.done) { setLeaving(true); setTimeout(() => { act.toggle(x.id); setLeaving(false); }, 650); } else act.toggle(x.id); };
   return (
-    <div className={`lrow ${leaving ? "leaving" : ""} ${x.done ? "isdone" : ""}`} style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }} {...h}
+    <div className={`lrow ${leaving ? "leaving" : ""} ${x.done ? "isdone" : ""} ${hot}`} style={{ "--rc": L[x.list]?.color || "var(--acc)", transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }} {...h}
       onDoubleClick={() => act.edit(x.id)} onClick={() => isTouch() && act.edit(x.id)}>
       <span className="swok"><LuCheck size={15} strokeWidth={3} /></span>
       <Check on={x.done || leaving} color={L[x.list]?.color} onClick={tog} />
