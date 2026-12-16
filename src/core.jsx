@@ -159,8 +159,8 @@ const tNum = (w) => {
 let spokenRe = null, spokenRe2 = null;
 function spokenTime(text) {
   spokenRe ??= new RegExp(
-    `(^|[,;.]\\s*|(?:^|\\s)(?:saat|yarın|bugün|ve|sonra|${GUN_TOK.join("|")})[a-zçğıöşü]*\\s+)` +
-    `(?:(sabah|öğleden\\s+sonra|öğlen?|akşam|gece)\\s+)?(?:saat\\s+)?(${TNW})` +
+    `(^|[,;.]\\s*|(?:^|\\s)(?:saat|yarın|bugün|ve|sonra|her|gün|günü|içi|sonu|ay|${GUN_TOK.join("|")})[a-zçğıöşü]*\\s+)` +
+    `(?:(sabah|öğleden\\s+sonra|öğlen?|akşam|gece)(?:ları|leri)?\\s+)?(?:saat\\s+)?(${TNW})` +
     `(\\s*buçuk(?:ta|da)|[a-zçğıöşü'’]{0,3}\\s+çeyrek\\s+geçe|[a-zçğıöşü'’]{0,3}\\s+çeyrek\\s+kala|\\s+(otuz|kırk\\s?beş|on\\s?beş|yirmi|kırk|elli|\\d{2})(?:da|de|ta|te)|['’]?(?:da|de|ta|te)|\\s+(?:da|de|ta|te))(?=[\\s,.!?;]|$)`, "gi");
   return text.replace(spokenRe, (all, pre, per, hw, form, mw) => {
     let h = tNum(hw), m = 0;
@@ -194,7 +194,15 @@ function parseQuick(text, lists, defList) {
   take(/\s(önemli|yüksek)(?=\s)/i, () => (out.prio = Math.max(out.prio, 1)));
   take(/\s(düşük|önemsiz)(?=\s)/i, () => (out.prio = -1));
   take(/\s#(\S+)/, (m) => { const l = lists.find((x) => lower(x.name).startsWith(lower(m[1])) || x.id.startsWith(lower(m[1]))); if (l) out.list = l.id; });
-  take(/\sher\s+gün(?=\s)/i, () => (out.repeat = "daily"));
+  let dflt = null; // "her sabah" gibi saatsiz tekrarlar için varsayılan saat
+  take(/\s(?:her\s+ay|ayda\s+bir)(?=\s)/i, () => (out.repeat = "monthly"));
+  take(/\s(?:her\s+)?hafta\s+sonu?(?:ları|leri)?(?=\s)/i, () => (out.repeat = "weekend"));
+  take(new RegExp(`\\sher(?=\\s+(?:${GUN_TOK.join("|")}))`, "i"), () => (out.repeat = "weekly"));
+  take(new RegExp(`\\s(${GUN_TOK.join("|")})(?:ları|leri)(?=\\s)`, "i"), (m) => { out.repeat = "weekly"; s = s + " " + m[1] + " "; });
+  take(/\sher\s+(sabah|akşam|gece)(?:ları|leri)?(?=\s)/i, (m) => { out.repeat = "daily"; dflt = { sabah: "08:00", akşam: "19:00", gece: "22:00" }[lower(m[1])]; });
+  take(/\s(sabah|akşam|gece)(?:ları|leri)(?=\s)/i, (m) => { out.repeat = "daily"; dflt = { sabah: "08:00", akşam: "19:00", gece: "22:00" }[lower(m[1])]; });
+  take(/\sher(?=\s+saat\s)/i, () => (out.repeat = "daily"));
+  take(/\s(?:her\s+gün|hergün|günlük|her\s+günü)(?=\s)/i, () => (out.repeat = "daily"));
   take(/\sher\s+hafta(?=\s)/i, () => (out.repeat = "weekly"));
   take(/\shafta\s+içi(?=\s)/i, () => (out.repeat = "weekdays"));
   take(/\s(\d+(?:[.,]\d)?)\s*(dk|dakika|saat|sa)(?=\s)(?!\s*\d)/i, (m) => { const v = parseFloat(m[1].replace(",", ".")); out.dur = /^(dk|dakika)$/i.test(m[2]) ? Math.round(v) : Math.round(v * 60); });
@@ -214,6 +222,8 @@ function parseQuick(text, lists, defList) {
     take(new RegExp(`\\s(${GUN_TOK.join("|")})(?:\\s*günü)?(?=\\s)`, "i"), (m) => {
       const i = GUN_TOK.indexOf(lower(m[1])); let n = (i - dow(t) + 7) % 7; out.date = addDays(t, n);
     });
+  if (!out.time && dflt) out.time = dflt;
+  if (out.repeat !== "none" && !out.date) out.date = out.repeat === "weekend" ? (dow(t) >= 5 ? t : addDays(t, 5 - dow(t))) : t;
   if (out.time && !out.date) out.date = t;
   if (out.time && !out.dur) out.dur = 30;
   out.title = s.replace(/\s+/g, " ").trim().replace(/^[,;.\-–]+\s*|\s*[,;.]+$/g, "");

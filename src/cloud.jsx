@@ -117,31 +117,37 @@ const aiErr = (w) => {
 };
 const aiApi = {
   left: () => { const k = "aiUse:" + today(); return AI_DAILY - (store.get(k, 0) || 0); },
-  organize: async (text, { lists, icons }) => {
+  organize: async (text, { lists, icons, tasks }) => {
     const k = "aiUse:" + today(), used = store.get(k, 0) || 0;
     if (used >= AI_DAILY) throw Object.assign(Error("Bugünkü yapay zekâ düzenleme hakkın doldu (günde " + AI_DAILY + ")."), { user: true });
     const now = new Date(), t = today();
     const gun = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"][now.getDay()];
-    const prompt = `Sen Türkçe bir planlayıcı uygulamasının asistanısın. Kullanıcının hızlı ekleme kutusuna yazdığı metni görev ve not kayıtlarına ayır.
+    const prompt = `Sen Türkçe bir planlayıcı uygulamasının asistanısın. Kullanıcının hızlı ekleme kutusuna yazdığı (ya da sesle söylediği) metni kayıtlara çevir: yeni görev, yeni not ya da mevcut bir görev üzerinde işlem.
 Bugün: ${t} (${gun}), saat ${mhm(now.getHours() * 60 + now.getMinutes())}.
 Listeler (id: ad): ${lists.map((l) => l.id + ": " + l.name).join(", ")}.
 İkonlar (anahtar: anlam): ${icons}.
+Kullanıcının açık görevleri (ref | başlık | tarih | saat): ${tasks && tasks.length ? "\n" + tasks.map((x) => `${x.ref} | ${x.title} | ${x.date || "-"} | ${x.time || "-"}`).join("\n") : "yok"}
 
 Kurallar:
 - Metni anlamlı parçalara böl; her parça ayrı bir kayıt olsun (virgül, "ve", "sonra", nokta gibi yerlerden).
-- Saati ya da günü olan yapılacak iş → tur "gorev". Saati de günü de olmayan her şey (alışveriş kalemleri dahil) → tur "not"; birden çok alışveriş kalemi tek not olabilir ("Süt ve ekmek al"). Saati/tarihi olmayan kısa şeyler, hatırlatmalar, alışveriş kalemleri, bilgiler → tur "not".
-- baslik: kısa, düzgün yazılmış, büyük harfle başlayan Türkçe ifade; kullanıcının ağzından yaz ("anneni ara" → "Annemi ara"). Not için tam cümle olabilir, nokta koyma.
-- Başta söylenen gün ("yarın", "cuma" vb.) yeni bir gün söylenene kadar sonraki parçalar için de geçerlidir ("Yarın birde yemek ye, onda postaneye git" → ikisi de yarın).
-- tarih: YYYY-MM-DD. "yarın", "cuma", "haftaya" gibi ifadeleri bugüne göre çöz. Görevde tarih yoksa ama saat varsa bugünü kullan (saat geçtiyse yine bugün). Not için tarih yoksa boş bırak.
-- saat: 24 saat HH:MM. "9.30" → "09:30"; "akşam 7" → "19:00"; "öğlen" → "12:00". Saat yoksa boş.
-- Metin sesle yazılmış olabilir; saatler yazıyla gelebilir: "onda" → "10:00", "dokuz buçukta" → "09:30", "üçe çeyrek kala" → "14:45", "dokuzu çeyrek geçe" → "09:15". Sabah/akşam belirtilmemişse 1–6 arası saatleri öğleden sonra say ("ikide" → "14:00"). Metin içinde "saat 10:00" gibi düzeltilmiş bir saat varsa onu kullan.
+- Parça mevcut bir görevi değiştirmeyi istiyorsa yeni görev açma, işlem kaydı yaz ve hedef'e o görevin ref'ini koy:
+  · taşıma/erteleme/saat değiştirme/yeniden adlandırma ("postaneyi yarına at", "diş hekimini 15:00'e al", "toplantıyı cumaya ertele") → tur "degistir"; yalnızca değişen alanları doldur (tarih, saat, yeni_baslik, oncelik).
+  · bitirme ("diş hekimini tamamla", "annemi aradım", "postane bitti") → tur "tamamla".
+  · silme/iptal ("toplantıyı sil", "sinemayı iptal et") → tur "sil".
+  · Hedefi başlığa göre eşleştir (ek, büyük-küçük harf, eş anlam esnek: "postaneyi" ↔ "Postaneye git"). Emin olamıyorsan işlem yazma.
+- Yeni iş: saati ya da günü varsa → tur "gorev". Saati de günü de olmayan her şey (alışveriş kalemleri dahil) → tur "not"; birden çok alışveriş kalemi tek not olabilir ("Süt ve ekmek al").
+- baslik: kısa, düzgün, büyük harfle başlayan Türkçe ifade; kullanıcının ağzından ("anneni ara" → "Annemi ara"). Nokta koyma.
+- Başta söylenen gün ("yarın", "cuma" vb.) yeni bir gün söylenene kadar sonraki parçalar için de geçerlidir.
+- tarih: YYYY-MM-DD; "yarın", "cuma", "haftaya" gibi ifadeleri bugüne göre çöz. Görevde tarih yoksa ama saat varsa bugünü kullan.
+- saat: 24 saat HH:MM. "9.30" → "09:30"; "akşam 7" → "19:00"; "öğlen" → "12:00"; "onda" → "10:00"; "dokuz buçukta" → "09:30"; "üçe çeyrek kala" → "14:45". Sabah/akşam yoksa 1–6 arası saatleri öğleden sonra say ("ikide" → "14:00"). Metinde "saat 10:00" gibi düzeltilmiş saat varsa onu kullan.
+- tekrar: "yok" | "gunluk" ("her gün", "her sabah", "akşamları") | "haftaici" | "haftasonu" | "haftalik" ("her pazartesi", "cumaları", "her hafta") | "aylik" ("her ay", "ayda bir"). Haftalık bir gün söylendiyse tarih o günün en yakın tarihi olsun (bugünse bugün). "Her sabah" saatsizse 08:00, "her akşam" saatsizse 19:00 ver. Tekrarlı iş her zaman "gorev"dir.
 - sure: dakika; belirtilmemişse 0.
 - liste: yukarıdaki id'lerden en uygunu (iş → is, alışveriş → alisveris vb.); emin değilsen "kisisel".
 - oncelik: 0 normal; "önemli", "öncelikli" → 1; "acil", "çok önemli", "hemen" → 2; "önemsiz", "boş vaktinde" → -1.
 - ikon: yukarıdaki anahtarlardan konuya en uygun olan; uygun yoksa boş.
 - Uydurma bilgi ekleme; metinde olmayan tarih/saat verme.
 
-Yalnızca şu JSON'u döndür: {"kayitlar":[{"tur":"gorev"|"not","baslik":"","tarih":"","saat":"","sure":0,"liste":"","oncelik":0,"ikon":""}]}
+Yalnızca şu JSON'u döndür: {"kayitlar":[{"tur":"gorev"|"not"|"degistir"|"tamamla"|"sil","hedef":"","baslik":"","yeni_baslik":"","tarih":"","saat":"","sure":0,"tekrar":"yok","liste":"","oncelik":0,"ikon":""}]}
 
 Metin: """${String(text).slice(0, 800)}"""`;
     const { ai, inst } = await aiLoad();

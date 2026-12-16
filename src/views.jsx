@@ -116,7 +116,7 @@ function TaskPop({ x, L, st, left, act, close }) {
     </div>
   );
 }
-const REPEAT_L = { none: "Yok", daily: "Her gün", weekdays: "Hafta içi", weekly: "Her hafta" };
+const REPEAT_L = { none: "Yok", daily: "Her gün", weekdays: "Hafta içi", weekend: "Hafta sonu", weekly: "Her hafta", monthly: "Her ay" };
 
 function UpNext({ tasks, lists, act, planCard }) {
   useNow(15000);
@@ -386,17 +386,32 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
     const text = (typeof t === "string" ? t : v).trim(); if (!text || ai?.busy) return;
     setMenu(null); setAi({ busy: true });
     try {
-      const raw = await act.aiOrganize(spokenTime(text));
+      const { raw, refs } = await act.aiOrganize(spokenTime(text));
       const ids = new Set(lists.map((l) => l.id));
+      const RP = { gunluk: "daily", haftaici: "weekdays", haftasonu: "weekend", haftalik: "weekly", aylik: "monthly" };
+      const okD = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null), okT = (v) => (/^\d{2}:\d{2}$/.test(v || "") ? v : null);
       const items = raw.map((r, i) => {
+        const date = okD(r.tarih), time = okT(r.saat), prio = Math.max(-1, Math.min(2, Math.round(+r.oncelik) || 0));
+        if (["degistir", "tamamla", "sil"].includes(r.tur)) {
+          const x = refs[String(r.hedef || "").trim()]; if (!x) return null;
+          const patch = {};
+          if (r.tur === "degistir") {
+            if (date && date !== x.date) patch.date = date;
+            if (time && time !== x.time) { patch.time = time; if (!x.dur) patch.dur = act.defDur || 30; }
+            const nb = String(r.yeni_baslik || "").trim(); if (nb && nb !== x.title) patch.title = nb.slice(0, 140);
+            if (r.oncelik !== undefined && r.oncelik !== "" && prio !== (x.prio || 0)) patch.prio = prio;
+            if (!Object.keys(patch).length) return null;
+          }
+          return { k: i, on: true, tur: r.tur, target: x, patch, title: x.title };
+        }
         let tur = r.tur === "not" ? "not" : "gorev";
-        const date = /^\d{4}-\d{2}-\d{2}$/.test(r.tarih || "") ? r.tarih : null;
-        const time = /^\d{2}:\d{2}$/.test(r.saat || "") ? r.saat : null;
-        return { k: i, on: true, tur, title: String(r.baslik || "").trim().slice(0, 140), date: date || (tur === "gorev" && time ? today() : null), time,
-          dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio: Math.max(-1, Math.min(2, Math.round(+r.oncelik) || 0)), icon: ICONS[r.ikon] ? r.ikon : null };
-      }).filter((x) => x.title);
+        const repeat = RP[r.tekrar] || "none"; if (repeat !== "none") tur = "gorev";
+        return { k: i, on: true, tur, dateSet: !!date, title: String(r.baslik || "").trim().slice(0, 140), date: date || (tur === "gorev" && (time || repeat !== "none") ? today() : null), time, repeat,
+          dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio, icon: ICONS[r.ikon] ? r.ikon : null };
+      }).filter((x) => x && x.title);
       const loc = parseQuick(text, lists, defList), g = items.filter((x) => x.tur === "gorev");
       if (loc.time && g.length === 1 && !g[0].time) { g[0].time = loc.time; g[0].date = g[0].date || loc.date; }
+      if (loc.repeat !== "none" && g.length === 1 && (g[0].repeat === "none" || g[0].repeat === loc.repeat)) { g[0].repeat = loc.repeat; if (!g[0].dateSet && loc.date) g[0].date = loc.date; if (!g[0].time && loc.time) g[0].time = loc.time; }
       if (loc.time && !g.length && items.length === 1) Object.assign(items[0], { tur: "gorev", time: loc.time, date: items[0].date || loc.date, title: loc.title ? loc.title[0].toLocaleUpperCase("tr") + loc.title.slice(1) : items[0].title });
       items.forEach((x) => { if (x.tur === "gorev" && !x.time && !x.date) x.tur = "not"; }); // kural: saati ve günü olmayan şey nottur
       setAi(items.length ? { items } : { err: "Bu metinden bir görev ya da not çıkarılamadı." });
@@ -419,8 +434,11 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   const aiAdd = () => {
     const sel = (ai?.items || []).filter((x) => x.on);
     sel.forEach((x) => {
-      if (x.tur === "not") act.addNote(x.title, x.date || date || today());
-      else act.add({ title: x.title, date: x.date || date || today(), time: x.time, dur: x.time ? x.dur || act.defDur || 30 : 0, list: x.list, prio: x.prio, repeat: "none", icon: x.icon });
+      if (x.tur === "degistir") act.update(x.target.id, x.patch, `“${x.target.title}” güncellendi`);
+      else if (x.tur === "tamamla") { if (!x.target.done) act.toggle(x.target.id); }
+      else if (x.tur === "sil") act.remove([x.target]);
+      else if (x.tur === "not") act.addNote(x.title, x.date || date || today());
+      else act.add({ title: x.title, date: x.date || date || today(), time: x.time, dur: x.time ? x.dur || act.defDur || 30 : 0, list: x.list, prio: x.prio, repeat: x.repeat || "none", icon: x.icon });
     });
     setAi(null); setV(""); setOv({}); setKind(null);
   };
@@ -518,23 +536,33 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
       {ai && !ai.busy && createPortal(
         <div className="tsheet-bg ai-bg" onClick={(e) => { if (e.target === e.currentTarget) setAi(null); }}>
           <div className="aisheet" role="dialog" aria-label="Gemini önerileri">
-            <div className="ai-h"><span className="ai-badge"><LuSparkles size={14} /></span><div><b>{ai.err ? "Düzenlenemedi" : `${ai.items.length} kayıt önerildi`}</b><small>“{v.trim().slice(0, 80)}{v.trim().length > 80 ? "…" : ""}”</small></div></div>
+            <div className="ai-h"><span className="ai-badge"><LuSparkles size={14} /></span><div><b>{ai.err ? "Düzenlenemedi" : `${ai.items.length} öneri`}</b><small>“{v.trim().slice(0, 80)}{v.trim().length > 80 ? "…" : ""}”</small></div></div>
             {ai.err && <p className="ai-err">{ai.err}<br /><span>Metni yine de normal şekilde ekleyebilirsin.</span>{ai.detail && <code className="ai-det">{ai.detail}</code>}</p>}
-            {ai.items && <div className="ai-list">{ai.items.map((x) => (
+            {ai.items && <div className="ai-list">{ai.items.map((x) => ["degistir", "tamamla", "sil"].includes(x.tur) ? (
+              <div key={x.k} className={`ai-row act ${x.tur} ${x.on ? "" : "off"}`}>
+                <span className="ai-op">{{ degistir: "Değiştir", tamamla: "Tamamla", sil: "Sil" }[x.tur]}</span>
+                <div className="ai-main">
+                  <div className="ai-title"><span className="dot" style={{ background: L[x.target.list]?.color }} /><b className="ai-tt">{x.target.title}</b></div>
+                  <div className="ai-meta">{x.tur === "degistir"
+                    ? <>{[x.patch.title && "“" + x.patch.title + "”", (x.patch.date || x.patch.time) && `${dayLabel(x.patch.date || x.target.date || today(), true)}${(x.patch.time || x.target.time) ? " · " + (x.patch.time || x.target.time) : ""}`, x.patch.prio !== undefined && prioOf(x.patch.prio)[1]].filter(Boolean).join(" · ")}<span className="ai-was"> (önce: {x.target.date ? dayLabel(x.target.date, true) : "tarihsiz"}{x.target.time ? " · " + x.target.time : ""})</span></>
+                    : x.tur === "tamamla" ? (x.target.done ? "Zaten tamamlanmış" : "Tamamlandı olarak işaretlenecek") : "Görev silinecek (Geri Al ile dönebilirsin)"}</div>
+                </div>
+                <button className="ai-x" onClick={() => aiSet(x.k, { on: !x.on })} aria-label={x.on ? "Çıkar" : "Geri al"}>{x.on ? <LuX size={14} /> : <LuRotateCcw size={13} />}</button>
+              </div>) : (
               <div key={x.k} className={`ai-row ${x.on ? "" : "off"}`}>
                 <div className="seg sm ai-kind">{[["gorev", "Görev"], ["not", "Not"]].map(([t, l]) => <button key={t} className={x.tur === t ? "on" : ""} onClick={() => aiSet(x.k, { tur: t })}>{l}</button>)}</div>
                 <div className="ai-main">
                   <div className="ai-title">{x.tur === "gorev" && x.icon ? <IconTile k={x.icon} size={22} /> : <span className="dot" style={{ background: x.tur === "not" ? "var(--red)" : L[x.list]?.color }} />}
                     <input value={x.title} onChange={(e) => aiSet(x.k, { title: e.target.value })} aria-label="Başlık" /></div>
                   <div className="ai-meta">{x.tur === "gorev"
-                    ? <>{dayLabel(x.date || date || today(), true)}{x.time ? " · " + x.time : ""} · {L[x.list]?.name || "Kişisel"}{x.prio ? " · " + prioOf(x.prio)[1] : ""}</>
+                    ? <>{dayLabel(x.date || date || today(), true)}{x.time ? " · " + x.time : ""} · {L[x.list]?.name || "Kişisel"}{x.repeat && x.repeat !== "none" ? " · ↻ " + REPEAT_L[x.repeat] : ""}{x.prio ? " · " + prioOf(x.prio)[1] : ""}</>
                     : <>{dayLabel(x.date || date || today(), true)} notuna eklenecek</>}</div>
                 </div>
                 <button className="ai-x" onClick={() => aiSet(x.k, { on: !x.on })} aria-label={x.on ? "Çıkar" : "Geri al"}>{x.on ? <LuX size={14} /> : <LuRotateCcw size={13} />}</button>
               </div>))}</div>}
             <div className="ai-f">
               <button className="btn" onClick={() => setAi(null)}>Vazgeç</button>
-              {ai.items ? <button className="btn pri" disabled={!ai.items.some((x) => x.on && x.title.trim())} onClick={aiAdd}>{(() => { const n = ai.items.filter((x) => x.on).length; return n > 1 ? `${n} kaydı ekle` : "Ekle"; })()}</button>
+              {ai.items ? <button className="btn pri" disabled={!ai.items.some((x) => x.on && x.title.trim())} onClick={aiAdd}>{(() => { const n = ai.items.filter((x) => x.on).length; const acts = ai.items.filter((x) => x.on && ["degistir", "tamamla", "sil"].includes(x.tur)).length; return acts && acts === n ? (n > 1 ? `${n} işlemi uygula` : "Uygula") : n > 1 ? `${n} kaydı uygula` : "Ekle"; })()}</button>
                 : <button className="btn pri" onClick={() => { setAi(null); submit(); }}>Normal ekle</button>}
             </div>
           </div>
@@ -543,12 +571,54 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   );
 }
 
-function TodayPage({ tasks, lists, act, go, counts, openDay, prefs }) {
+/* Günün özeti: tamamen yerelde üretilir (Gemini/ses yok) */
+function daySummary({ tasks, habits = [], notes = {}, lists }) {
+  const t = today(), nm = nowMin(), hr = new Date().getHours();
+  const L = Object.fromEntries(lists.map((l) => [l.id, l]));
+  const td = tasks.filter((x) => x.date === t), open = td.filter((x) => !x.done), done = td.length - open.length;
+  const timed = open.filter((x) => x.time).sort((a, b) => hm(a.time) - hm(b.time));
+  const up = timed.filter((x) => hm(x.time) + (x.dur || 0) >= nm), missed = timed.filter((x) => hm(x.time) + (x.dur || 0) < nm);
+  const loose = open.filter((x) => !x.time);
+  const late = tasks.filter((x) => !x.done && x.date && x.date < t);
+  const names = (arr, n = 3) => arr.slice(0, n).map((x) => x.title).join(", ") + (arr.length > n ? ` ve ${arr.length - n} tane daha` : "");
+  const lines = [];
+  lines.push({ k: "hi", text: (hr < 12 ? "Günaydın" : hr < 18 ? "İyi günler" : "İyi akşamlar") + "! " + (open.length ? `Bugün ${open.length} görevin var${done ? `, ${done} tanesini bitirdin` : ""}.` : td.length ? `Bugünün ${td.length} görevinin hepsini bitirdin. 🎉` : "Bugün için planlanmış görevin yok.") });
+  if (up.length) {
+    const [n0, ...rest] = up, s0 = hm(n0.time) - nm;
+    lines.push({ k: "next", ic: "clock", text: `Sıradaki: ${n0.title}, saat ${n0.time}${s0 > 0 ? ` (${relMin(s0)} sonra)` : " (şimdi)"}.`, task: n0 });
+    if (rest.length) lines.push({ k: "after", ic: "list", text: "Ardından: " + rest.slice(0, 3).map((x) => `${x.time} ${x.title}`).join(", ") + (rest.length > 3 ? ` ve ${rest.length - 3} tane daha` : "") + "." });
+  }
+  if (missed.length) lines.push({ k: "missed", ic: "warn", text: `Saati geçen ${missed.length} görev: ${names(missed, 2)}.` });
+  if (loose.length) lines.push({ k: "loose", ic: "list", text: `Saati belirsiz: ${names(loose)}.` });
+  if (late.length) lines.push({ k: "late", ic: "warn", text: `Önceki günlerden geciken ${late.length} görev var${late.length <= 2 ? ": " + names(late, 2) : ""}.` });
+  if (habits.length) { const p = habits.filter((h) => !h.log?.[t]); lines.push({ k: "hab", ic: "flame", text: p.length ? `Bekleyen alışkanlıklar: ${p.slice(0, 4).map((h) => h.name).join(", ")}.` : "Bugünkü bütün alışkanlıklarını tamamladın." }); }
+  const note = (notes[t] || "").split("\n").filter((l) => l.trim()).length;
+  if (note) lines.push({ k: "note", ic: "note", text: `Bugünün notunda ${note} satır var.` });
+  const tm = tasks.filter((x) => !x.done && x.date === addDays(t, 1)).sort(sortTasks);
+  if (tm.length && hr >= 15) lines.push({ k: "tom", ic: "cal", text: `Yarın ${tm.length} görev var${tm[0].time ? `; ilki ${tm[0].time} ${tm[0].title}` : ""}.` });
+  return lines;
+}
+function DaySummary({ tasks, habits, notes, lists, act, onClose }) {
+  const lines = daySummary({ tasks, habits, notes, lists });
+  const IC = { clock: LuClock, list: LuList, warn: LuTriangleAlert, flame: LuFlame, note: LuNotebookPen, cal: LuCalendar };
+  const copy = () => { navigator.clipboard?.writeText(lines.map((l) => l.text).join("\n")).then(() => act.notify?.("Özet kopyalandı", null, "ok")).catch(() => {}); };
+  return (
+    <div className="box dsum rise" role="region" aria-label="Günün özeti">
+      <div className="dsum-h"><b><LuSun size={15} />Günün özeti</b><span><button className="dsum-b" onClick={copy} aria-label="Özeti kopyala" title="Kopyala"><LuCopy size={14} /></button><button className="dsum-b" onClick={onClose} aria-label="Özeti kapat"><LuX size={15} /></button></span></div>
+      <p className="dsum-hi">{lines[0].text}</p>
+      {lines.length > 1 && <ul>{lines.slice(1).map((l) => { const I = IC[l.ic] || LuList; return <li key={l.k} className={l.ic === "warn" ? "warn" : ""} onClick={l.task ? () => act.edit(l.task.id) : undefined}><I size={14} /><span>{l.text}</span></li>; })}</ul>}
+    </div>
+  );
+}
+function TodayPage({ tasks, lists, act, go, counts, openDay, prefs, habits, notes }) {
   const t = today(), d = pd(t);
+  const [sum, setSum] = useState(false);
   return (
     <>
       <h1 className="rise" style={dly(0.5)}><PageMenu />Bugün</h1>
-      <p className="sub-h rise" style={dly(0.55)}>{GUN_L[dow(t)]}, {d.getDate()} {AY_L[d.getMonth()]}{HOL[t] ? <> · <span style={{ color: "var(--red)" }}>{HOL[t]}</span></> : null}</p>
+      <p className="sub-h rise" style={dly(0.55)}>{GUN_L[dow(t)]}, {d.getDate()} {AY_L[d.getMonth()]}{HOL[t] ? <> · <span style={{ color: "var(--red)" }}>{HOL[t]}</span></> : null}
+        <button className={`sum-btn ${sum ? "on" : ""}`} onClick={() => setSum((v) => !v)} aria-expanded={sum}><LuSun size={13} />Günün özeti</button></p>
+      {sum && <DaySummary tasks={tasks} habits={habits} notes={notes} lists={lists} act={act} onClose={() => setSum(false)} />}
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
       <div className="row1">
         <DayFlow tasks={tasks} lists={lists} act={act} go={go} />
@@ -905,7 +975,7 @@ function HabitsPage({ habits, setHabits, notify }) {
 }
 
 /* ═════════ NOTLAR ═════════ */
-function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay }) {
+function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay, act }) {
   const d = noteDay || today();
   const [val, setVal] = useState(notes[d] || "");
   const [saved, setSaved] = useState(true);
@@ -919,6 +989,21 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay }) {
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
   const dayTasks = tasks.filter((x) => x.date === d).sort(sortTasks);
   const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+  const taRef = useRef(null);
+  // imleçteki satırı (ya da seçili metni) saat/gün çözümleyerek göreve çevirir, satırı nottan kaldırır
+  const toTask = () => {
+    const ta = taRef.current, v = val; if (!ta || !act) return;
+    let a = ta.selectionStart ?? v.length, b = ta.selectionEnd ?? a, start, end;
+    if (a !== b) { start = a; end = b; } else { start = v.lastIndexOf("\n", a - 1) + 1; end = v.indexOf("\n", a); if (end < 0) end = v.length; }
+    const clean = v.slice(start, end).replace(/^\s*[•\-*–]\s*/, "").trim();
+    if (!clean) { act.notify?.("Göreve çevirmek için bir satıra dokun ya da metin seç"); return; }
+    const p = parseQuick(clean, lists, "kisisel");
+    const title = (p.title || clean).replace(/^./, (c) => c.toLocaleUpperCase("tr"));
+    const x = act.add({ ...p, title, date: p.date || d, dur: p.dur || 0 });
+    const rest = (v.slice(0, start) + v.slice(end)).replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "");
+    change(rest);
+    act.notify?.(`Göreve çevrildi: ${title}`, { label: "Geri Al", run: () => { change(v); if (x) act.remove([x]); } }, "ok", x?.time ? `${dayLabel(x.date, true)} · ${x.time}` : dayLabel(x?.date || d, true));
+  };
   return (
     <>
       <h1 className="rise"><PageMenu />Notlar</h1>
@@ -936,8 +1021,8 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay }) {
           <div className="ne-h"><button className={`ne-ic ${icon ? "set" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-label="Nota ikon seç" title="İkon seç">{icon ? <IconTile k={icon} size={26} /> : <LuPlus size={14} />}</button><b>{dayLabel(d)}</b>{HOL[d] && <span className="stl" style={{ color: "var(--red)" }}>{HOL[d]}</span>}<span className={`saved ${saved ? "on" : ""}`}>{saved ? <><LuCheck size={11} /> Kaydedildi</> : "Yazılıyor…"}</span></div>
           {ipOpen && <div className="ne-ip"><IconPicker value={icon} onPick={setIcon} /></div>}
           {dayTasks.length > 0 && <div className="ne-tasks">{dayTasks.map((x) => <span key={x.id} className={`chip ${x.done ? "isdone" : ""}`}>{x.icon ? <IconGlyph k={x.icon} size={12} /> : <span className="dot" style={{ background: L[x.list]?.color }} />}{x.time && `${x.time} `}{x.title}</span>)}</div>}
-          <textarea value={val} onChange={(e) => change(e.target.value)} placeholder="Bugün neler oldu? Aklındakileri yaz…" />
-          <div className="ne-f">{words} kelime</div>
+          <textarea ref={taRef} value={val} onChange={(e) => change(e.target.value)} placeholder="Bugün neler oldu? Aklındakileri yaz…" />
+          <div className="ne-f"><span>{words} kelime</span>{act && val.trim() && <button className="ne-totask" onMouseDown={(e) => e.preventDefault()} onClick={toTask} title="İmleçteki satırı ya da seçili metni göreve çevirir"><LuListTodo size={14} />Satırı göreve çevir</button>}</div>
         </div>
       </div>
     </>
