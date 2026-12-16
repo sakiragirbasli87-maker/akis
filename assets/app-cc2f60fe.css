@@ -167,7 +167,7 @@ h2{font-size:16px;font-weight:600;margin:0 0 8px;padding-left:2px}
 .rc-h{display:flex;gap:10px;align-items:center}
 .appi{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;flex:none;color:#fff;box-shadow:inset 0 .5px 0 rgba(255,255,255,.3),0 1px 2px rgba(0,0,0,.2)}
 .appi.flow{background:linear-gradient(160deg,#4cd964,#22a447)}
-.appi.note{background:linear-gradient(160deg,#FFB340,#FF8A00)}
+.appi.note{background:linear-gradient(160deg,#ffd54a,#f5a623)}
 .appi.sm{width:22px;height:22px;border-radius:6px}
 .rc-h b{font-weight:600;font-size:16px;display:block;white-space:nowrap}
 .rc-h small{color:var(--tx2);font-size:14px}
@@ -1596,22 +1596,3 @@ html,body{background:#000}
 .acct-alert{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:14px;font-size:12.5px;font-weight:600;white-space:nowrap;
   color:var(--orange);background:color-mix(in srgb,var(--orange) 15%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--orange) 40%,transparent);animation:popIn2 .25s cubic-bezier(.2,1.2,.4,1) both}
 @media (max-width:860px){.acct-alert{height:34px;padding:0 11px;border-radius:17px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}}
-/* ══ akış kareleri: renk görevin/notun rengi (görev kırmızı, not turuncu); durum yalnızca saat yazısında ve dış halkada ══ */
-.runs.feed .sq.v2:not(.d) .sq-in{background:color-mix(in srgb,var(--lc,var(--acc)) 20%,var(--content))!important;color:var(--lc,var(--acc))!important;
-  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--lc,var(--acc)) 70%,transparent)!important}
-.runs.feed .sq.v2.m .sq-in{box-shadow:inset 0 0 0 2px var(--lc,var(--acc))!important}
-.runs.feed .sq.v2.r:not(.d) .sq-in,.runs.feed .sq.v2.cur:not(.d):not(.m) .sq-in{background:color-mix(in srgb,var(--lc,var(--acc)) 32%,var(--content))!important;
-  box-shadow:inset 0 0 0 2px var(--lc,var(--acc)),0 0 0 3px var(--content),0 0 0 5px var(--green)!important;animation:none}
-.runs.feed .sq.v2.other:not(.d) .sq-in{opacity:.7}
-/* saat yazısı da karenin (listenin) renginde */
-.runs.feed .sq.v2 .sqtime,.runs.feed .sq.v2.r .sqtime,.runs.feed .sq.v2.m .sqtime,.runs.feed .sq.v2.cur:not(.d):not(.m) .sqtime,.runs.feed .sq.v2.hot .sqtime{color:var(--lc,var(--acc))}
-.runs.feed .sq.v2.d .sqtime{color:var(--lc,var(--acc));opacity:.6}
-/* renk denetimi düzeltmeleri: tik rozeti kare rengiyle karışmasın, "şimdi" halkası yeşil listeyle karışmasın, üzerine gelince vurgu geri gelsin */
-.runs.feed .sq.v2 .sqb.ok{background:var(--tx)!important;color:var(--content)!important;box-shadow:0 0 0 2px var(--content)!important}
-.runs.feed .sq.v2.r:not(.d) .sq-in,.runs.feed .sq.v2.cur:not(.d):not(.m) .sq-in{box-shadow:inset 0 0 0 2px var(--lc,var(--acc)),0 0 0 3px var(--content),0 0 0 5px var(--tx)!important}
-.runs.feed .sq.v2.hot:not(.d) .sq-in{background:color-mix(in srgb,var(--lc,var(--acc)) 34%,var(--content))!important}
-/* geciken: açık sarı yazı, karesi soluk */
-:root{--late:#FFE27A}
-.theme-light{--late:#9A7400}
-.runs.feed .sq.v2.m:not(.hot) .sq-in{opacity:.45}
-.runs.feed .sq.v2.m .sqtime{color:var(--late)!important}
