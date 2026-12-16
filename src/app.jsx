@@ -136,6 +136,8 @@ function App() {
   const [tasks, setTasks] = usePersist("tasks", seedTasks);
   useEffect(() => { if (tasks.some((t) => t.prio > 2)) setTasks((ts) => ts.map((t) => (t.prio > 2 ? { ...t, prio: 2 } : t))); }, []);
   const [lists, setLists] = usePersist("lists", LISTS0);
+  // bir kerelik: "İş" listesinin eski turuncu rengi kırmızıya geçer (sonradan kendi seçtiğin renge dokunmaz)
+  useEffect(() => { if (store.get("isRed", false)) return; const l = lists.find((x) => x.id === "is"); if (!l) return; store.set("isRed", true); if (String(l.color).toUpperCase() === "#FF9F0A") setLists((ls) => ls.map((x) => (x.id === "is" ? { ...x, color: "#FF453A" } : x))); }, [lists]);
   const [habits, setHabits] = usePersist("habits", seedHabits);
   const [archive, setArchive] = usePersist("archive", () => []);
   const [notes, setNotes] = usePersist("notes", () => ({ [today()]: "Sabah koşusu iyi geçti. Öğleden sonraki sunum için son slaytları gözden geçir.\n\n— Haftaya: diş hekimi, atölye." }));
