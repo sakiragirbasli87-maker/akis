@@ -122,7 +122,7 @@ Listeler (id: ad): ${lists.map((l) => l.id + ": " + l.name).join(", ")}.
 
 Kurallar:
 - Metni anlamlı parçalara böl; her parça ayrı bir kayıt olsun (virgül, "ve", "sonra", nokta gibi yerlerden).
-- Saat ya da tarih içeren, yapılacak bir iş → tur "gorev". Saati/tarihi olmayan kısa şeyler, hatırlatmalar, alışveriş kalemleri, bilgiler → tur "not".
+- Saati ya da günü olan yapılacak iş → tur "gorev". Saati de günü de olmayan her şey (alışveriş kalemleri dahil) → tur "not"; birden çok alışveriş kalemi tek not olabilir ("Süt ve ekmek al"). Saati/tarihi olmayan kısa şeyler, hatırlatmalar, alışveriş kalemleri, bilgiler → tur "not".
 - baslik: kısa, düzgün yazılmış, büyük harfle başlayan Türkçe ifade; kullanıcının ağzından yaz ("anneni ara" → "Annemi ara"). Not için tam cümle olabilir, nokta koyma.
 - Başta söylenen gün ("yarın", "cuma" vb.) yeni bir gün söylenene kadar sonraki parçalar için de geçerlidir ("Yarın birde yemek ye, onda postaneye git" → ikisi de yarın).
 - tarih: YYYY-MM-DD. "yarın", "cuma", "haftaya" gibi ifadeleri bugüne göre çöz. Görevde tarih yoksa ama saat varsa bugünü kullan (saat geçtiyse yine bugün). Not için tarih yoksa boş bırak.

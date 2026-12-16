@@ -387,9 +387,10 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
       const raw = await act.aiOrganize(spokenTime(text));
       const ids = new Set(lists.map((l) => l.id));
       const items = raw.map((r, i) => {
-        const tur = r.tur === "not" ? "not" : "gorev";
+        let tur = r.tur === "not" ? "not" : "gorev";
         const date = /^\d{4}-\d{2}-\d{2}$/.test(r.tarih || "") ? r.tarih : null;
         const time = /^\d{2}:\d{2}$/.test(r.saat || "") ? r.saat : null;
+        if (tur === "gorev" && !time && !date) tur = "not"; // kural: saati ve günü olmayan şey nottur
         return { k: i, on: true, tur, title: String(r.baslik || "").trim().slice(0, 140), date: date || (tur === "gorev" && time ? today() : null), time,
           dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio: Math.max(-1, Math.min(2, Math.round(+r.oncelik) || 0)), icon: ICONS[r.ikon] ? r.ikon : null };
       }).filter((x) => x.title);

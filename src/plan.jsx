@@ -540,7 +540,7 @@ Listeler (id: ad): ${lists.map((l) => l.id + ": " + l.name).join(", ")}.
 
 Kurallar:
 - Metni anlamlı parçalara böl; her parça ayrı bir kayıt olsun (virgül, "ve", "sonra", nokta gibi yerlerden).
-- Saat ya da tarih içeren, yapılacak bir iş → tur "gorev". Saati/tarihi olmayan kısa şeyler, hatırlatmalar, alışveriş kalemleri, bilgiler → tur "not".
+- Saati ya da günü olan yapılacak iş → tur "gorev". Saati de günü de olmayan her şey (alışveriş kalemleri dahil) → tur "not"; birden çok alışveriş kalemi tek not olabilir ("Süt ve ekmek al"). Saati/tarihi olmayan kısa şeyler, hatırlatmalar, alışveriş kalemleri, bilgiler → tur "not".
 - baslik: kısa, düzgün yazılmış, büyük harfle başlayan Türkçe ifade; kullanıcının ağzından yaz ("anneni ara" → "Annemi ara"). Not için tam cümle olabilir, nokta koyma.
 - Başta söylenen gün ("yarın", "cuma" vb.) yeni bir gün söylenene kadar sonraki parçalar için de geçerlidir ("Yarın birde yemek ye, onda postaneye git" → ikisi de yarın).
 - tarih: YYYY-MM-DD. "yarın", "cuma", "haftaya" gibi ifadeleri bugüne göre çöz. Görevde tarih yoksa ama saat varsa bugünü kullan (saat geçtiyse yine bugün). Not için tarih yoksa boş bırak.
@@ -914,7 +914,7 @@ function SyncLine({ status }) {
   return <span className="syncl">Bağlanıyor…</span>;
 }
 
-const APP_VER = "2026-12-16-41";
+const APP_VER = "2026-12-16-42";
 /* ═════════ PWA: kurulum, service worker, güncelleme ═════════ */
 const isStandalone = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { return false; } };
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -1422,9 +1422,10 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
       const raw = await act.aiOrganize(spokenTime(text));
       const ids = new Set(lists.map((l) => l.id));
       const items = raw.map((r, i) => {
-        const tur = r.tur === "not" ? "not" : "gorev";
+        let tur = r.tur === "not" ? "not" : "gorev";
         const date = /^\d{4}-\d{2}-\d{2}$/.test(r.tarih || "") ? r.tarih : null;
         const time = /^\d{2}:\d{2}$/.test(r.saat || "") ? r.saat : null;
+        if (tur === "gorev" && !time && !date) tur = "not"; // kural: saati ve günü olmayan şey nottur
         return { k: i, on: true, tur, title: String(r.baslik || "").trim().slice(0, 140), date: date || (tur === "gorev" && time ? today() : null), time,
           dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio: Math.max(-1, Math.min(2, Math.round(+r.oncelik) || 0)), icon: ICONS[r.ikon] ? r.ikon : null };
       }).filter((x) => x.title);
