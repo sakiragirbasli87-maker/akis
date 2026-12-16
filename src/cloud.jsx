@@ -368,7 +368,9 @@ function useCloudSync({ state, apply, notify, reset }) {
   }, [user?.email, notify]);
 
   // push local changes (debounced)
-  const sig = JSON.stringify(state);
+  // veri değişmedikçe yeniden metne çevirme (ağır veride her çizimde ~20 ms tasarruf)
+  const lazyState = useDeferredValue(state); // önce ekran güncellenir, karşılaştırma sonra (boşta) yapılır
+  const sig = useMemo(() => JSON.stringify(lazyState), [lazyState]);
   useEffect(() => {
     if (!user || !user.verified || r.current.first) return;
     if (r.current.base && sig === JSON.stringify(r.current.base)) return;
@@ -392,7 +394,7 @@ function useCloudSync({ state, apply, notify, reset }) {
     wipeLocal(uid);
   }, [push, user?.uid, user?.verified]);
 
-  return { user, status, avail, push, checkVerify, resendVerify, signOut };
+  return { user, status, avail, push, checkVerify, resendVerify, signOut, size: sig.length };
 }
 
 /* ── UI: account sheet ── */

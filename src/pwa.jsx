@@ -1,7 +1,8 @@
-const APP_VER = "2026-12-16-51";
+const APP_VER = "2026-12-16-52";
 /* ═════════ PWA: kurulum, service worker, güncelleme ═════════ */
 const isStandalone = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { return false; } };
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isIOS = () => IS_IOS;
 const canSW = () => "serviceWorker" in navigator && ((location.protocol === "https:" && /github\.io$/.test(location.hostname)) || location.hostname === "localhost");
 
 function usePWA(notify) {

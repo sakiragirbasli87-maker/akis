@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback, Suspense } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback, Suspense, useDeferredValue } from "react";
 import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 import {
@@ -33,8 +33,10 @@ const usePersist = (k, d) => {
 };
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const pd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
-const addDays = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
+// tarih yardımcıları sık çağrılır (binlerce görevde her çizimde); sonuçlar önbelleklenir
+const PD = new Map(), AD = new Map();
+const pd = (s) => { let t = PD.get(s); if (t === undefined) { const [y, m, d] = s.split("-").map(Number); t = new Date(y, m - 1, d).getTime(); if (PD.size > 5000) PD.clear(); PD.set(s, t); } return new Date(t); };
+const addDays = (s, n) => { const k = s + "|" + n; let r = AD.get(k); if (r === undefined) { const d = pd(s); d.setDate(d.getDate() + n); r = ymd(d); if (AD.size > 20000) AD.clear(); AD.set(k, r); } return r; };
 const today = () => ymd(new Date());
 const dow = (s) => (pd(s).getDay() + 6) % 7;
 const weekStart = (s) => addDays(s, -dow(s));
@@ -415,9 +417,16 @@ function Scroller({ children, onRefresh, dir, innerRef }) {
   useEffect(() => {
     const el = ref.current; if (!el) return;
     const m = el.closest(".main"); let on = false;
-    const f = () => { const v = el.scrollTop > 28; if (v !== on) { on = v; m?.classList.toggle("scrolled", v); } };
-    f(); el.addEventListener("scroll", f, { passive: true });
-    return () => { el.removeEventListener("scroll", f); m?.classList.remove("scrolled"); };
+    // kaydırma sürerken süs animasyonlarını duraklat (nabız, alev, parıltı): kareler takılmasın
+    let moving = false, tm = 0;
+    const stop = () => { moving = false; m?.classList.remove("scrolling"); };
+    const f = () => {
+      const v = el.scrollTop > 28; if (v !== on) { on = v; m?.classList.toggle("scrolled", v); }
+      if (!moving) { moving = true; m?.classList.add("scrolling"); }
+      clearTimeout(tm); tm = setTimeout(stop, 180);
+    };
+    f(); stop(); el.addEventListener("scroll", f, { passive: true });
+    return () => { el.removeEventListener("scroll", f); clearTimeout(tm); m?.classList.remove("scrolled", "scrolling"); };
   }, []);
   // açılır pencereler, saat seçici ve menüler içindeki kaydırmalar aşağı çekip yenilemeyi tetiklemez
   const NO_PTR = ".cal-body,.no-ptr,.tsheet-bg,.qa-menu,.wheel,.sheet,.sheet-scrim,.spot,.spot-scrim,.ctx";

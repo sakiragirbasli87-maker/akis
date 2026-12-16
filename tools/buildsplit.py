@@ -10,7 +10,7 @@ NM = '/opt/npm-tools/node_modules'
 ENV = {**os.environ, 'NODE_PATH': NM}
 ESB = NM + '/.bin/esbuild'
 
-def build(out=ROOT / 'dist', main_hook=None, lazy_hook=None):
+def build(out=ROOT / 'dist', main_hook=None, lazy_hook=None, minify=True):
     P = ROOT / 'plan'
     views = (P / 'views.jsx').read_text()
     kept, lazy, mode = [], [], None
@@ -41,7 +41,7 @@ def build(out=ROOT / 'dist', main_hook=None, lazy_hook=None):
 
     shutil.rmtree(out, ignore_errors=True); (out / 'assets').mkdir(parents=True); (out / 'fonts').mkdir()
     meta = ROOT / 'build' / 'split-meta.json'
-    subprocess.run([ESB, str(src / 'main.jsx'), '--bundle', '--splitting', '--format=esm', '--minify', '--jsx=automatic',
+    subprocess.run([ESB, str(src / 'main.jsx'), '--bundle', '--splitting', '--format=esm', *(['--minify'] if minify else []), '--jsx=automatic',
                     '--define:process.env.NODE_ENV="production"', f'--outdir={out}/assets', '--entry-names=[name]-[hash]',
                     '--chunk-names=c-[hash]', f'--metafile={meta}', '--log-level=warning', '--target=es2020'], check=True, env=ENV)
     m = json.loads(meta.read_text())

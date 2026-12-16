@@ -12,15 +12,25 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
     if (!el || el.closest(".tree.closed")) { setAct(null); return; }
     setAct({ top: el.offsetTop, h: el.offsetHeight });
   }, []);
-  useLayoutEffect(measure, [route, openLists, lists, adding, measure]);
+  // ölçüm çizimden sonra: düzen hazırken okumak ucuz; geçişte tüm sayfanın düzenini zorla hesaplatmaz
+  useEffect(() => { const f = requestAnimationFrame(() => requestAnimationFrame(measure)); return () => cancelAnimationFrame(f); }, [route, openLists, lists, adding, measure]);
   useEffect(() => { const x = setTimeout(measure, 400); return () => clearTimeout(x); }, [openLists, measure]);
   useEffect(() => { addEventListener("resize", measure); return () => removeEventListener("resize", measure); }, [measure]);
   useEffect(() => { if (!ctx) return; const off = () => setCtx(null); addEventListener("pointerdown", off); return () => removeEventListener("pointerdown", off); }, [ctx]);
   const over = (e) => { const el = e.target.closest?.(".row"); if (el && box.current.contains(el) && !el.closest(".tree.closed")) setHov({ top: el.offsetTop, h: el.offsetHeight }); };
   const nm = nowMin();
-  const todayLeft = tasks.filter((x) => x.date === t && !x.done).length;
-  const late = tasks.filter((x) => status(x, t, nm) === "m").length;
-  const open = tasks.filter((x) => !x.done).length;
+  // rozet sayıları tek geçişte (her çizimde görevleri tekrar tekrar taramak yerine)
+  const cnt = useMemo(() => {
+    const c = { todayLeft: 0, late: 0, open: 0, list: {} };
+    for (const x of tasks) {
+      if (x.done) continue;
+      c.open++; c.list[x.list] = (c.list[x.list] || 0) + 1;
+      if (x.date === t) c.todayLeft++;
+      if (status(x, t, nm) === "m") c.late++;
+    }
+    return c;
+  }, [tasks, t, nm]);
+  const { todayLeft, late, open } = cnt;
   const hDone = habits.filter((h) => h.log[t]).length;
   const row = (k, delay, badge, on = view === k && !sub) => {
     const V = VIEWS[k], I = V.icon;
@@ -49,7 +59,7 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
             {lists.map((l, i) => (
               <button key={l.id} className={`row rise ${view === "gorevler" && sub === l.id ? "on" : ""}`} style={dly(0.65 + i * 0.05)} onClick={() => go("gorevler:" + l.id)}
                 onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, l }); }}>
-                <span className="ldot" style={{ background: l.color }} /><span>{l.name}</span><span className="badge"><Num v={tasks.filter((x) => x.list === l.id && !x.done).length} /></span>
+                <span className="ldot" style={{ background: l.color }} /><span>{l.name}</span><span className="badge"><Num v={cnt.list[l.id] || 0} /></span>
               </button>
             ))}
             {adding && (
@@ -155,11 +165,11 @@ function App() {
   const pwa = usePWA(notify);
   /* ── bulut eşitleme ── */
   const bundle = useMemo(() => ({ tasks, lists, habits, notes, archive }), [tasks, lists, habits, notes, archive]);
-  // bulut belgesinin yaklaşık boyutu (Firestore sınırı 1 MB; 950 KB'ta eşitleme durur)
-  const cloudSize = useMemo(() => JSON.stringify(bundle).length, [bundle]);
+
   const applyCloud = useCallback((m) => { setTasks(m.tasks || []); m.lists?.length && setLists(m.lists); setHabits(m.habits || []); setNotes(m.notes || {}); if (Array.isArray(m.archive)) setArchive(m.archive); }, []);
   const resetLocal = () => { undo.current = []; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setNotes({}); setSample(sampleHistory()); };
   const sync = useCloudSync({ state: bundle, apply: applyCloud, notify, reset: resetLocal });
+  const cloudSize = sync.size; // bulut belgesinin yaklaşık boyutu (Firestore sınırı 1 MB)
   const [acctOpen, setAcctOpen] = useState(false), [acctSet, setAcctSet] = useState(false);
   const acct = { ...sync, open: () => setAcctOpen(true), settings: () => setAcctSet(true), signOut: async () => { try { await sync.signOut(); notify("Çıkış yapıldı · hesabının verileri bu cihazdan kaldırıldı", null, "ok"); } catch (e) { notify(fbErr(e), null, "err"); } } };
   const nav = useCallback((key) => {
