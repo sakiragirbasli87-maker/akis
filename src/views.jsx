@@ -88,7 +88,7 @@ function DayFlow({ tasks, lists, act, go }) {
             <span className="stl" style={{ color: ST_COLOR[status(shown[hot], t, nm)] }}>{ST_LABEL[status(shown[hot], t, nm)]}</span>
           </div>
         )}
-        {pinned && <TaskPop x={pinned} L={L} st={status(pinned, t, nm)} left={Math.min(pinIdx * step + 8, 290)} act={act} close={() => setPin(null)} />}
+        {pinned && <TaskPop x={pinned} L={L} st={status(pinned, t, nm)} left={Math.max(24, Math.min(pinIdx * step + 8, rw - Math.min(rw < 500 ? 300 : 280, innerWidth - 24) + 24))} act={act} close={() => setPin(null)} />}
       </div>
       <div className="stats rise" style={dly(2)}>
         <span style={{ color: "var(--acc)" }}><b style={{ color: "inherit" }}><Num v={c.d || 0} /></b> tamamlandı</span>·
