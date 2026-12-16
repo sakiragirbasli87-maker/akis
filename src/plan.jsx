@@ -542,12 +542,13 @@ Kurallar:
 - Metni anlamlı parçalara böl; her parça ayrı bir kayıt olsun (virgül, "ve", "sonra", nokta gibi yerlerden).
 - Saat ya da tarih içeren, yapılacak bir iş → tur "gorev". Saati/tarihi olmayan kısa şeyler, hatırlatmalar, alışveriş kalemleri, bilgiler → tur "not".
 - baslik: kısa, düzgün yazılmış, büyük harfle başlayan Türkçe ifade; kullanıcının ağzından yaz ("anneni ara" → "Annemi ara"). Not için tam cümle olabilir, nokta koyma.
+- Başta söylenen gün ("yarın", "cuma" vb.) yeni bir gün söylenene kadar sonraki parçalar için de geçerlidir ("Yarın birde yemek ye, onda postaneye git" → ikisi de yarın).
 - tarih: YYYY-MM-DD. "yarın", "cuma", "haftaya" gibi ifadeleri bugüne göre çöz. Görevde tarih yoksa ama saat varsa bugünü kullan (saat geçtiyse yine bugün). Not için tarih yoksa boş bırak.
 - saat: 24 saat HH:MM. "9.30" → "09:30"; "akşam 7" → "19:00"; "öğlen" → "12:00". Saat yoksa boş.
 - Metin sesle yazılmış olabilir; saatler yazıyla gelebilir: "onda" → "10:00", "dokuz buçukta" → "09:30", "üçe çeyrek kala" → "14:45", "dokuzu çeyrek geçe" → "09:15". Sabah/akşam belirtilmemişse 1–6 arası saatleri öğleden sonra say ("ikide" → "14:00"). Metin içinde "saat 10:00" gibi düzeltilmiş bir saat varsa onu kullan.
 - sure: dakika; belirtilmemişse 0.
 - liste: yukarıdaki id'lerden en uygunu (iş → is, alışveriş → alisveris vb.); emin değilsen "kisisel".
-- oncelik: 0 normal, 1 düşük önem işaretleri yok sayılır; "önemli" → 2, "acil", "çok önemli" → 3.
+- oncelik: 0 normal; "önemli", "öncelikli" → 1; "acil", "çok önemli", "hemen" → 2; "önemsiz", "boş vaktinde" → -1.
 - ikon: yukarıdaki anahtarlardan konuya en uygun olan; uygun yoksa boş.
 - Uydurma bilgi ekleme; metinde olmayan tarih/saat verme.
 
@@ -913,7 +914,7 @@ function SyncLine({ status }) {
   return <span className="syncl">Bağlanıyor…</span>;
 }
 
-const APP_VER = "2026-12-15-40";
+const APP_VER = "2026-12-16-41";
 /* ═════════ PWA: kurulum, service worker, güncelleme ═════════ */
 const isStandalone = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { return false; } };
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -1425,7 +1426,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
         const date = /^\d{4}-\d{2}-\d{2}$/.test(r.tarih || "") ? r.tarih : null;
         const time = /^\d{2}:\d{2}$/.test(r.saat || "") ? r.saat : null;
         return { k: i, on: true, tur, title: String(r.baslik || "").trim().slice(0, 140), date: date || (tur === "gorev" && time ? today() : null), time,
-          dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio: Math.max(0, Math.min(3, +r.oncelik || 0)), icon: ICONS[r.ikon] ? r.ikon : null };
+          dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio: Math.max(-1, Math.min(2, Math.round(+r.oncelik) || 0)), icon: ICONS[r.ikon] ? r.ikon : null };
       }).filter((x) => x.title);
       const loc = parseQuick(text, lists, defList), g = items.filter((x) => x.tur === "gorev");
       if (loc.time && g.length === 1 && !g[0].time) { g[0].time = loc.time; g[0].date = g[0].date || loc.date; }

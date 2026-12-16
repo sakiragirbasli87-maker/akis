@@ -391,7 +391,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni gÃ
         const date = /^\d{4}-\d{2}-\d{2}$/.test(r.tarih || "") ? r.tarih : null;
         const time = /^\d{2}:\d{2}$/.test(r.saat || "") ? r.saat : null;
         return { k: i, on: true, tur, title: String(r.baslik || "").trim().slice(0, 140), date: date || (tur === "gorev" && time ? today() : null), time,
-          dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio: Math.max(0, Math.min(3, +r.oncelik || 0)), icon: ICONS[r.ikon] ? r.ikon : null };
+          dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio: Math.max(-1, Math.min(2, Math.round(+r.oncelik) || 0)), icon: ICONS[r.ikon] ? r.ikon : null };
       }).filter((x) => x.title);
       const loc = parseQuick(text, lists, defList), g = items.filter((x) => x.tur === "gorev");
       if (loc.time && g.length === 1 && !g[0].time) { g[0].time = loc.time; g[0].date = g[0].date || loc.date; }
