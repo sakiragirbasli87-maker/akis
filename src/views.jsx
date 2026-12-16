@@ -76,6 +76,7 @@ function DayFlow({ tasks, lists, act, go }) {
               })()}</span>
               <span className="sqtime" aria-hidden="true">{x.time || (x.date !== t ? dayLabel(x.date, true).slice(0, 3) : "")}</span>
               {st === "d" && <span className="sqb ok" aria-hidden="true"><LuCheck size={10} strokeWidth={3.6} /></span>}
+              {st === "m" && <span className="sqb tri" aria-hidden="true"><svg viewBox="0 0 24 22" width="18" height="17"><path d="M10.27 1.5a2 2 0 0 1 3.46 0l9.5 16.5a2 2 0 0 1-1.73 3H2.5a2 2 0 0 1-1.73-3z" fill="var(--orange)" stroke="var(--content)" strokeWidth="1.6" strokeLinejoin="round" /><path d="M12 7.2v6" stroke="#1c1c1f" strokeWidth="2.6" strokeLinecap="round" /><circle cx="12" cy="17" r="1.45" fill="#1c1c1f" /></svg></span>}
               {x.prio >= 2 && st !== "d" && <span className="sqb urg" aria-hidden="true"><PrioIcon n={x.prio} size={10} /></span>}
             </button>
           );
