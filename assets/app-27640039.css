@@ -1606,3 +1606,8 @@ html,body{background:#000}
   background:var(--fill2,rgba(120,120,128,.16));color:var(--tx);transition:background .15s,color .15s}
 .rep-grid button.on{background:var(--acc);color:#fff;font-weight:600}
 .rep-grid button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* hızlı ekleme: daha küçük Ekle düğmesi, Gelişmiş çipi */
+.qa-chips .btn.pri.qa-add{height:30px;min-height:30px;padding:0 14px;border-radius:15px;font-size:14px;font-weight:600}
+.qa-chips .qa-adv{color:var(--acc)}
+.qa-chips .qa-adv svg{color:var(--acc)}
+@media (max-width:860px){.qa-chips .btn.pri.qa-add{height:32px;min-height:32px;padding:0 14px;border-radius:16px;font-size:14.5px}}

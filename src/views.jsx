@@ -514,10 +514,11 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
           {!isNote && <>
             <button className={`chip btn-chip ${menu?.k === "date" ? "open" : ""}`} onClick={open("date")}><LuCalendar size={11} />{p.date ? dayLabel(p.date, true) + (p.end ? " – " + dayLabel(p.end, true) : "") : "Tarih yok"}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${p.time ? "" : "ghost"} ${menu?.k === "time" ? "open" : ""}`} onClick={open("time")}><LuClock size={11} />{p.time ? `${p.time} · ${relMin(p.dur || act.defDur || 30)}` : "Saat"}<LuChevronDown size={10} className="cv" /></button>
+            <button className="chip btn-chip qa-adv" onClick={() => { act.create({ ...p, title: p.title || v.trim(), dur: p.time ? p.dur || act.defDur || 30 : act.defDur || 30 }); setV(""); setOv({}); setMenu(null); setKind(null); }} title="Tüm ayarlar: ikon, süre, liste, öncelik, tekrar, not" aria-label="Gelişmiş seçenekler"><LuSlidersHorizontal size={11} />Gelişmiş</button>
             <button className={`chip btn-chip ${menu?.k === "prio" ? "open" : ""}`} onClick={open("prio")}><PrioIcon n={p.prio} size={11} />{prioOf(p.prio)[1]}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${p.repeat !== "none" ? "" : "ghost"} ${menu?.k === "repeat" ? "open" : ""}`} onClick={open("repeat")}><LuRepeat size={11} />{p.repeat !== "none" ? REPEAT_L[p.repeat] : "Tekrar"}<LuChevronDown size={10} className="cv" /></button>
           </>}
-          <button className="btn pri" onClick={submit}>{isNote ? "Nota Ekle" : "Ekle"}</button>
+          <button className="btn pri qa-add" onClick={submit}>{isNote ? "Nota Ekle" : "Ekle"}</button>
         </div>
       )}
       {p && menu && (!isNote || menu.k === "list") && !(narrow && menu.k === "time") && (
