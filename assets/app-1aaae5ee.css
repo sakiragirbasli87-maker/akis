@@ -1661,3 +1661,7 @@ html,body{background:#000}
 .ts-del svg{width:26px;height:26px;flex:none}
 /* mobil yan menü: yazılar 2px büyük */
 @media (max-width:860px){.side{font-size:18px}.side .row{height:32px}.side .sec{font-size:16px;height:28px}.side .row .badge{font-size:16px}.side .badge .bdg{font-size:15px;min-width:18px;height:18px;border-radius:9px}.side .row.newlist input{font-size:18px}}
+/* düzenle penceresi alt düğmeleri: Sil, Vazgeç, Kaydet aynı boyda ve genişlikte */
+.sheet-f .btn,.sheet.wide .sheet-f .btn{min-width:96px;justify-content:center}
+.sheet-f .btn.ts-del,.sheet.wide .sheet-f .btn.ts-del{width:auto;min-width:96px;height:auto;padding:0 14px;border-radius:revert-layer;align-self:auto}
+.sheet-f .btn.ts-del svg,.sheet.wide .sheet-f .btn.ts-del svg{width:19px;height:19px}
