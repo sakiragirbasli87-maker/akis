@@ -1273,41 +1273,53 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
     <>
       <div className="sheet-scrim" onMouseDown={close} />
       <div className="sheet wide" role="dialog" onKeyDown={(e) => { if (e.key === "Escape") close(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save(); }}>
-        <div className="sheet-b">
-          <h3><TaskIcon x={f} color={lc || "#8E8E93"} />{editing ? "Planı Düzenle" : "Yeni Plan"}</h3>
-          <p>{editing ? "Değişiklikler kaydedince uygulanır." : "Görev ya da saatli etkinlik ekle."}</p>
-          <div className="fld"><label>Başlık:</label><input autoFocus value={f.title} onChange={(e) => set("title", e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Ne yapılacak?" /></div>
-          <div className="fld"><label>Tarih:</label>
-            <div className="frow"><input type="date" value={f.date || ""} onChange={(e) => set("date", e.target.value || null)} />
-              <div className="seg sm">{[[today(), "Bugün"], [addDays(today(), 1), "Yarın"], [null, "Yok"]].map(([v, l]) => <button key={l} className={f.date === v ? "on" : ""} onClick={() => set("date", v)}>{l}</button>)}</div></div>
-          </div>
-          <div className="fld"><label>Saat:</label>
-            <div className="frow">
-              <button className={`sw ${f.time ? "on" : ""}`} aria-label="Saatli" aria-pressed={!!f.time} onClick={() => set("time", f.time ? null : (f.date === today() ? mhm(Math.min(23 * 60, Math.ceil((nowMin() + 1) / 30) * 30)) : "09:00"))} />
-              {f.time ? <><TimeWheel value={f.time} onChange={(v) => set("time", v)} />
-                <select value={f.dur} onChange={(e) => set("dur", +e.target.value)}>{[15, 30, 45, 60, 90, 120, 180].map((m) => <option key={m} value={m}>{relMin(m)}</option>)}</select></> : <small style={{ color: "var(--tx2)" }}>Tüm gün</small>}
-            </div>
-          </div>
-          {!f.time && <div className="fld"><label>Bitiş:</label><div className="end-pick">
-            <input type="date" aria-label="Bitiş günü" min={f.date || undefined} value={f.end || ""} onChange={(e) => set("end", e.target.value && e.target.value > f.date ? e.target.value : undefined)} />
-            {f.end ? <><span className="end-n">{Math.round((pd(f.end) - pd(f.date)) / 864e5) + 1} gün</span><button className="end-x" onClick={() => set("end", undefined)} aria-label="Bitişi kaldır"><LuX size={13} /></button></> : <small>Birkaç gün sürüyorsa (tatil, seyahat)</small>}
-          </div></div>}
-          <div className="fld top"><label>İkon:</label>
-            <div className="ifield">
-              <button className={`ichoose ${ipOpen ? "open" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-expanded={ipOpen}>
-                {hasIcon(f.icon) ? <><IconTile k={f.icon} size={22} /><span>{iconLabel(f.icon)}</span>{autoIc.current && <em className="ich-auto">otomatik</em>}</> : <><span className="inone"><LuPlus size={13} /></span><span>İkon seç</span></>}
-                <LuChevronDown size={13} className="ich-c" />
+        <div className="sheet-b ts">
+          <div className="ts-head"><b>{editing ? "Planı düzenle" : "Yeni plan"}</b><small>{editing ? "Değişiklikler kaydedince uygulanır" : "Görev ya da saatli etkinlik"}</small></div>
+          {/* başlık + ikon */}
+          <section className="ts-g">
+            <div className="ts-title">
+              <button className={`ts-ic ${ipOpen ? "open" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-expanded={ipOpen} aria-label={hasIcon(f.icon) ? `İkon: ${iconLabel(f.icon)}, değiştir` : "İkon seç"} title="İkon seç">
+                {hasIcon(f.icon) ? <IconTile k={f.icon} size={40} /> : <span className="inone"><LuPlus size={16} /></span>}
               </button>
-              {ipOpen && <IconPicker value={f.icon} hint={f.title} onPick={(k) => { autoIc.current = false; set("icon", k); setIpOpen(false); }} />}
+              <input autoFocus value={f.title} onChange={(e) => set("title", e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Ne yapılacak?" aria-label="Başlık" />
             </div>
-          </div>
-          <div className="fld"><label>Liste:</label><div className="lpick">{lists.map((l) => <button key={l.id} className={f.list === l.id ? "on" : ""} style={{ "--lc": l.color }} onClick={() => set("list", l.id)}><span className="dot" style={{ background: l.color }} />{l.name}</button>)}</div></div>
-          <div className="fld"><label>Öncelik:</label><div className="prio-seg">{PRIOS.map(([n, l, , c]) => <button key={n} className={(f.prio || 0) === n ? "on" : ""} style={{ "--pc": c }} onClick={() => set("prio", n)}><PrioIcon n={n} size={12} />{l}</button>)}</div></div>
-          <div className="fld top"><label>Tekrar:</label><div className="rep-grid" role="radiogroup" aria-label="Tekrar">{Object.entries(REPEAT_L).map(([k, l]) => <button key={k} role="radio" aria-checked={f.repeat === k} className={f.repeat === k ? "on" : ""} onClick={() => set("repeat", k)}>{l}</button>)}</div></div>
-          <div className="fld top"><label>Not:</label><textarea value={f.note} onChange={(e) => set("note", e.target.value)} rows={2} placeholder="İsteğe bağlı" /></div>
+            <div className="ts-cap">{hasIcon(f.icon) ? <>{iconLabel(f.icon)}{autoIc.current ? " · başlıktan seçildi" : ""} · <button onClick={() => setIpOpen((o) => !o)}>{ipOpen ? "kapat" : "değiştir"}</button></> : <button onClick={() => setIpOpen(true)}>İkon seç</button>}</div>
+            {ipOpen && <IconPicker value={f.icon} hint={f.title} onPick={(k) => { autoIc.current = false; set("icon", k); setIpOpen(false); }} />}
+          </section>
+          {/* zaman */}
+          <div className="ts-lbl">Zaman</div>
+          <section className="ts-g">
+            <div className="ts-row"><span className="ts-k">Tarih</span>
+              <div className="ts-v"><div className="seg sm">{[[today(), "Bugün"], [addDays(today(), 1), "Yarın"], [null, "Yok"]].map(([v, l]) => <button key={l} className={f.date === v ? "on" : ""} onClick={() => set("date", v)}>{l}</button>)}</div>
+                <input type="date" className="ts-date" aria-label="Başka gün" value={f.date || ""} onChange={(e) => set("date", e.target.value || null)} /></div>
+            </div>
+            <div className="ts-row"><span className="ts-k">Saat</span>
+              <div className="ts-v"><small>{f.time ? `${f.time} – ${mhm(hm(f.time) + (f.dur || 30))}` : "Tüm gün"}</small>
+                <button className={`sw ${f.time ? "on" : ""}`} aria-label="Saatli" aria-pressed={!!f.time} onClick={() => set("time", f.time ? null : (f.date === today() ? mhm(Math.min(23 * 60, Math.ceil((nowMin() + 1) / 30) * 30)) : "09:00"))} /></div>
+            </div>
+            {f.time && <div className="ts-time">
+              <TimeWheel value={f.time} onChange={(v) => set("time", v)} />
+              <div className="ts-dur"><span className="ts-k">Süre</span><div className="ts-chips">{[15, 30, 45, 60, 90, 120, 180].map((m) => <button key={m} className={f.dur === m ? "on" : ""} onClick={() => set("dur", m)}>{relMin(m)}</button>)}</div></div>
+            </div>}
+            {!f.time && <div className="ts-row"><span className="ts-k">Bitiş</span>
+              <div className="ts-v end-pick">
+                {f.end ? <><span className="end-n">{Math.round((pd(f.end) - pd(f.date)) / 864e5) + 1} gün</span><button className="end-x" onClick={() => set("end", undefined)} aria-label="Bitişi kaldır"><LuX size={13} /></button></> : <small>Birkaç gün sürüyorsa</small>}
+                <input type="date" className="ts-date" aria-label="Bitiş günü" min={f.date || undefined} value={f.end || ""} onChange={(e) => set("end", e.target.value && e.target.value > f.date ? e.target.value : undefined)} />
+              </div>
+            </div>}
+          </section>
+          {/* liste, öncelik, tekrar */}
+          <div className="ts-lbl">Liste</div>
+          <section className="ts-g pad"><div className="ts-chips lists">{lists.map((l) => <button key={l.id} className={f.list === l.id ? "on" : ""} style={{ "--lc": l.color }} onClick={() => set("list", l.id)}><span className="dot" style={{ background: l.color }} />{l.name}</button>)}</div></section>
+          <div className="ts-lbl">Öncelik</div>
+          <section className="ts-g pad"><div className="ts-chips prio">{PRIOS.map(([n, l, , c]) => <button key={n} className={(f.prio || 0) === n ? "on" : ""} style={{ "--pc": c }} onClick={() => set("prio", n)}><PrioIcon n={n} size={13} />{l}</button>)}</div></section>
+          <div className="ts-lbl">Tekrar</div>
+          <section className="ts-g pad"><div className="ts-chips rep" role="radiogroup" aria-label="Tekrar">{Object.entries(REPEAT_L).map(([k, l]) => <button key={k} role="radio" aria-checked={f.repeat === k} className={f.repeat === k ? "on" : ""} onClick={() => set("repeat", k)}>{l}</button>)}</div></section>
+          <div className="ts-lbl">Not</div>
+          <section className="ts-g"><textarea className="ts-note" value={f.note} onChange={(e) => set("note", e.target.value)} rows={3} placeholder="İsteğe bağlı" aria-label="Not" /></section>
         </div>
         <div className="sheet-f">
-          {editing && <button className="btn danger-t" style={{ marginRight: "auto" }} onClick={() => onDelete(init.id)}><LuTrash2 size={12} />Sil</button>}
+          {editing && <button className="btn danger-t ts-del" onClick={() => onDelete(init.id)} aria-label="Sil" title="Sil"><LuTrash2 size={15} /></button>}
           <button className="btn" onClick={close}>Vazgeç</button><button className="btn pri" disabled={!ok} onClick={save}>{editing ? "Kaydet" : "Ekle"}</button>
         </div>
       </div>
