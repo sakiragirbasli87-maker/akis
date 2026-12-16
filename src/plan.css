@@ -1658,3 +1658,5 @@ html,body{background:#000}
 /* düzenle penceresi: çöp kutusu düğmesi iri */
 .sheet-f .btn.ts-del,.sheet.wide .sheet-f .btn.ts-del{width:52px;height:46px;padding:0;border-radius:12px;align-self:center}
 .ts-del svg{width:26px;height:26px;flex:none}
+/* mobil yan menü: yazılar 2px büyük */
+@media (max-width:860px){.side{font-size:18px}.side .row{height:32px}.side .sec{font-size:16px;height:28px}.side .row .badge{font-size:16px}.side .badge .bdg{font-size:15px;min-width:18px;height:18px;border-radius:9px}.side .row.newlist input{font-size:18px}}
