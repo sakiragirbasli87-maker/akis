@@ -95,7 +95,7 @@ function DayFlow({ tasks, lists, act, go, notes = {} }) {
       </div>
       <div className="stats rise" style={dly(2)}>
         <span style={{ color: "var(--acc)" }}><b style={{ color: "inherit" }}><Num v={c.d || 0} /></b> tamamlandı</span>·
-        <span style={{ color: "var(--orange)" }}><b style={{ color: "inherit" }}><Num v={late} /></b> gecikti</span>·
+        <span style={{ color: "var(--late)" }}><b style={{ color: "inherit" }}><Num v={late} /></b> gecikti</span>·
         <span><b><Num v={(c.u || 0) + (c.r || 0)} /></b> kaldı</span>
       </div>
       <div className="dayrow"><div className="dayprog"><span style={{ width: `${pct}%` }} /></div><em><Num v={pct} />%</em></div>

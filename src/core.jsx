@@ -146,7 +146,7 @@ function status(t, nowD = today(), nm = nowMin()) {
   return "u";
 }
 const ST_LABEL = { d: "Tamamlandı", m: "Gecikti", r: "Şimdi", u: "Bekliyor" };
-const ST_COLOR = { d: "var(--acc)", m: "var(--orange)", r: "var(--green)", u: "var(--tx2)" };
+const ST_COLOR = { d: "var(--acc)", m: "var(--late)", r: "var(--green)", u: "var(--tx2)" };
 const sortTasks = (a, b) => (a.date || "9999").localeCompare(b.date || "9999") || (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time || "").localeCompare(b.time || "") || b.prio - a.prio;
 // bir kaydın verilen günde görünüp görünmediği: kendi günü, çok günlü aralık (end) ya da yıllık tekrarın yıldönümü
 const occursOn = (x, d) => {
