@@ -1591,3 +1591,8 @@ html,body{background:#000}
 .licon .iglyph.emo{margin:0;font-size:13px}
 .lip-scrim{position:fixed;inset:0;z-index:90}
 .lip{position:fixed;z-index:91;width:320px;max-height:420px;overflow:auto;padding:10px;border-radius:14px;background:var(--glass);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 16px 40px rgba(0,0,0,.35),0 0 0 .5px var(--winb)}
+/* ══ hesap uyarısı: sağ üstte, yalnızca bağlantı yokken ══ */
+.tb-right{display:flex;align-items:center;gap:6px}
+.acct-alert{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:14px;font-size:12.5px;font-weight:600;white-space:nowrap;
+  color:var(--orange);background:color-mix(in srgb,var(--orange) 15%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--orange) 40%,transparent);animation:popIn2 .25s cubic-bezier(.2,1.2,.4,1) both}
+@media (max-width:860px){.acct-alert{height:34px;padding:0 11px;border-radius:17px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}}

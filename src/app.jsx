@@ -128,6 +128,8 @@ const LZ = Object.fromEntries(["CalendarPage", "TasksPage", "HabitsPage", "Produ
   .map((n) => [n, React.lazy(() => lazyPages().then((m) => ({ default: m[n] })))]));
 
 function App() {
+  const [online, setOnline] = useState(() => navigator.onLine !== false);
+  useEffect(() => { const up = () => setOnline(true), dn = () => setOnline(false); addEventListener("online", up); addEventListener("offline", dn); return () => { removeEventListener("online", up); removeEventListener("offline", dn); }; }, []);
   const [hist, setHist] = useState({ list: [readHash()], i: 0, dir: 1 });
   const route = hist.list[hist.i];
   const [view, sub] = route.split(":");
@@ -468,12 +470,13 @@ function App() {
             {view !== "bugun" && <div className="ttl" key={title}><b>{title}</b></div>}
             <div className="tb-right">
               {acct.user ? (
-                <button className={`acct-btn ${!acct.user.verified || acct.status.k === "err" ? "warn" : ""}`} aria-label="Hesap" title={acct.user.email || acct.user.name}
+                <>{acct.user.verified && (acct.status.k === "err" || !online) && <button className="acct-alert" onClick={(e) => { const r = e.currentTarget.nextSibling.getBoundingClientRect(); setMeMenu({ left: Math.max(8, r.right - 240), top: r.bottom + 6 }); }} title={!online ? "İnternet bağlantısı yok; değişiklikler bu cihazda saklanıyor, bağlanınca eşitlenir" : acct.status.m || "Bulutla eşitlenemedi"}><LuCloudOff size={13} strokeWidth={2.4} /><span>{!online ? "Çevrimdışı" : "Eşitlenemedi"}</span></button>}
+                <button className={`acct-btn ${!acct.user.verified || acct.status.k === "err" || !online ? "warn" : ""}`} aria-label="Hesap" title={acct.user.email || acct.user.name}
                   onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMeMenu({ left: Math.max(8, r.right - 240), top: r.bottom + 6 }); }}>
                   <span className="av-ring"><span className="av pro">{acct.user.photo ? <img src={acct.user.photo} alt="" referrerPolicy="no-referrer" /> : initialsOf(acct.user)}</span></span>
                   <span className="acct-n hide-narrow">{acct.user.name || acct.user.email}</span>
                   <LuChevronDown className="acct-chev hide-narrow" size={13} strokeWidth={2.4} />
-                </button>
+                </button></>
               ) : (
                 <button className="acct-btn guest" onClick={acct.open} aria-label="Giriş yap"><span className="av-ring"><span className="av pro"><LuUser size={14} strokeWidth={2.2} /></span></span><span className="acct-n">{acct.user === undefined ? "…" : "Giriş yap"}</span></button>
               )}

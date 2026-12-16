@@ -324,7 +324,8 @@ function useCloudSync({ state, apply, notify, reset }) {
           // yeni hesap: cihazdaki veriler değil, örnek (demo) verilerle başlar
           if (fresh) { const demo = demoState(); apply(demo); stRef.current = demo; }
           R.base = null; R.rev = 0; push();
-          notify(fresh ? "Yeni hesabın örnek verilerle başladı; istediğin zaman Ayarlar'dan temizleyebilirsin" : "Veriler buluta yükleniyor", null, "ok", "Hesap bağlandı");
+          // "Hesap bağlandı" yalnızca bu cihazda bu hesapla ilk girişte; sonraki açılışlarda sessiz
+          if (fresh) notify("Yeni hesabın örnek verilerle başladı; istediğin zaman Ayarlar'dan temizleyebilirsin", null, "ok", "Hesap bağlandı");
           return;
         }
         const onlySample = cur.tasks.every((t) => t.seed);
@@ -332,7 +333,7 @@ function useCloudSync({ state, apply, notify, reset }) {
         R.base = d.state; R.rev = d.revision; store.set(metaKey(R.uid), { base: R.base, rev: R.rev });
         if (!jeq(merged, cur)) { apply(merged); stRef.current = merged; }
         if (!jeq(merged, d.state)) push(); else setStatus({ k: "ok", m: hhmm(Date.now()) });
-        notify(fresh || onlySample ? "Buluttaki verilerin yüklendi" : "Bu cihaz hesabınla eşitlendi", null, "ok", "Hesap bağlandı");
+        if (fresh) notify("Buluttaki verilerin yüklendi", null, "ok", "Hesap bağlandı");
         return;
       }
       if (d.revision <= R.rev || !d.state) return;
