@@ -8,6 +8,7 @@ import {
   LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
   LuArchive, LuRotateCcw,
 } from "react-icons/lu";
+import { LuAlarmClock, LuBadgeDollarSign, LuBanana, LuBandage, LuBattery, LuBedDouble, LuBeef, LuBone, LuBot, LuBug, LuBuilding2, LuBus, LuCakeSlice, LuCalendarHeart, LuCandy, LuCaravan, LuCarrot, LuChartPie, LuChefHat, LuCherry, LuCigaretteOff, LuCitrus, LuClipboardList, LuCloudRain, LuClover, LuCompass, LuCookie, LuCpu, LuCroissant, LuCrown, LuCupSoda, LuDice5, LuDoorOpen, LuDrama, LuDribbble, LuDrill, LuDrum, LuDrumstick, LuEar, LuEgg, LuEye, LuFan, LuFingerprint, LuFlaskConical, LuFlower, LuFolder, LuFuel, LuGavel, LuGem, LuGlassWater, LuGlasses, LuGoal, LuGrape, LuHammer, LuHandCoins, LuHeadphones, LuHeartHandshake, LuHeater, LuHospital, LuHotel, LuHourglass, LuInbox, LuKey, LuLamp, LuLandmark, LuLaugh, LuListChecks, LuLock, LuLuggage, LuMap, LuMartini, LuMedal, LuMicroscope, LuMilk, LuMountainSnow, LuPaintRoller, LuPaintbrush, LuPercent, LuPersonStanding, LuPiano, LuPillBottle, LuPopcorn, LuPrinter, LuPuzzle, LuRabbit, LuRadio, LuRecycle, LuRefrigerator, LuRocket, LuSailboat, LuSandwich, LuScale, LuSend, LuShield, LuShip, LuShoppingBasket, LuShowerHead, LuSignature, LuSnowflake, LuSparkle, LuSprayCan, LuSquareParking, LuStamp, LuSunrise, LuSunset, LuTag, LuTerminal, LuTicket, LuTimer, LuTrainFront, LuTreePalm, LuTrees, LuTurtle, LuTv, LuVolleyball, LuWatch, LuWheat, LuWifi, LuZap } from "react-icons/lu";
 import {
   LuApple, LuBaby, LuBanknote, LuBath, LuBed, LuBeer, LuBike, LuBird, LuBookMarked, LuBookOpen, LuBrain, LuBriefcase, LuCake, LuCalculator, LuCalendarCheck, LuCamera, LuCar, LuCat, LuChartLine, LuCloudSun, LuCode, LuCoffee, LuCoins, LuCookingPot, LuCreditCard, LuDog, LuDroplet, LuDumbbell, LuFileText, LuFilm, LuFish, LuFlower2, LuFootprints, LuGamepad2, LuGift, LuGlobe, LuGraduationCap, LuGuitar, LuHandshake, LuHeart, LuHeartPulse, LuHouse, LuIceCreamCone, LuKeyRound, LuLanguages, LuLaptop, LuLeaf, LuMapPin, LuMegaphone, LuMessageCircle, LuMoon, LuMountain, LuMusic, LuNewspaper, LuPackage, LuPalette, LuPawPrint, LuPenTool, LuPhone, LuPiggyBank, LuPill, LuPizza, LuPlane, LuPlug, LuPresentation, LuReceipt, LuSalad, LuScissors, LuShieldCheck, LuShirt, LuShoppingBag, LuShoppingCart, LuSmartphone, LuSmile, LuSofa, LuSoup, LuSparkles, LuSprout, LuStar, LuStethoscope, LuStickyNote, LuStore, LuSyringe, LuTarget, LuTent, LuTreePine, LuTrophy, LuTruck, LuUmbrella, LuUsers, LuUtensils, LuVideo, LuWallet, LuWashingMachine, LuWaves, LuWine, LuWrench,
 } from "react-icons/lu";
@@ -301,7 +302,7 @@ const ListIcon = ({ color, sm }) => (
   <div className={`appi ${sm ? "sm" : ""}`} style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${color} 75%, #fff), ${color})` }}><LuList size={sm ? 12 : 16} strokeWidth={2.4} /></div>
 );
 /* ── görev ve not ikonları: konuya göre renkli simgeler ── */
-const ICON_GROUPS = [
+const ICON_BASE = [
   ["İş & Okul", [["is", LuBriefcase, "#0A84FF", "İş"], ["laptop", LuLaptop, "#5E5CE6", "Bilgisayar"], ["sunum", LuPresentation, "#FF9F0A", "Sunum"], ["eposta", LuMail, "#0A84FF", "E-posta"], ["telefon", LuPhone, "#30D158", "Telefon"], ["toplanti", LuUsers, "#5AC8FA", "Toplantı"], ["anlasma", LuHandshake, "#FF9F0A", "Anlaşma"], ["grafik", LuChartLine, "#34C759", "Rapor"], ["hesap", LuCalculator, "#8E8E93", "Hesap"], ["kod", LuCode, "#5E5CE6", "Kod"], ["belge", LuFileText, "#64D2FF", "Belge"], ["duyuru", LuMegaphone, "#FF453A", "Duyuru"], ["okul", LuGraduationCap, "#5856D6", "Okul"], ["kitap", LuBookOpen, "#FF9F0A", "Kitap"], ["dil", LuLanguages, "#32ADE6", "Dil"], ["tasarim", LuPenTool, "#BF5AF2", "Tasarım"]]],
   ["Ev & Günlük", [["ev", LuHouse, "#FF9F0A", "Ev"], ["koltuk", LuSofa, "#AC8E68", "Salon"], ["camasir", LuWashingMachine, "#64D2FF", "Çamaşır"], ["banyo", LuBath, "#5AC8FA", "Banyo"], ["uyku", LuBed, "#5E5CE6", "Uyku"], ["tamir", LuWrench, "#8E8E93", "Tamir"], ["fatura", LuPlug, "#FFD60A", "Elektrik"], ["anahtar", LuKeyRound, "#FFD60A", "Anahtar"], ["kargo", LuPackage, "#AC8E68", "Kargo"], ["tasima", LuTruck, "#FF9F0A", "Taşıma"], ["magaza", LuStore, "#FF375F", "Mağaza"], ["market", LuShoppingCart, "#30D158", "Market"], ["alisveris", LuShoppingBag, "#FF375F", "Alışveriş"], ["giyim", LuShirt, "#BF5AF2", "Giyim"], ["kuafor", LuScissors, "#FF6482", "Kuaför"]]],
   ["Sağlık & Spor", [["spor", LuDumbbell, "#FF453A", "Spor"], ["nabiz", LuHeartPulse, "#FF375F", "Sağlık"], ["yuruyus", LuFootprints, "#FF9F0A", "Yürüyüş"], ["bisiklet", LuBike, "#30D158", "Bisiklet"], ["doktor", LuStethoscope, "#64D2FF", "Doktor"], ["ilac", LuPill, "#FF6482", "İlaç"], ["asi", LuSyringe, "#5AC8FA", "Aşı"], ["su", LuDroplet, "#0A84FF", "Su"], ["zihin", LuBrain, "#FF6482", "Zihin"], ["mutlu", LuSmile, "#FFD60A", "Keyif"], ["gece", LuMoon, "#5E5CE6", "Gece"]]],
@@ -312,11 +313,24 @@ const ICON_GROUPS = [
   ["Doğa & Aile", [["yaprak", LuLeaf, "#30D158", "Bitki"], ["filiz", LuSprout, "#34C759", "Bahçe"], ["cicek", LuFlower2, "#FF6482", "Çiçek"], ["pati", LuPawPrint, "#AC8E68", "Evcil"], ["kopek", LuDog, "#AC8E68", "Köpek"], ["kedi", LuCat, "#FF9F0A", "Kedi"], ["kus", LuBird, "#5AC8FA", "Kuş"], ["balik", LuFish, "#0A84FF", "Balık"], ["bebek", LuBaby, "#FF6482", "Bebek"]]],
   ["Hedef & Zaman", [["hedef", LuTarget, "#FF453A", "Hedef"], ["odul", LuTrophy, "#FFD60A", "Başarı"], ["bayrak", LuFlag, "#FF9F0A", "Kilometre taşı"], ["alev", LuFlame, "#FF6B3D", "Seri"], ["fikir", LuLightbulb, "#FFD60A", "Fikir"], ["guven", LuShieldCheck, "#30D158", "Güvenlik"], ["randevu", LuCalendarCheck, "#0A84FF", "Randevu"], ["saat", LuClock, "#8E8E93", "Süre"], ["isaret", LuBookMarked, "#FF9F0A", "Kaydet"], ["not", LuStickyNote, "#FFD60A", "Not"]]]
 ];
+const ICON_MORE = {
+  "İş & Okul": [["klasor", LuFolder, "#64D2FF", "Klasör"], ["yazici", LuPrinter, "#8E8E93", "Yazıcı"], ["liste", LuClipboardList, "#30D158", "Yapılacaklar"], ["kalem", LuPencil, "#FF9F0A", "Yazı"], ["defter", LuNotebookPen, "#BF5AF2", "Defter"], ["imza", LuSignature, "#5E5CE6", "İmza"], ["damga", LuStamp, "#FF453A", "Resmi işlem"], ["terazi", LuScale, "#AC8E68", "Hukuk"], ["tokmak", LuGavel, "#8E8E93", "Mahkeme"], ["gelen", LuInbox, "#0A84FF", "Gelen kutusu"], ["gonder", LuSend, "#0A84FF", "Gönder"], ["arsiv", LuArchive, "#AC8E68", "Arşiv"], ["robot", LuBot, "#5AC8FA", "Yapay zekâ"], ["terminal", LuTerminal, "#30D158", "Terminal"], ["cip", LuCpu, "#64D2FF", "Elektronik"], ["simsek", LuZap, "#FFD60A", "Elektrik işi"], ["deney", LuFlaskConical, "#30D158", "Laboratuvar"], ["mikroskop", LuMicroscope, "#5E5CE6", "Araştırma"], ["roket", LuRocket, "#FF453A", "Lansman"], ["bina", LuBuilding2, "#8E8E93", "Ofis"]],
+  "Ev & Günlük": [["sepet", LuShoppingBasket, "#30D158", "Sepet"], ["etiket", LuTag, "#FF375F", "İndirim"], ["boya", LuPaintRoller, "#FF9F0A", "Boya"], ["cekic", LuHammer, "#8E8E93", "Tadilat"], ["matkap", LuDrill, "#FF9F0A", "Montaj"], ["dus", LuShowerHead, "#5AC8FA", "Duş"], ["lamba", LuLamp, "#FFD60A", "Aydınlatma"], ["buzdolabi", LuRefrigerator, "#64D2FF", "Mutfak"], ["cop", LuTrash2, "#8E8E93", "Çöp"], ["geri", LuRecycle, "#30D158", "Geri dönüşüm"], ["sprey", LuSprayCan, "#5AC8FA", "Temizlik"], ["kapi", LuDoorOpen, "#AC8E68", "Kapı"], ["fan", LuFan, "#64D2FF", "Klima"], ["isitici", LuHeater, "#FF453A", "Isıtma"], ["kilit", LuLock, "#8E8E93", "Kilit"], ["zil", LuBell, "#FFD60A", "Hatırlat"], ["wifi", LuWifi, "#0A84FF", "İnternet"], ["pil", LuBattery, "#30D158", "Şarj"]],
+  "Sağlık & Spor": [["aktivite", LuActivity, "#FF375F", "Aktivite"], ["madalya", LuMedal, "#FFD60A", "Madalya"], ["voleybol", LuVolleyball, "#FF9F0A", "Voleybol"], ["basket", LuDribbble, "#FF6B3D", "Basketbol"], ["ilacsise", LuPillBottle, "#FF6482", "İlaç kutusu"], ["bandaj", LuBandage, "#FF9F0A", "İlk yardım"], ["goz", LuEye, "#5AC8FA", "Göz"], ["kulak", LuEar, "#FF9F0A", "Kulak"], ["yatak", LuBedDouble, "#5E5CE6", "Dinlenme"], ["esneme", LuPersonStanding, "#30D158", "Esneme"], ["sigarasiz", LuCigaretteOff, "#FF453A", "Sigarasız"], ["bardak", LuGlassWater, "#0A84FF", "Su bardağı"], ["hastane", LuHospital, "#FF453A", "Hastane"]],
+  "Yemek": [["kruvasan", LuCroissant, "#FF9F0A", "Kahvaltı"], ["sandvic", LuSandwich, "#FF9F0A", "Sandviç"], ["yumurta", LuEgg, "#FFD60A", "Yumurta"], ["havuc", LuCarrot, "#FF9F0A", "Sebze"], ["kiraz", LuCherry, "#FF453A", "Kiraz"], ["uzum", LuGrape, "#BF5AF2", "Üzüm"], ["muz", LuBanana, "#FFD60A", "Muz"], ["narenciye", LuCitrus, "#FF9F0A", "Narenciye"], ["sut", LuMilk, "#64D2FF", "Süt"], ["icecek", LuCupSoda, "#FF453A", "İçecek"], ["kokteyl", LuMartini, "#BF5AF2", "Kokteyl"], ["tavuk", LuDrumstick, "#FF9F0A", "Tavuk"], ["et", LuBeef, "#FF453A", "Et"], ["ekmek", LuWheat, "#FF9F0A", "Fırın"], ["kurabiye", LuCookie, "#AC8E68", "Kurabiye"], ["seker", LuCandy, "#FF6482", "Şeker"], ["dilim", LuCakeSlice, "#FF6482", "Tatlı dilimi"], ["sef", LuChefHat, "#8E8E93", "Şef"], ["misir", LuPopcorn, "#FFD60A", "Atıştırmalık"]],
+  "Para": [["borc", LuHandCoins, "#30D158", "Borç, alacak"], ["yuzde", LuPercent, "#FF453A", "Faiz"], ["butce", LuChartPie, "#5E5CE6", "Bütçe"], ["doviz", LuBadgeDollarSign, "#34C759", "Döviz"], ["banka", LuLandmark, "#8E8E93", "Banka"]],
+  "Seyahat & Dışarı": [["otobus", LuBus, "#FF9F0A", "Otobüs"], ["tren", LuTrainFront, "#FF453A", "Tren"], ["gemi", LuShip, "#0A84FF", "Gemi"], ["tekne", LuSailboat, "#5AC8FA", "Tekne"], ["karavan", LuCaravan, "#30D158", "Karavan"], ["benzin", LuFuel, "#FF453A", "Benzin"], ["otopark", LuSquareParking, "#0A84FF", "Otopark"], ["otel", LuHotel, "#BF5AF2", "Otel"], ["bavul", LuLuggage, "#AC8E68", "Bavul"], ["bilet", LuTicket, "#FF375F", "Bilet"], ["pusula", LuCompass, "#FF9F0A", "Keşif"], ["harita", LuMap, "#30D158", "Harita"], ["gunes", LuSun, "#FFD60A", "Güneş"], ["kar", LuSnowflake, "#64D2FF", "Kar"], ["yagmur", LuCloudRain, "#5AC8FA", "Yağış"], ["kayak", LuMountainSnow, "#64D2FF", "Kayak"], ["palmiye", LuTreePalm, "#30D158", "Tatil"], ["sabah", LuSunrise, "#FF9F0A", "Sabah"], ["aksam", LuSunset, "#FF6B3D", "Akşam"]],
+  "Eğlence & Sosyal": [["kulaklik", LuHeadphones, "#FF375F", "Podcast"], ["mikrofon", LuMic, "#FF453A", "Kayıt"], ["tv", LuTv, "#5E5CE6", "Televizyon"], ["radyo", LuRadio, "#FF9F0A", "Radyo"], ["piyano", LuPiano, "#8E8E93", "Piyano"], ["davul", LuDrum, "#FF453A", "Davul"], ["zar", LuDice5, "#FF453A", "Kutu oyunu"], ["yapboz", LuPuzzle, "#30D158", "Yapboz"], ["tiyatro", LuDrama, "#BF5AF2", "Tiyatro"], ["resim", LuPaintbrush, "#FF6482", "Resim"], ["tac", LuCrown, "#FFD60A", "Özel gün"], ["mucevher", LuGem, "#5AC8FA", "Takı"], ["gozluk", LuGlasses, "#8E8E93", "Gözlük"], ["kolsaati", LuWatch, "#8E8E93", "Kol saati"], ["kahkaha", LuLaugh, "#FFD60A", "Eğlence"]],
+  "Doğa & Aile": [["park", LuTrees, "#30D158", "Park"], ["yonca", LuClover, "#30D158", "Şans"], ["buket", LuFlower, "#FF375F", "Buket"], ["tavsan", LuRabbit, "#AC8E68", "Tavşan"], ["kaplumbaga", LuTurtle, "#30D158", "Kaplumbağa"], ["bocek", LuBug, "#FF9F0A", "Böcek"], ["kemik", LuBone, "#AC8E68", "Mama"], ["kisi", LuUser, "#0A84FF", "Kişi"], ["gonullu", LuHeartHandshake, "#FF375F", "Gönüllülük"], ["yildonumu", LuCalendarHeart, "#FF375F", "Yıl dönümü"]],
+  "Hedef & Zaman": [["alarm", LuAlarmClock, "#FF453A", "Alarm"], ["zamanlayici", LuTimer, "#FF9F0A", "Zamanlayıcı"], ["kumsaati", LuHourglass, "#AC8E68", "Bekleme"], ["takvim", LuCalendarDays, "#0A84FF", "Takvim"], ["kontrol", LuListChecks, "#30D158", "Kontrol listesi"], ["yeni", LuSparkle, "#FFD60A", "Yeni"], ["kalkan", LuShield, "#0A84FF", "Koruma"], ["kimlik", LuFingerprint, "#5E5CE6", "Kimlik"], ["sifre", LuKey, "#FFD60A", "Şifre"], ["gol", LuGoal, "#30D158", "Gol"]]
+};
+const ICON_GROUPS = ICON_BASE.map(([g, a]) => [g, [...a, ...(ICON_MORE[g] || [])]]);
 const ICONS = Object.fromEntries(ICON_GROUPS.flatMap(([, a]) => a.map(([k, I, c, l]) => [k, { I, c, l }])));
 /* ikonu seçilmemiş görev için başlıktaki kelimelerden ikon tahmini */
 const ICON_KW = [
+  ["cip", /devre|elektronik|lehim|pcb|arduino/], ["simsek", /elektrik|\spano|kablo|sigorta/], ["robot", /yapay zek|claude|gemini|chatgpt/], ["terminal", /terminal|sunucu|deploy/],
   ["toplanti", /toplant|görüşme|mülakat|meeting|zoom|teams/], ["telefon", /\bara\b|arama|telefon|aramak/], ["eposta", /e-?posta|mail|ileti/],
-  ["sunum", /sunum|sunu|slayt/], ["laptop", /kod|bilgisayar|yazılım|rapor yaz/], ["grafik", /rapor|analiz/], ["is", /\siş\s|ofis|müşteri|proje|işe/],
+  ["sunum", /\ssunum|\ssunu\s|slayt/], ["laptop", /kod|bilgisayar|yazılım|rapor yaz/], ["grafik", /rapor|analiz/], ["is", /\siş\s|ofis|müşteri|proje|işe/],
   ["doktor", /doktor|hekim|hastane|muayene|klinik|diş/], ["ilac", /ilaç|hap\b|vitamin/], ["asi", /aşı/], ["nabiz", /tahlil|kontrol|sağlık/],
   ["spor", /spor|salon|antrenman|fitness|gym|ağırlık/], ["yuruyus", /yürü|koşu|\skoş\s|koşmak/], ["bisiklet", /bisiklet/], ["su", /\bsu\b|su iç/], ["zihin", /meditasyon|nefes/],
   ["kahve", /kahve|kahvaltı|çay/], ["pasta", /doğum günü|pasta/], ["yemek", /yemek|öğle|akşam yemeği|lokanta|restoran|yemeğ/], ["tencere", /pişir|yemek yap/],
@@ -326,24 +340,81 @@ const ICON_KW = [
   ["kitap", /kitap|oku\b|okumak|sayfa/], ["okul", /ders|okul|sınav|ödev|kurs|çalış/], ["muzik", /müzik|konser|şarkı/], ["film", /film|dizi|sinema/],
   ["hediye", /hediye/], ["parti", /parti|kutlama|düğün/], ["kalp", /anne|baba|\seş\s|sevgili|aile/], ["pati", /köpek|kedi|veteriner|mama/],
   ["uyku", /uyu|uyku|yat\b/], ["cicek", /çiçek|bitki|sula/],
+  ["otobus", /otobüs|metrobüs|servis/], ["tren", /tren|metro|marmaray/], ["otel", /otel|konaklama|rezervasyon/], ["bavul", /bavul|valiz|tatil hazırl/], ["palmiye", /tatil|plaj/],
+  ["benzin", /benzin|yakıt|mazot/], ["banka", /banka|kredi/], ["butce", /bütçe|harcama/], ["doviz", /döviz|dolar|euro/],
+  ["boya", /boya/], ["cekic", /tadilat|duvar/], ["matkap", /matkap|montaj|kur\b|kurmak/], ["cop", /çöp/], ["sprey", /sil\b|silmek|toz al/], ["zil", /hatırlat/],
+  ["damga", /noter|nüfus|tapu|resmi|vergi|e-devlet/], ["terazi", /avukat|dava|hukuk/], ["imza", /imza|sözleşme/],
+  ["kruvasan", /kahvaltı/], ["sut", /süt\b/], ["ekmek", /ekmek|fırın/], ["et", /kasap|köfte|kıyma|biftek/], ["tavuk", /tavuk/], ["havuc", /sebze|pazar/], ["muz", /meyve/],
+  ["kulaklik", /podcast/], ["tiyatro", /tiyatro|oyun izle/], ["zar", /kutu oyunu|tavla|okey/], ["piyano", /piyano/], ["gozluk", /gözlük|optik/],
+  ["goz", /göz doktor/], ["hastane", /hastane|acil/], ["alarm", /alarm|uyan/], ["yildonumu", /yıl ?dönüm/], ["park", /park/], ["kisi", /randevu ver|görüş/],
 ];
+const isEmo = (k) => typeof k === "string" && !ICONS[k] && k.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(k);
+const hasIcon = (k) => !!(k && (ICONS[k] || isEmo(k)));
+const iconLabel = (k) => ICONS[k]?.l || (isEmo(k) ? "Emoji" : "");
+const fold = (s) => String(s || "").toLocaleLowerCase("tr").replace(/[çğıöşüâ]/g, (c) => ({ ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a" }[c]));
+/* başlığa uyan birkaç ikon: düzenle ekranındaki "Önerilen" satırı için */
+const iconSuggest = (title, n = 8) => {
+  const s = " " + String(title || "").toLocaleLowerCase("tr") + " ", out = [];
+  for (const [k, re] of ICON_KW) if (ICONS[k] && re.test(s) && !out.includes(k)) out.push(k);
+  const words = fold(title).split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  if (words.length) for (const [k, v] of Object.entries(ICONS)) { const l = fold(v.l + " " + k); if (!out.includes(k) && words.some((w) => l.includes(w) || (w.length >= 4 && l.includes(w.slice(0, 4))))) out.push(k); }
+  return out.slice(0, n);
+};
 const iconGuess = (title) => { const s = " " + String(title || "").toLocaleLowerCase("tr") + " "; for (const [k, re] of ICON_KW) if (ICONS[k] && re.test(s)) return k; return null; };
-const taskIcon = (x) => ICONS[x.icon] || ICONS[iconGuess(x.title)] || ICONS.randevu || null;
+const taskIcon = (x) => (isEmo(x.icon) ? { emo: x.icon } : null) || ICONS[x.icon] || ICONS[iconGuess(x.title)] || ICONS.randevu || null;
 const IconTile = ({ k, sm, size }) => {
+  if (isEmo(k)) return <div className={`appi emo ${sm ? "sm" : ""}`} style={size ? { width: size, height: size, borderRadius: size * 0.26, fontSize: size * 0.62 } : null}>{k}</div>;
   const ic = ICONS[k]; if (!ic) return null; const { I, c } = ic;
   return <div className={`appi ${sm ? "sm" : ""}`} style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${c} 72%, #fff), ${c})`, ...(size ? { width: size, height: size, borderRadius: size * 0.26 } : null) }}><I size={size ? size * 0.56 : sm ? 12 : 17} strokeWidth={2.2} /></div>;
 };
-const IconGlyph = ({ k, size = 14 }) => { const ic = ICONS[k]; if (!ic) return null; const { I, c } = ic; return <I className="iglyph" size={size} strokeWidth={2.2} style={{ color: c }} />; };
-const TaskIcon = ({ x, color, sm }) => (x?.icon && ICONS[x.icon] ? <IconTile k={x.icon} sm={sm} /> : <ListIcon color={color} sm={sm} />);
-function IconPicker({ value, onPick }) {
+const IconGlyph = ({ k, size = 14 }) => { if (isEmo(k)) return <span className="iglyph emo" style={{ fontSize: size + 1 }}>{k}</span>; const ic = ICONS[k]; if (!ic) return null; const { I, c } = ic; return <I className="iglyph" size={size} strokeWidth={2.2} style={{ color: c }} />; };
+const TaskIcon = ({ x, color, sm }) => (hasIcon(x?.icon) ? <IconTile k={x.icon} sm={sm} /> : <ListIcon color={color} sm={sm} />);
+const EMOJI = [
+  ["Sık", "✅ ⭐ ❤️ 🔥 🎯 📌 📅 ⏰ 💡 🎉 🙏 👍 💪 🧠 ✨ 🚀 📝 📞 🛒 💊"],
+  ["Yüzler", "😀 😃 😄 😁 😆 😅 😂 🤣 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😜 🤓 😎 🥳 🤔 🤗 😴 😌 😐 😬 🙄 😮 😢 😭 😤 😡 🤯 😱 🥶 🥵 🤒 🤕 😷"],
+  ["İnsanlar", "👋 👏 🙌 🤝 ✌️ 🤞 👌 👀 👶 🧒 👦 👧 🧑 👨 👩 🧓 👴 👵 👪 👫 💑 🧑‍💻 👨‍🍳 👩‍⚕️ 🧑‍🏫 🧑‍🔧 🏃 🚶 🧘 🏋️ 🚴 🏊 💃 🕺"],
+  ["Yemek", "☕ 🍵 🥤 🧃 🥛 🍺 🍷 🍳 🥐 🥖 🧀 🥗 🍲 🍝 🍕 🍔 🌯 🥙 🍣 🍜 🍎 🍌 🍇 🍓 🍉 🍊 🥑 🥕 🍅 🥦 🍰 🎂 🍪 🍫 🍦 🍩 🍯 🥜 🫖 🧆"],
+  ["Etkinlik", "⚽ 🏀 🏐 🎾 🏓 🏸 🥊 🏆 🥇 🎮 🎲 🧩 ♟️ 🎨 🎬 🎤 🎧 🎸 🎹 🥁 🎻 📚 📖 🎭 🎟️ 🎁 🎈 🎊 🪅 🏕️ 🎣 🧶"],
+  ["Seyahat", "🚗 🚕 🚌 🚆 🚇 ✈️ 🛫 🚢 ⛵ 🚲 🛵 ⛽ 🅿️ 🗺️ 🧭 🏖️ 🏝️ 🏔️ ⛰️ 🏕️ 🏙️ 🏠 🏡 🏢 🏥 🏦 🏫 🕌 ⛪ 🏛️ 🌍 🧳 🛎️ 🎡"],
+  ["Nesneler", "💼 💻 🖥️ 📱 ⌚ 📷 🔋 🔌 💡 🔦 🧯 🛠️ 🔧 🔨 🪛 ⚙️ 🧲 🔑 🔒 🛏️ 🛋️ 🚿 🛁 🧺 🧹 🧼 🪴 📦 ✉️ 📧 📄 📊 📈 🗂️ 📎 ✂️ 🖊️ 💳 💰 🧾 💸 🩺 💉 🩹 🦷 👓 👕 👗 👟 🎒"],
+  ["Doğa", "🌞 🌙 ⭐ ☁️ 🌧️ ⛈️ ❄️ 🌈 🌊 🔥 🌱 🌿 🍀 🌳 🌲 🌴 🌵 🌸 🌹 🌻 🌷 🍁 🐶 🐱 🐰 🐻 🐼 🦊 🐦 🐟 🐢 🦋 🐝 🐞"],
+  ["Semboller", "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💯 ✔️ ❌ ⚠️ ❗ ❓ 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🔺 🔷 ⭕ 🆕 🆗 🔝 ♻️ ☮️ ☪️ 🇹🇷"],
+];
+const splitEmo = (str) => str.split(" ").filter(Boolean);
+function IconPicker({ value, onPick, hint }) {
+  const [tab, setTab] = useState(isEmo(value) ? "emo" : "ic");
+  const [q, setQ] = useState("");
+  const [typed, setTyped] = useState("");
+  const sug = useMemo(() => iconSuggest(hint), [hint]);
+  const fq = fold(q.trim());
+  const groups = fq ? [["Sonuçlar", ICON_GROUPS.flatMap(([g, a]) => a.filter(([k, , , l]) => fold(l + " " + k + " " + g).includes(fq)))]] : ICON_GROUPS;
+  const pickTyped = () => { const m = typed.match(/(\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*)/u); if (m) onPick(m[0]); };
+  const Btn = ({ k, l }) => <button className={`ipk ${value === k ? "on" : ""}`} onClick={() => onPick(k)} title={l} aria-label={l}><IconTile k={k} size={30} /></button>;
   return (
     <div className="ipick">
-      <button className={`ipk none ${!value ? "on" : ""}`} onClick={() => onPick(null)} aria-label="İkon yok" title="İkon yok"><LuX size={15} /></button>
-      {ICON_GROUPS.map(([g, a]) => (
-        <div key={g} className="ipg"><small>{g}</small>
-          <div className="ipgrid">{a.map(([k, , , l]) => <button key={k} className={`ipk ${value === k ? "on" : ""}`} onClick={() => onPick(k)} title={l} aria-label={l}><IconTile k={k} size={30} /></button>)}</div>
+      <div className="ip-top">
+        <div className="seg sm ip-tab" role="tablist">
+          <button role="tab" aria-selected={tab === "ic"} className={tab === "ic" ? "on" : ""} onClick={() => setTab("ic")}>Simgeler</button>
+          <button role="tab" aria-selected={tab === "emo"} className={tab === "emo" ? "on" : ""} onClick={() => setTab("emo")}>Emoji</button>
         </div>
-      ))}
+        <button className={`ipk none ${!value ? "on" : ""}`} onClick={() => onPick(null)} aria-label="İkon yok" title="İkon yok"><LuX size={15} /></button>
+      </div>
+      {sug.length > 0 && !fq && <div className="ipg ip-sug"><small>Önerilen</small><div className="ipgrid">{sug.map((k) => <Btn key={k} k={k} l={ICONS[k].l} />)}</div></div>}
+      {tab === "ic" ? <>
+        <label className="ip-q"><LuSearch size={14} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Simge ara: kahve, uçak, fatura…" aria-label="Simge ara" />{q && <button onClick={() => setQ("")} aria-label="Aramayı temizle"><LuX size={12} /></button>}</label>
+        {groups.map(([g, a]) => (
+          <div key={g} className="ipg"><small>{g}</small>
+            {a.length ? <div className="ipgrid">{a.map(([k, , , l]) => <Btn key={k} k={k} l={l} />)}</div> : <p className="ip-none">Bu aramaya uyan simge yok. Emoji sekmesine bakabilirsin.</p>}
+          </div>
+        ))}
+      </> : <>
+        <label className="ip-q"><span className="ip-emo-prev">{typed.trim() ? typed.trim().slice(0, 8) : "🙂"}</span><input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === "Enter" && pickTyped()} placeholder="Klavyeden bir emoji yaz" aria-label="Emoji yaz" /><button className="ip-use" onClick={pickTyped} disabled={!typed.trim()}>Kullan</button></label>
+        {EMOJI.map(([g, str]) => (
+          <div key={g} className="ipg"><small>{g}</small>
+            <div className="ipgrid emo">{splitEmo(str).map((e, i) => <button key={g + i} className={`ipk emo ${value === e ? "on" : ""}`} onClick={() => onPick(e)} aria-label={e}>{e}</button>)}</div>
+          </div>
+        ))}
+      </>}
     </div>
   );
 }

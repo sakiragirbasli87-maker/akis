@@ -7,6 +7,7 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
   const [hov, setHov] = useState(null);
   const [adding, setAdding] = useState(false);
   const [ctx, setCtx] = useState(null);
+  const [lip, setLip] = useState(null);
   const measure = useCallback(() => {
     const el = box.current?.querySelector(".row.on");
     if (!el || el.closest(".tree.closed")) { setAct(null); return; }
@@ -59,7 +60,7 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
             {lists.map((l, i) => (
               <button key={l.id} className={`row rise ${view === "gorevler" && sub === l.id ? "on" : ""}`} style={dly(0.65 + i * 0.05)} onClick={() => go("gorevler:" + l.id)}
                 onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, l }); }}>
-                <span className="ldot" style={{ background: l.color }} /><span>{l.name}</span><span className="badge"><Num v={cnt.list[l.id] || 0} /></span>
+                {hasIcon(l.icon) ? <span className="licon"><IconGlyph k={l.icon} size={15} /></span> : <span className="ldot" style={{ background: l.color }} />}<span>{l.name}</span><span className="badge"><Num v={cnt.list[l.id] || 0} /></span>
               </button>
             ))}
             {adding && (
@@ -81,8 +82,12 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
       {ctx && <MenuList cls="ctx" style={{ left: Math.min(ctx.x, innerWidth - 220), top: ctx.y }} close={() => setCtx(null)} items={[
         ...LIST_COLORS.slice(0, 6).map((c) => ({ label: <><span className="dot" style={{ background: c, width: 10, height: 10 }} />{c === ctx.l.color ? "Geçerli renk" : "Bu renge boya"}</>, run: () => setLists((ls) => ls.map((x) => (x.id === ctx.l.id ? { ...x, color: c } : x))) })),
         { sep: true },
+        { label: <><LuSmile size={14} />{hasIcon(ctx.l.icon) ? "İkonu değiştir" : "İkon seç"}</>, run: () => setLip({ l: ctx.l, x: Math.min(ctx.x, innerWidth - 330), y: Math.min(ctx.y, innerHeight - 440) }) },
         { label: "Listeyi Sil", danger: true, disabled: lists.length <= 1 || tasks.some((x) => x.list === ctx.l.id && !x.done), run: () => { setLists((ls) => ls.filter((x) => x.id !== ctx.l.id)); notify(`“${ctx.l.name}” listesi silindi`); if (sub === ctx.l.id) go("gorevler"); } },
       ]} />}
+      {lip && <><div className="lip-scrim" onMouseDown={() => setLip(null)} /><div className="lip" style={{ left: Math.max(8, lip.x), top: Math.max(8, lip.y) }}>
+        <IconPicker value={lip.l.icon} hint={lip.l.name} onPick={(k) => { setLists((ls) => ls.map((x) => (x.id === lip.l.id ? { ...x, icon: k || undefined } : x))); setLip(null); }} />
+      </div></>}
     </aside>
   );
 }

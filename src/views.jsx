@@ -70,6 +70,7 @@ function DayFlow({ tasks, lists, act, go }) {
               <span className="sq-in" key={st}>{(() => {
                 // kare içi: görevin ikonu; seçilmemişse başlıktan tahmin edilir
                 const ic = taskIcon(x);
+                if (ic?.emo) return <span className="sqemo">{ic.emo}</span>;
                 if (ic) { const I = ic.I; return <I size={Math.round(SQ * 0.5)} strokeWidth={2.1} />; }
                 return <span className="sqt big">{(x.title || "?").trim().charAt(0).toLocaleUpperCase("tr")}</span>;
               })()}</span>
@@ -1007,6 +1008,8 @@ function HabitsPage({ habits, setHabits, notify }) {
   };
   const streak = (h) => { let s = 0; for (let i = h.log[t] ? 0 : 1; i < 999; i++) { if (h.log[addDays(t, -i)]) s++; else break; } return s; };
   const doneToday = habits.filter((h) => h.log[t]).length;
+  const [ipFor, setIpFor] = useState(null);
+  const setHIcon = (id, k) => { setHabits((hs) => hs.map((x) => (x.id === id ? { ...x, icon: k || undefined, icAuto: undefined } : x))); setIpFor(null); };
   return (
     <>
       <h1 className="rise"><PageMenu />Alışkanlıklar</h1>
@@ -1017,12 +1020,15 @@ function HabitsPage({ habits, setHabits, notify }) {
           return (
             <div key={h.id} className="box habit rise" style={{ ...dly(0.1 + i * 0.05), "--hc": h.color }}>
               <div className="hb-h">
-                <div className="appi" style={{ background: h.color }}><LuFlame size={16} strokeWidth={2.2} /></div>
+                <button className={`hb-ic ${ipFor === h.id ? "open" : ""}`} onClick={() => setIpFor(ipFor === h.id ? null : h.id)} aria-label={`${h.name}: ikon seç`} title="İkon seç">
+                  {hasIcon(h.icon || iconGuess(h.name)) ? <IconTile k={h.icon || iconGuess(h.name)} size={32} /> : <div className="appi" style={{ background: h.color }}><LuFlame size={16} strokeWidth={2.2} /></div>}
+                </button>
                 <div style={{ flex: 1, minWidth: 0 }}><b>{h.name}</b><small><LuFlame size={10} /> <Num v={s} /> gün seri</small></div>
                 <button className={`hb-today ${h.log[t] ? "on" : ""}`} onClick={() => toggle(h, t)} aria-pressed={!!h.log[t]} aria-label={`${h.name}: bugün yapıldı`}>
                   {burst === h.id + t && <span className="burst" />}<LuCheck size={18} strokeWidth={3} />
                 </button>
               </div>
+              {ipFor === h.id && <div className="hb-ip"><IconPicker value={h.icon} hint={h.name} onPick={(k) => setHIcon(h.id, k)} /></div>}
               <div className="hb-week">
                 {Array.from({ length: 7 }, (_, k) => { const d = addDays(ws, k), fut = d > t; return (
                   <button key={d} disabled={fut} className={`hb-d ${h.log[d] ? "on" : ""} ${d === t ? "is-today" : ""}`} onClick={() => toggle(h, d)}>
@@ -1092,7 +1098,7 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay, act }) 
         </div>
         <div className="box neditor rise" style={dly(0.15)}>
           <div className="ne-h"><button className={`ne-ic ${icon ? "set" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-label="Nota ikon seç" title="İkon seç">{icon ? <IconTile k={icon} size={26} /> : <LuPlus size={14} />}</button><b>{dayLabel(d)}</b>{HOL[d] && <span className="stl" style={{ color: "var(--red)" }}>{HOL[d]}</span>}<span className={`saved ${saved ? "on" : ""}`}>{saved ? <><LuCheck size={11} /> Kaydedildi</> : "Yazılıyor…"}</span></div>
-          {ipOpen && <div className="ne-ip"><IconPicker value={icon} onPick={setIcon} /></div>}
+          {ipOpen && <div className="ne-ip"><IconPicker value={icon} hint={val.slice(0, 200)} onPick={setIcon} /></div>}
           {dayTasks.length > 0 && <div className="ne-tasks">{dayTasks.map((x) => <span key={x.id} className={`chip ${x.done ? "isdone" : ""}`}>{x.icon ? <IconGlyph k={x.icon} size={12} /> : <span className="dot" style={{ background: L[x.list]?.color }} />}{x.time && `${x.time} `}{x.title}</span>)}</div>}
           <textarea ref={taRef} value={val} onChange={(e) => change(e.target.value)} placeholder="Bugün neler oldu? Aklındakileri yaz…" />
           <div className="ne-f"><span>{words} kelime</span>{act && val.trim() && <button className="ne-totask" onMouseDown={(e) => e.preventDefault()} onClick={toTask} title="İmleçteki satırı ya da seçili metni göreve çevirir"><LuListTodo size={14} />Satırı göreve çevir</button>}</div>
@@ -1258,6 +1264,9 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
   const save = () => ok && onSave({ ...f, title: f.title.trim() });
   const lc = lists.find((l) => l.id === f.list)?.color;
   const [ipOpen, setIpOpen] = useState(false);
+  // ikon seçilmemişse başlığa göre konuyla ilgili ikonu kendisi seçer; elle seçilince durur
+  const autoIc = useRef(!hasIcon(init.icon));
+  useEffect(() => { if (!autoIc.current) return; const g = iconGuess(f.title); setF((x) => (x.icon === (g || null) ? x : { ...x, icon: g || null })); }, [f.title]);
   return (
     <>
       <div className="sheet-scrim" onMouseDown={close} />
@@ -1284,10 +1293,10 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
           <div className="fld top"><label>İkon:</label>
             <div className="ifield">
               <button className={`ichoose ${ipOpen ? "open" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-expanded={ipOpen}>
-                {f.icon && ICONS[f.icon] ? <><IconTile k={f.icon} size={22} /><span>{ICONS[f.icon].l}</span></> : <><span className="inone"><LuPlus size={13} /></span><span>İkon seç</span></>}
+                {hasIcon(f.icon) ? <><IconTile k={f.icon} size={22} /><span>{iconLabel(f.icon)}</span>{autoIc.current && <em className="ich-auto">otomatik</em>}</> : <><span className="inone"><LuPlus size={13} /></span><span>İkon seç</span></>}
                 <LuChevronDown size={13} className="ich-c" />
               </button>
-              {ipOpen && <IconPicker value={f.icon} onPick={(k) => { set("icon", k); setIpOpen(false); }} />}
+              {ipOpen && <IconPicker value={f.icon} hint={f.title} onPick={(k) => { autoIc.current = false; set("icon", k); setIpOpen(false); }} />}
             </div>
           </div>
           <div className="fld"><label>Liste:</label><div className="lpick">{lists.map((l) => <button key={l.id} className={f.list === l.id ? "on" : ""} style={{ "--lc": l.color }} onClick={() => set("list", l.id)}><span className="dot" style={{ background: l.color }} />{l.name}</button>)}</div></div>
