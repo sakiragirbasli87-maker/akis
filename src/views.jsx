@@ -1319,7 +1319,7 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
           <section className="ts-g"><textarea className="ts-note" value={f.note} onChange={(e) => set("note", e.target.value)} rows={3} placeholder="İsteğe bağlı" aria-label="Not" /></section>
         </div>
         <div className="sheet-f">
-          {editing && <button className="btn danger-t ts-del" onClick={() => onDelete(init.id)} aria-label="Sil" title="Sil"><LuTrash2 size={15} /></button>}
+          {editing && <button className="btn danger-t ts-del" onClick={() => onDelete(init.id)} aria-label="Sil" title="Sil"><LuTrash2 size={26} strokeWidth={2.2} /></button>}
           <button className="btn" onClick={close}>Vazgeç</button><button className="btn pri" disabled={!ok} onClick={save}>{editing ? "Kaydet" : "Ekle"}</button>
         </div>
       </div>
