@@ -124,7 +124,7 @@ function sampleHistory() {
 /* Bugün dışındaki sayfalar ayrı parçada: ilk açılışta yüklenmez */
 let lazyP = null;
 const lazyPages = () => (lazyP ??= import("./lazy.jsx").catch((e) => { lazyP = null; throw e; }));
-const LZ = Object.fromEntries(["CalendarPage", "TasksPage", "HabitsPage", "ProductivityPage", "NotesPage", "Tips", "Settings"]
+const LZ = Object.fromEntries(["CalendarPage", "TasksPage", "HabitsPage", "HabitsRing", "ProductivityPage", "NotesPage", "Tips", "Settings"]
   .map((n) => [n, React.lazy(() => lazyPages().then((m) => ({ default: m[n] })))]));
 
 function App() {
@@ -440,7 +440,7 @@ function App() {
     bugun: <TodayPage tasks={tasks} lists={lists} act={act} go={go} counts={counts} openDay={openDay} prefs={prefs} habits={habits} notes={notes} />,
     takvim: <LZ.CalendarPage tasks={tasks} lists={lists} act={act} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
     gorevler: <LZ.TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
-    aliskanliklar: <LZ.HabitsPage habits={habits} setHabits={setHabits} notify={notify} />,
+    aliskanliklar: prefs.habitView === "classic" ? <LZ.HabitsPage habits={habits} setHabits={setHabits} notify={notify} /> : <LZ.HabitsRing habits={habits} setHabits={setHabits} notify={notify} />,
     verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} habits={habits} notes={notes} />,
     notlar: <LZ.NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} act={act} />,
     ipuclari: <LZ.Tips />,

@@ -341,7 +341,7 @@ const ICON_KW = [
   ["kitap", /kitap|oku\b|okumak|sayfa/], ["okul", /ders|okul|sınav|ödev|kurs|çalış/], ["muzik", /müzik|konser|şarkı/], ["film", /film|dizi|sinema/],
   ["hediye", /hediye/], ["parti", /parti|kutlama|düğün/], ["kalp", /anne|baba|\seş\s|sevgili|aile/], ["pati", /köpek|kedi|veteriner|mama/],
   ["uyku", /uyu|uyku|yat\b/], ["cicek", /çiçek|bitki|sula/],
-  ["otobus", /otobüs|metrobüs|servis/], ["tren", /tren|metro|marmaray/], ["otel", /otel|konaklama|rezervasyon/], ["bavul", /bavul|valiz|tatil hazırl/], ["palmiye", /tatil|plaj/],
+  ["sabah", /erken kalk|erken uyan|uyan\b/], ["otobus", /otobüs|metrobüs|servis/], ["tren", /tren|metro|marmaray/], ["otel", /otel|konaklama|rezervasyon/], ["bavul", /bavul|valiz|tatil hazırl/], ["palmiye", /tatil|plaj/],
   ["benzin", /benzin|yakıt|mazot/], ["banka", /banka|kredi/], ["butce", /bütçe|harcama/], ["doviz", /döviz|dolar|euro/],
   ["boya", /boya/], ["cekic", /tadilat|duvar/], ["matkap", /matkap|montaj|kur\b|kurmak/], ["cop", /çöp/], ["sprey", /sil\b|silmek|toz al/], ["zil", /hatırlat/],
   ["damga", /noter|nüfus|tapu|resmi|vergi|e-devlet/], ["terazi", /avukat|dava|hukuk/], ["imza", /imza|sözleşme/],
