@@ -20,6 +20,8 @@ function DayFlow({ tasks, lists, act, go }) {
     const el = runsRef.current; if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(([e]) => setRw(Math.round(e.contentRect.width))); ro.observe(el); return () => ro.disconnect();
   }, []);
+  // 1 saatten az kalan görev: kare yanıp söner
+  const soon = (x) => { if (x.done || x.date !== t || !x.time) return false; const d = hm(x.time) - nm; return d > 0 && d <= 60; };
   const N = rw < 440 ? 6 : 10, len = feed.length, step = Math.max(40, Math.min(56, Math.floor((rw + 6) / N))), SQ = step - 10;
   const [auto, setAuto] = usePersist("feedAuto", true);
   const [hover, setHover] = useState(false);
@@ -62,18 +64,17 @@ function DayFlow({ tasks, lists, act, go }) {
           const st = status(x, t, nm), leaving = idx < 0;
           const cur = !leaving && feed.indexOf(x) === pivot;
           return (
-            <button key={key} className={`sq v2 ${st} ${cur ? "cur" : ""} ${x.prio >= 2 ? "urg" : ""} arrive ${x.date !== t ? "other" : ""} ${hot === idx || pinIdx === idx ? "hot" : ""} ${leaving ? "leave" : ""}`}
+            <button key={key} className={`sq v2 ${st} ${cur ? "cur" : ""} ${x.prio >= 2 ? "urg" : ""} arrive ${x.date !== t ? "other" : ""} ${hot === idx || pinIdx === idx ? "hot" : ""} ${leaving ? "leave" : ""} ${soon(x) ? "soon" : ""}`}
               style={{ ...dly(tick > 0 ? 0 : 1.0 + Math.max(0, idx) * 0.07), left: idx * step, "--lc": L[x.list]?.color, "--from": `${(N - idx) * step + 40}px` }} tabIndex={leaving ? -1 : 0}
               aria-label={`${x.title} ${dayLabel(x.date, true)} ${x.time || ""}`} onMouseEnter={() => setHot(idx)} onFocus={() => setHot(idx)} onBlur={() => setHot(-1)} onClick={() => setPin(pin === key ? null : key)}>
               <span className="sq-in" key={st}>{(() => {
-                // kare içi: görevin ikonu; yoksa saati, o da yoksa adının baş harfi
-                const ic = ICONS[x.icon];
+                // kare içi: görevin ikonu; seçilmemişse başlıktan tahmin edilir
+                const ic = taskIcon(x);
                 if (ic) { const I = ic.I; return <I size={Math.round(SQ * 0.5)} strokeWidth={2.1} />; }
-                if (x.time) return <span className="sqt">{x.time}</span>;
                 return <span className="sqt big">{(x.title || "?").trim().charAt(0).toLocaleUpperCase("tr")}</span>;
               })()}</span>
+              <span className="sqtime" aria-hidden="true">{x.time || (x.date !== t ? dayLabel(x.date, true).slice(0, 3) : "")}</span>
               {st === "d" && <span className="sqb ok" aria-hidden="true"><LuCheck size={10} strokeWidth={3.6} /></span>}
-              {st === "m" && <span className="sqb late" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="4" y="1" width="2" height="5" rx="1" fill="currentColor" /><circle cx="5" cy="8.3" r="1.1" fill="currentColor" /></svg></span>}
               {x.prio >= 2 && st !== "d" && <span className="sqb urg" aria-hidden="true"><PrioIcon n={x.prio} size={10} /></span>}
             </button>
           );

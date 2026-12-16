@@ -1546,3 +1546,21 @@ html,body{background:#000}
 @media (max-width:600px){.wr-stat b{font-size:17px}}
 /* kaydırma sırasında süs animasyonları duraklar (performans) */
 .main.scrolling *,.main.scrolling *::before,.main.scrolling *::after{animation-play-state:paused!important}
+/* ══ akış kareleri: saat karenin altında, yaklaşan görev yanıp söner ══ */
+.runs.feed{height:calc(var(--sq,17px) + 20px)}
+.runs.feed .sqtime{position:absolute;left:50%;top:calc(100% + 5px);transform:translateX(-50%);font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;
+  font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:var(--tx3);pointer-events:none;transition:color .2s}
+.runs.feed .sq.v2.r .sqtime,.runs.feed .sq.v2.cur:not(.d):not(.m) .sqtime{color:var(--green)}
+.runs.feed .sq.v2.m .sqtime{color:var(--orange)}
+.runs.feed .sq.v2.d .sqtime{color:var(--tx3);opacity:.7}
+.runs.feed .sq.v2.hot .sqtime{color:var(--tx)}
+.runs.feed .sq.v2.soon .sqtime{color:var(--lc,var(--acc))}
+/* taban kuralı box-shadow/background'ı !important verdiği için animasyon karenin kendisinde (düğme) */
+.runs.feed .sq.v2.soon:not(.d):not(.m):not(.r){border-radius:calc(var(--sq) * .27);animation:sqSoon 1.4s ease-in-out infinite}
+@keyframes sqSoon{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 2px var(--lc,var(--acc)),0 0 14px color-mix(in srgb,var(--lc,var(--acc)) 60%,transparent)}}
+.runs.feed .sq.v2.soon:not(.d):not(.m):not(.r) .sq-in{animation:sqSoonIn 1.4s ease-in-out infinite}
+@keyframes sqSoonIn{50%{filter:brightness(1.5)}}
+.nomotion .runs.feed .sq.v2.soon,.nomotion .runs.feed .sq.v2.soon .sq-in{animation:none!important}
+.nomotion .runs.feed .sq.v2.soon:not(.d):not(.m):not(.r){box-shadow:0 0 0 2px var(--lc,var(--acc))}
+@media (prefers-reduced-motion:reduce){.runs.feed .sq.v2.soon,.runs.feed .sq.v2.soon .sq-in{animation:none!important}.runs.feed .sq.v2.soon:not(.d):not(.m):not(.r){box-shadow:0 0 0 2px var(--lc,var(--acc))}}
+.sqb.ok{top:-4px;bottom:auto}

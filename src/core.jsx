@@ -313,6 +313,22 @@ const ICON_GROUPS = [
   ["Hedef & Zaman", [["hedef", LuTarget, "#FF453A", "Hedef"], ["odul", LuTrophy, "#FFD60A", "Başarı"], ["bayrak", LuFlag, "#FF9F0A", "Kilometre taşı"], ["alev", LuFlame, "#FF6B3D", "Seri"], ["fikir", LuLightbulb, "#FFD60A", "Fikir"], ["guven", LuShieldCheck, "#30D158", "Güvenlik"], ["randevu", LuCalendarCheck, "#0A84FF", "Randevu"], ["saat", LuClock, "#8E8E93", "Süre"], ["isaret", LuBookMarked, "#FF9F0A", "Kaydet"], ["not", LuStickyNote, "#FFD60A", "Not"]]]
 ];
 const ICONS = Object.fromEntries(ICON_GROUPS.flatMap(([, a]) => a.map(([k, I, c, l]) => [k, { I, c, l }])));
+/* ikonu seçilmemiş görev için başlıktaki kelimelerden ikon tahmini */
+const ICON_KW = [
+  ["toplanti", /toplant|görüşme|mülakat|meeting|zoom|teams/], ["telefon", /\bara\b|arama|telefon|aramak/], ["eposta", /e-?posta|mail|ileti/],
+  ["sunum", /sunum|sunu|slayt/], ["laptop", /kod|bilgisayar|yazılım|rapor yaz/], ["grafik", /rapor|analiz/], ["is", /\siş\s|ofis|müşteri|proje|işe/],
+  ["doktor", /doktor|hekim|hastane|muayene|klinik|diş/], ["ilac", /ilaç|hap\b|vitamin/], ["asi", /aşı/], ["nabiz", /tahlil|kontrol|sağlık/],
+  ["spor", /spor|salon|antrenman|fitness|gym|ağırlık/], ["yuruyus", /yürü|koşu|\skoş\s|koşmak/], ["bisiklet", /bisiklet/], ["su", /\bsu\b|su iç/], ["zihin", /meditasyon|nefes/],
+  ["kahve", /kahve|kahvaltı|çay/], ["pasta", /doğum günü|pasta/], ["yemek", /yemek|öğle|akşam yemeği|lokanta|restoran|yemeğ/], ["tencere", /pişir|yemek yap/],
+  ["sepet", /market|alışveriş|bakkal|manav|\bal\b|almak|satın/], ["kargo", /kargo|paket|postane|posta/], ["fatura", /fatura|elektrik|doğalgaz/],
+  ["kart", /ödeme|\söde\s|ödemek|kira|banka|taksit/], ["camasir", /çamaşır|ütü/], ["ev", /temizlik|temizle|ev\b|evde/], ["tamir", /tamir|usta|servis/],
+  ["ucak", /uçak|uçuş|havalimanı|bilet/], ["araba", /araba|araç|muayene|benzin|otopark|lastik/], ["konum", /git\b|gitmek|buluş/],
+  ["kitap", /kitap|oku\b|okumak|sayfa/], ["okul", /ders|okul|sınav|ödev|kurs|çalış/], ["muzik", /müzik|konser|şarkı/], ["film", /film|dizi|sinema/],
+  ["hediye", /hediye/], ["parti", /parti|kutlama|düğün/], ["kalp", /anne|baba|\seş\s|sevgili|aile/], ["pati", /köpek|kedi|veteriner|mama/],
+  ["uyku", /uyu|uyku|yat\b/], ["cicek", /çiçek|bitki|sula/],
+];
+const iconGuess = (title) => { const s = " " + String(title || "").toLocaleLowerCase("tr") + " "; for (const [k, re] of ICON_KW) if (ICONS[k] && re.test(s)) return k; return null; };
+const taskIcon = (x) => ICONS[x.icon] || ICONS[iconGuess(x.title)] || ICONS.randevu || null;
 const IconTile = ({ k, sm, size }) => {
   const ic = ICONS[k]; if (!ic) return null; const { I, c } = ic;
   return <div className={`appi ${sm ? "sm" : ""}`} style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${c} 72%, #fff), ${c})`, ...(size ? { width: size, height: size, borderRadius: size * 0.26 } : null) }}><I size={size ? size * 0.56 : sm ? 12 : 17} strokeWidth={2.2} /></div>;
