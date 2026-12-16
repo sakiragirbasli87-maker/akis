@@ -116,7 +116,7 @@ function TaskPop({ x, L, st, left, act, close }) {
     </div>
   );
 }
-const REPEAT_L = { none: "Yok", daily: "Her gün", weekdays: "Hafta içi", weekend: "Hafta sonu", weekly: "Her hafta", monthly: "Her ay" };
+const REPEAT_L = { none: "Yok", daily: "Her gün", weekdays: "Hafta içi", weekend: "Hafta sonu", weekly: "Her hafta", monthly: "Her ay", yearly: "Her yıl" };
 
 function UpNext({ tasks, lists, act, planCard }) {
   useNow(15000);
@@ -388,7 +388,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
     try {
       const { raw, refs } = await act.aiOrganize(spokenTime(text));
       const ids = new Set(lists.map((l) => l.id));
-      const RP = { gunluk: "daily", haftaici: "weekdays", haftasonu: "weekend", haftalik: "weekly", aylik: "monthly" };
+      const RP = { gunluk: "daily", haftaici: "weekdays", haftasonu: "weekend", haftalik: "weekly", aylik: "monthly", yillik: "yearly" };
       const okD = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null), okT = (v) => (/^\d{2}:\d{2}$/.test(v || "") ? v : null);
       const items = raw.map((r, i) => {
         const date = okD(r.tarih), time = okT(r.saat), prio = Math.max(-1, Math.min(2, Math.round(+r.oncelik) || 0));
@@ -406,7 +406,8 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
         }
         let tur = r.tur === "not" ? "not" : "gorev";
         const repeat = RP[r.tekrar] || "none"; if (repeat !== "none") tur = "gorev";
-        return { k: i, on: true, tur, dateSet: !!date, title: String(r.baslik || "").trim().slice(0, 140), date: date || (tur === "gorev" && (time || repeat !== "none") ? today() : null), time, repeat,
+        const end = !time && date && okD(r.bitis) && r.bitis > date ? r.bitis : undefined; if (end) tur = "gorev";
+        return { k: i, on: true, tur, end, dateSet: !!date, title: String(r.baslik || "").trim().slice(0, 140), date: date || (tur === "gorev" && (time || repeat !== "none") ? today() : null), time, repeat,
           dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio, icon: ICONS[r.ikon] ? r.ikon : null };
       }).filter((x) => x && x.title);
       const loc = parseQuick(text, lists, defList), g = items.filter((x) => x.tur === "gorev");
@@ -438,7 +439,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
       else if (x.tur === "tamamla") { if (!x.target.done) act.toggle(x.target.id); }
       else if (x.tur === "sil") act.remove([x.target]);
       else if (x.tur === "not") act.addNote(x.title, x.date || date || today());
-      else act.add({ title: x.title, date: x.date || date || today(), time: x.time, dur: x.time ? x.dur || act.defDur || 30 : 0, list: x.list, prio: x.prio, repeat: x.repeat || "none", icon: x.icon });
+      else act.add({ title: x.title, date: x.date || date || today(), time: x.time, dur: x.time ? x.dur || act.defDur || 30 : 0, list: x.list, prio: x.prio, repeat: x.repeat || "none", icon: x.icon, end: x.end });
     });
     setAi(null); setV(""); setOv({}); setKind(null);
   };
@@ -508,7 +509,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
         <div className="qa-chips">
           <button className={`chip btn-chip ${menu?.k === "list" ? "open" : ""}`} onClick={open("list")}><span className="dot" style={{ background: L[curK]?.color }} />{L[curK]?.name}<LuChevronDown size={10} className="cv" /></button>
           {!isNote && <>
-            <button className={`chip btn-chip ${menu?.k === "date" ? "open" : ""}`} onClick={open("date")}><LuCalendar size={11} />{p.date ? dayLabel(p.date, true) : "Tarih yok"}<LuChevronDown size={10} className="cv" /></button>
+            <button className={`chip btn-chip ${menu?.k === "date" ? "open" : ""}`} onClick={open("date")}><LuCalendar size={11} />{p.date ? dayLabel(p.date, true) + (p.end ? " – " + dayLabel(p.end, true) : "") : "Tarih yok"}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${p.time ? "" : "ghost"} ${menu?.k === "time" ? "open" : ""}`} onClick={open("time")}><LuClock size={11} />{p.time ? `${p.time} · ${relMin(p.dur || act.defDur || 30)}` : "Saat"}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${menu?.k === "prio" ? "open" : ""}`} onClick={open("prio")}><PrioIcon n={p.prio} size={11} />{prioOf(p.prio)[1]}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${p.repeat !== "none" ? "" : "ghost"} ${menu?.k === "repeat" ? "open" : ""}`} onClick={open("repeat")}><LuRepeat size={11} />{p.repeat !== "none" ? REPEAT_L[p.repeat] : "Tekrar"}<LuChevronDown size={10} className="cv" /></button>
@@ -555,7 +556,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
                   <div className="ai-title">{x.tur === "gorev" && x.icon ? <IconTile k={x.icon} size={22} /> : <span className="dot" style={{ background: x.tur === "not" ? "var(--red)" : L[x.list]?.color }} />}
                     <input value={x.title} onChange={(e) => aiSet(x.k, { title: e.target.value })} aria-label="Başlık" /></div>
                   <div className="ai-meta">{x.tur === "gorev"
-                    ? <>{dayLabel(x.date || date || today(), true)}{x.time ? " · " + x.time : ""} · {L[x.list]?.name || "Kişisel"}{x.repeat && x.repeat !== "none" ? " · ↻ " + REPEAT_L[x.repeat] : ""}{x.prio ? " · " + prioOf(x.prio)[1] : ""}</>
+                    ? <>{dayLabel(x.date || date || today(), true)}{x.time ? " · " + x.time : ""} · {L[x.list]?.name || "Kişisel"}{x.end ? " – " + dayLabel(x.end, true) : ""}{x.repeat && x.repeat !== "none" ? " · ↻ " + REPEAT_L[x.repeat] : ""}{x.prio ? " · " + prioOf(x.prio)[1] : ""}</>
                     : <>{dayLabel(x.date || date || today(), true)} notuna eklenecek</>}</div>
                 </div>
                 <button className="ai-x" onClick={() => aiSet(x.k, { on: !x.on })} aria-label={x.on ? "Çıkar" : "Geri al"}>{x.on ? <LuX size={14} /> : <LuRotateCcw size={13} />}</button>
@@ -572,6 +573,61 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   );
 }
 
+/* Haftalık rapor: pazartesi–pazar; yerelde hesaplanır */
+function weekReport({ tasks, habits = [], notes = {}, lists, counts = {}, ws }) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i)), t = today(), we = days[6];
+  const prevWs = addDays(ws, -7), cnt = (d) => counts[d] || 0;
+  const doneBy = days.map(cnt), done = doneBy.reduce((a, b) => a + b, 0);
+  const prevDone = Array.from({ length: 7 }, (_, i) => cnt(addDays(prevWs, i))).reduce((a, b) => a + b, 0);
+  const inWeek = tasks.filter((x) => x.date >= ws && x.date <= we), due = inWeek.filter((x) => x.date <= t);
+  const planned = due.length, plannedDone = due.filter((x) => x.done).length;
+  const left = inWeek.filter((x) => !x.done && x.date <= t).sort(sortTasks);
+  const busiest = doneBy.indexOf(Math.max(...doneBy));
+  const byList = lists.map((l) => ({ ...l, n: inWeek.filter((x) => x.done && x.list === l.id).length })).filter((l) => l.n).sort((a, b) => b.n - a.n).slice(0, 3);
+  const past = days.filter((d) => d <= t).length || 1;
+  const hab = habits.map((h) => ({ name: h.name, color: h.color, n: days.filter((d) => h.log?.[d]).length })).sort((a, b) => b.n - a.n);
+  const perfect = habits.length ? days.filter((d) => d <= t && habits.every((h) => h.log?.[d])).length : 0;
+  const noteDays = days.filter((d) => (notes[d] || "").trim()).length;
+  const nextWs = addDays(ws, 7), next = tasks.filter((x) => !x.done && x.date >= nextWs && x.date <= addDays(nextWs, 6)).sort(sortTasks);
+  return { days, done, prevDone, doneBy, planned, plannedDone, rate: planned ? Math.round((plannedDone / planned) * 100) : null, left, busiest, byList, hab, past, perfect, noteDays, next, ws, we };
+}
+function WeeklyReport({ tasks, habits, notes, lists, counts, ws: ws0, onClose, act, inline }) {
+  const [ws, setWs] = useState(ws0 || weekStart(today()));
+  const r = weekReport({ tasks, habits, notes, lists, counts, ws });
+  const max = Math.max(1, ...r.doneBy), cur = ws === weekStart(today());
+  const diff = r.done - r.prevDone;
+  const range = `${pd(r.ws).getDate()} ${AY_L[pd(r.ws).getMonth()]} – ${pd(r.we).getDate()} ${AY_L[pd(r.we).getMonth()]}`;
+  const copy = () => {
+    const txt = [`Haftalık rapor · ${range}`, `${r.done} görev tamamlandı${r.prevDone || r.done ? ` (geçen hafta ${r.prevDone})` : ""}`, r.rate != null ? `Planlananların %${r.rate}'i bitti (${r.plannedDone}/${r.planned})` : "", r.hab.length ? "Alışkanlıklar: " + r.hab.map((h) => `${h.name} ${h.n}/7`).join(", ") : "", r.left.length ? `Bitmeyen: ${r.left.slice(0, 5).map((x) => x.title).join(", ")}` : ""].filter(Boolean).join("\n");
+    navigator.clipboard?.writeText(txt).then(() => act?.notify?.("Rapor kopyalandı", null, "ok")).catch(() => {});
+  };
+  return (
+    <div className={`box wrep rise ${inline ? "inline" : ""}`} role="region" aria-label="Haftalık rapor">
+      <div className="wr-h">
+        <b><LuActivity size={15} />Haftalık rapor</b>
+        <span className="wr-nav">
+          <button className="dsum-b" onClick={() => setWs(addDays(ws, -7))} aria-label="Önceki hafta"><LuChevronLeft size={15} /></button>
+          <em>{range}</em>
+          <button className="dsum-b" disabled={cur} onClick={() => setWs(addDays(ws, 7))} aria-label="Sonraki hafta"><LuChevronRight size={15} /></button>
+          <button className="dsum-b" onClick={copy} aria-label="Raporu kopyala" title="Kopyala"><LuCopy size={14} /></button>
+          {onClose && <button className="dsum-b" onClick={onClose} aria-label="Raporu kapat"><LuX size={15} /></button>}
+        </span>
+      </div>
+      <p className="dsum-hi">{r.done ? <>{cur ? "Bu hafta" : "O hafta"} <b>{r.done}</b> görev tamamladın{r.prevDone ? <>, geçen haftaya göre <span className={diff >= 0 ? "up" : "down"}>{diff >= 0 ? `${diff} fazla` : `${-diff} eksik`}</span></> : ""}.</> : cur ? "Bu hafta henüz tamamlanan görev yok." : "O hafta tamamlanan görev yok."}</p>
+      <div className="wr-grid">
+        <div className="wr-stat"><small>{cur ? "Bugüne kadar planlanan" : "Planlanan"}</small><b>{r.rate != null ? `%${r.rate}` : "—"}</b><span>{r.plannedDone}/{r.planned} bitti</span></div>
+        <div className="wr-stat"><small>En verimli gün</small><b>{r.done ? GUN_L[r.busiest] : "—"}</b><span>{r.done ? `${r.doneBy[r.busiest]} görev` : ""}</span></div>
+        <div className="wr-stat"><small>Tam alışkanlık günü</small><b>{habits?.length ? r.perfect : "—"}</b><span>{habits?.length ? `${r.past} günde` : ""}</span></div>
+      </div>
+      <div className="wr-bars" aria-label="Günlere göre tamamlanan">{r.days.map((d, i) => <span key={d} className={d === today() ? "is-today" : d > today() ? "future" : ""} title={`${GUN_L[i]}: ${r.doneBy[i]}`}><em style={{ height: Math.max(r.doneBy[i] ? 6 : 2, Math.round((r.doneBy[i] / max) * 44)) + "px" }} /><small>{GUN[i]}</small></span>)}</div>
+      {r.hab.length > 0 && <div className="wr-sec"><h4>Alışkanlıklar</h4>{r.hab.map((h) => <div key={h.name} className="wr-hab"><span className="dot" style={{ background: h.color }} /><span className="nm">{h.name}</span><span className="pips">{r.days.map((d) => <i key={d} className={habits.find((x) => x.name === h.name)?.log?.[d] ? "on" : d > today() ? "fut" : ""} style={{ "--c": h.color }} />)}</span><b>{h.n}/7</b></div>)}</div>}
+      {r.byList.length > 0 && <div className="wr-sec"><h4>Listeler</h4><div className="wr-lists">{r.byList.map((l) => <span key={l.id}><i style={{ background: l.color }} />{l.name} <b>{l.n}</b></span>)}</div></div>}
+      {r.left.length > 0 && <div className="wr-sec"><h4>Bitmeyenler ({r.left.length})</h4><ul>{r.left.slice(0, 5).map((x) => <li key={x.id} onClick={() => act?.edit(x.id)}>{x.title}<small>{dayLabel(x.date, true)}</small></li>)}</ul>{act && cur && <button className="wr-act" onClick={() => act.postpone(r.left)}>Hepsini yarına ertele</button>}</div>}
+      {r.next.length > 0 && <div className="wr-sec"><h4>Gelecek hafta</h4><p className="wr-p">{r.next.length} görev planlı{r.next[0] ? `; ilki ${dayLabel(r.next[0].date, true)}${r.next[0].time ? " " + r.next[0].time : ""} · ${r.next[0].title}` : ""}.</p></div>}
+      {r.noteDays > 0 && <p className="wr-p muted">{r.noteDays} gün not yazdın.</p>}
+    </div>
+  );
+}
 /* Günün özeti: tamamen yerelde üretilir (Gemini/ses yok) */
 function daySummary({ tasks, habits = [], notes = {}, lists }) {
   const t = today(), nm = nowMin(), hr = new Date().getHours();
@@ -614,12 +670,17 @@ function DaySummary({ tasks, habits, notes, lists, act, onClose }) {
 function TodayPage({ tasks, lists, act, go, counts, openDay, prefs, habits, notes }) {
   const t = today(), d = pd(t);
   const [sum, setSum] = useState(false);
+  const hr = new Date().getHours(), lastWs = dow(t) === 0 && hr < 12 ? addDays(weekStart(t), -7) : weekStart(t);
+  const repDue = (dow(t) === 6 && hr >= 17) || (dow(t) === 0 && hr < 12);
+  const [rep, setRep] = useState(() => repDue && !store.get("wrSeen:" + lastWs, false));
+  const closeRep = () => { store.set("wrSeen:" + lastWs, true); setRep(false); };
   return (
     <>
       <h1 className="rise" style={dly(0.5)}><PageMenu />Bugün</h1>
       <p className="sub-h rise" style={dly(0.55)}>{GUN_L[dow(t)]}, {d.getDate()} {AY_L[d.getMonth()]}{HOL[t] ? <> · <span style={{ color: "var(--red)" }}>{HOL[t]}</span></> : null}
-        <button className={`sum-btn ${sum ? "on" : ""}`} onClick={() => setSum((v) => !v)} aria-expanded={sum}><LuSun size={13} />Günün özeti</button></p>
+        <button className={`sum-btn ${sum ? "on" : ""}`} onClick={() => setSum((v) => !v)} aria-expanded={sum}><LuSun size={13} />Günün özeti</button>{repDue && !rep && <button className="sum-btn wk" onClick={() => setRep(true)}><LuActivity size={13} />Haftalık rapor</button>}</p>
       {sum && <DaySummary tasks={tasks} habits={habits} notes={notes} lists={lists} act={act} onClose={() => setSum(false)} />}
+      {rep && <WeeklyReport tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} ws={lastWs} act={act} onClose={closeRep} />}
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
       <div className="row1">
         <DayFlow tasks={tasks} lists={lists} act={act} go={go} />
@@ -633,7 +694,7 @@ function TodayPage({ tasks, lists, act, go, counts, openDay, prefs, habits, note
 
 /* ═════════ VERİMLİLİK ═════════ */
 // @lazy{
-function ProductivityPage({ counts, tasks, lists, openDay, archive = [] }) {
+function ProductivityPage({ counts, tasks, lists, openDay, archive = [], habits = [], notes = {} }) {
   const t = today();
   const sum = (from, n) => { let s = 0; for (let i = 0; i < n; i++) s += counts[addDays(from, -i)] || 0; return s; };
   const ws = weekStart(t);
@@ -656,6 +717,7 @@ function ProductivityPage({ counts, tasks, lists, openDay, archive = [] }) {
     <>
       <h1 className="rise"><PageMenu />Verimlilik</h1>
       <p className="sub-h rise" style={dly(0.05)}>Tamamlanan görevler ve alışkanlıklar, gün gün</p>
+      <WeeklyReport tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} inline />
       <div className="stat-row">
         {stats.map(([l, v, s, tr], i) => (
           <div key={l} className="box stat rise" style={dly(0.1 + i * 0.05)}>
@@ -771,7 +833,7 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
     const p = locate(e);
     act.create({ date: days[p.col], time: mhm(Math.floor(p.min / 30) * 30), dur: 60 });
   };
-  const allDay = (d) => tasks.filter((x) => x.date === d && !x.time);
+  const allDay = (d) => tasks.filter((x) => !x.time && occursOn(x, d)).sort((a, b) => (b.end ? 1 : 0) - (a.end ? 1 : 0) || (a.date < b.date ? -1 : 1));
   return (
     <div className="cal box rise" style={{ "--cols": cols, "--dx": `${dir * 24}px` }}>
       <div className="cal-days">
@@ -786,7 +848,7 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
         {days.map((d) => (
           <div key={d} className="ad" onDoubleClick={() => act.create({ date: d })}>
             {HOL[d] && <div className="hol" title={HOL[d]}>{HOL[d]}</div>}
-            {allDay(d).map((x) => <button key={x.id} className={`adt ${x.done ? "isdone" : ""}`} style={{ "--lc": L[x.list]?.color }} onClick={() => act.edit(x.id)}><Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} />{x.title}</button>)}
+            {allDay(d).map((x) => <button key={x.id} className={`adt ${x.done ? "isdone" : ""} ${x.end ? `span ${d === x.date ? "s0" : ""} ${d === x.end ? "s1" : ""}` : ""} ${x.repeat === "yearly" ? "yearly" : ""}`} style={{ "--lc": L[x.list]?.color }} onClick={() => act.edit(x.id)}><Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} />{x.title}</button>)}
           </div>
         ))}
       </div>
@@ -826,7 +888,16 @@ function MonthGrid({ focus, tasks, lists, act, openDay, dir }) {
   const first = weekStart(ymd(fd));
   const t = today();
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
-  const by = useMemo(() => { const m = {}; tasks.forEach((x) => x.date && (m[x.date] = m[x.date] || []).push(x)); Object.values(m).forEach((a) => a.sort(sortTasks)); return m; }, [tasks]);
+  const by = useMemo(() => {
+    const m = {}, lo = addDays(first, 0), hi = addDays(first, 41);
+    tasks.forEach((x) => {
+      if (!x.date) return;
+      (m[x.date] = m[x.date] || []).push(x);
+      if (!x.time && x.end) for (let d = addDays(x.date, 1); d <= x.end && d <= hi; d = addDays(d, 1)) if (d >= lo) (m[d] = m[d] || []).push(x);
+      if (x.repeat === "yearly") for (let y = +lo.slice(0, 4); y <= +hi.slice(0, 4); y++) { const d = y + x.date.slice(4); if (d > x.date && d >= lo && d <= hi) (m[d] = m[d] || []).push(x); }
+    });
+    Object.values(m).forEach((a) => a.sort((p, q) => (p.time ? 1 : 0) - (q.time ? 1 : 0) || sortTasks(p, q))); return m;
+  }, [tasks, first]);
   return (
     <div className="month box rise" style={{ "--dx": `${dir * 24}px` }}>
       {GUN.map((g, i) => <div key={g} className={`mh ${i >= 5 ? "wkend" : ""}`}>{g}</div>)}
@@ -838,7 +909,7 @@ function MonthGrid({ focus, tasks, lists, act, openDay, dir }) {
             <span className="mn">{dd.getDate()}</span>
             {HOL[d] && <span className="mhol">{HOL[d]}</span>}
             <span className="mitems">
-              {list.slice(0, 3).map((x) => <span key={x.id} className={`mi ${x.done ? "isdone" : ""}`} style={{ "--lc": L[x.list]?.color }}><i />{x.time && <em>{x.time}</em>}{x.title}</span>)}
+              {list.slice(0, 3).map((x) => <span key={x.id} className={`mi ${x.done ? "isdone" : ""} ${!x.time ? "allday" : ""}`} style={{ "--lc": L[x.list]?.color }}><i />{x.time && <em>{x.time}</em>}{x.icon && !x.time && <IconGlyph k={x.icon} size={10} />}{x.title}</span>)}
               {list.length > 3 && <span className="more">+{list.length - 3} daha</span>}
             </span>
             <span className="mdots">{list.slice(0, 5).map((x) => <i key={x.id} style={{ background: L[x.list]?.color, opacity: x.done ? 0.35 : 1 }} />)}</span>
@@ -883,7 +954,74 @@ function ListRow({ x, L, act }) {
     </div>
   );
 }
-function TasksPage({ tasks, lists, act, listId }) {
+/* ═════════ ORTAK LİSTELER ═════════ */
+const shId = () => Math.random().toString(36).slice(2, 10);
+const initials = (n) => (n || "?").replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toLocaleUpperCase("tr")).join("") || "?";
+function SharedList({ l, sa, me }) {
+  const [txt, setTxt] = useState(""), [menu, setMenu] = useState(false), [open, setOpen] = useState(true);
+  const items = l.items || [], left = items.filter((x) => !x.d), done = items.filter((x) => x.d);
+  const add = () => {
+    const parts = txt.split(/\s*[,;\n]\s*/).map((x) => x.trim()).filter(Boolean).slice(0, 30); if (!parts.length) return;
+    setTxt("");
+    sa.edit(l.id, (d) => ({ items: [...(d.items || []), ...parts.map((t) => ({ id: shId(), t: t.slice(0, 200), d: false, by: me, at: Date.now() }))].slice(-300) }));
+  };
+  const toggle = (it) => sa.edit(l.id, (d) => ({ items: (d.items || []).map((x) => (x.id === it.id ? { ...x, d: !x.d, dby: !x.d ? me : null } : x)) }));
+  const del = (it) => sa.edit(l.id, (d) => ({ items: (d.items || []).filter((x) => x.id !== it.id) }));
+  const clear = () => { setMenu(false); sa.edit(l.id, (d) => ({ items: (d.items || []).filter((x) => !x.d) })); };
+  const share = async () => {
+    const url = sa.link(l.id), text = `“${l.name}” listesine katıl (Akış):`;
+    try { if (navigator.share) { await navigator.share({ title: l.name, text, url }); return; } } catch (e) { if (e?.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(url); sa.notify?.("Listeyi paylaşmak istediğin kişiye gönder", null, "ok", "Davet bağlantısı kopyalandı"); } catch { prompt("Davet bağlantısı:", url); }
+  };
+  const owner = l.owner === me, names = l.names || {};
+  return (
+    <div className="box shl rise">
+      <div className="shl-h">
+        <button className="shl-t" onClick={() => setOpen((o) => !o)} aria-expanded={open}><LuShoppingCart size={15} /><b>{l.name}</b><span className="shl-n">{left.length}</span></button>
+        <span className="shl-av">{l.members.slice(0, 4).map((u) => <i key={u} title={names[u] || "Üye"} className={u === me ? "me" : ""}>{initials(names[u])}</i>)}</span>
+        <button className="shl-b" onClick={share} aria-label="Davet et" title="Davet et"><LuUserPlus size={15} /></button>
+        <span className="shl-menu"><button className="shl-b" onClick={() => setMenu((m) => !m)} aria-label="Liste seçenekleri"><LuEllipsis size={16} /></button>
+          {menu && <div className="pop shl-pop" onMouseLeave={() => setMenu(false)}>
+            {done.length > 0 && <button onClick={clear}>Alınanları temizle ({done.length})</button>}
+            <button onClick={() => { setMenu(false); share(); }}>Davet bağlantısı</button>
+            {owner ? <button className="danger" onClick={() => { setMenu(false); if (confirm(`“${l.name}” herkes için silinsin mi?`)) sa.remove(l.id); }}>Listeyi sil</button>
+              : <button className="danger" onClick={() => { setMenu(false); if (confirm(`“${l.name}” listesinden ayrılmak istiyor musun?`)) sa.leave(l.id); }}>Listeden ayrıl</button>}
+          </div>}</span>
+      </div>
+      {open && <>
+        <div className="shl-add"><LuPlus size={15} /><input value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="Ekle — virgülle birden çok: süt, ekmek" aria-label={`${l.name} listesine ekle`} />{txt.trim() && <button className="btn pri sm" onClick={add}>Ekle</button>}</div>
+        {!items.length && <p className="shl-empty">Liste boş. Eklediğin her şey diğer üyelerde anında görünür.</p>}
+        <div className="shl-items">{[...left, ...done].map((it) => (
+          <div key={it.id} className={`shl-it ${it.d ? "isdone" : ""}`}>
+            <Check on={it.d} color="#30D158" onClick={() => toggle(it)} />
+            <span className="shl-tx" onClick={() => toggle(it)}>{it.t}</span>
+            {it.by !== me && names[it.by] && <small title={`${names[it.by]} ekledi`}>{initials(names[it.by])}</small>}
+            <button className="shl-x" onClick={() => del(it)} aria-label={`${it.t} sil`}><LuX size={13} /></button>
+          </div>))}</div>
+      </>}
+    </div>
+  );
+}
+function SharedLists({ shared, sa, signIn }) {
+  const [name, setName] = useState(""), [adding, setAdding] = useState(false), [busy, setBusy] = useState(false);
+  const me = sa?.user?.uid;
+  const create = async () => { if (busy) return; setBusy(true); try { await sa.create(name || "Alışveriş"); setName(""); setAdding(false); } catch {} setBusy(false); };
+  return (
+    <section className="shls">
+      <div className="shls-h"><h3><LuUsers size={15} />Ortak listeler</h3>
+        {sa?.on && !adding && <button className="sum-btn sh" onClick={() => setAdding(true)}><LuPlus size={13} />Yeni ortak liste</button>}</div>
+      {!sa?.on ? <p className="shl-empty">Alışveriş listeni eşinle ya da arkadaşınla birlikte kullanmak için <button className="linkish" onClick={signIn}>giriş yap</button>. Diğer kişinin de Akış hesabı olmalı.</p>
+        : <>
+          {adding && <div className="box shl-new"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Liste adı — örn. Ev alışverişi" maxLength={60} />
+            <button className="btn" onClick={() => setAdding(false)}>Vazgeç</button><button className="btn pri" disabled={busy} onClick={create}>Oluştur</button></div>}
+          {shared === null && <p className="shl-empty">Yükleniyor…</p>}
+          {shared?.length === 0 && !adding && <p className="shl-empty">Henüz ortak listen yok. Bir liste oluştur, davet bağlantısını gönder; katılan herkes aynı listeyi anlık görür.</p>}
+          {shared?.map((l) => <SharedList key={l.id} l={l} sa={sa} me={me} />)}
+        </>}
+    </section>
+  );
+}
+function TasksPage({ tasks, lists, act, listId, shared, sharedAct, signIn }) {
   const [showDone, setShowDone] = usePersist("showDone", false);
   const [lim, setLim] = useState({});
   const more = (g, n) => setLim((m) => ({ ...m, [g]: (m[g] || n) + 100 }));
@@ -900,6 +1038,7 @@ function TasksPage({ tasks, lists, act, listId }) {
         <span className="big-n" style={{ color }}><Num v={open.length} /></span>
       </div>
       <div className="rise" style={{ ...dly(0.05), marginBottom: 18 }}><QuickAdd lists={lists} defList={list?.id || "kisisel"} act={act} /></div>
+      {(!list || list.id === "alisveris") && sharedAct && <SharedLists shared={shared} sa={{ ...sharedAct, notify: act.notify }} signIn={signIn} />}
       {GROUPS.map(([g, label], gi) => {
         const items = open.filter((x) => groupOf(x, t) === g).sort(sortTasks);
         if (!items.length) return null;
@@ -1202,6 +1341,10 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
                 <select value={f.dur} onChange={(e) => set("dur", +e.target.value)}>{[15, 30, 45, 60, 90, 120, 180].map((m) => <option key={m} value={m}>{relMin(m)}</option>)}</select></> : <small style={{ color: "var(--tx2)" }}>Tüm gün</small>}
             </div>
           </div>
+          {!f.time && <div className="fld"><label>Bitiş:</label><div className="end-pick">
+            <input type="date" aria-label="Bitiş günü" min={f.date || undefined} value={f.end || ""} onChange={(e) => set("end", e.target.value && e.target.value > f.date ? e.target.value : undefined)} />
+            {f.end ? <><span className="end-n">{Math.round((pd(f.end) - pd(f.date)) / 864e5) + 1} gün</span><button className="end-x" onClick={() => set("end", undefined)} aria-label="Bitişi kaldır"><LuX size={13} /></button></> : <small>Birkaç gün sürüyorsa (tatil, seyahat)</small>}
+          </div></div>}
           <div className="fld top"><label>İkon:</label>
             <div className="ifield">
               <button className={`ichoose ${ipOpen ? "open" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-expanded={ipOpen}>

@@ -6,7 +6,7 @@ import {
   LuPanelLeft, LuUser, LuMail, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck, LuMic,
   LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
   LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
-  LuArchive, LuRotateCcw,
+  LuArchive, LuRotateCcw, LuUserPlus, LuEllipsis,
 } from "react-icons/lu";
 import {
   LuApple, LuBaby, LuBanknote, LuBath, LuBed, LuBeer, LuBike, LuBird, LuBookMarked, LuBookOpen, LuBrain, LuBriefcase, LuCake, LuCalculator, LuCalendarCheck, LuCamera, LuCar, LuCat, LuChartLine, LuCloudSun, LuCode, LuCoffee, LuCoins, LuCookingPot, LuCreditCard, LuDog, LuDroplet, LuDumbbell, LuFileText, LuFilm, LuFish, LuFlower2, LuFootprints, LuGamepad2, LuGift, LuGlobe, LuGraduationCap, LuGuitar, LuHandshake, LuHeart, LuHeartPulse, LuHouse, LuIceCreamCone, LuKeyRound, LuLanguages, LuLaptop, LuLeaf, LuMapPin, LuMegaphone, LuMessageCircle, LuMoon, LuMountain, LuMusic, LuNewspaper, LuPackage, LuPalette, LuPawPrint, LuPenTool, LuPhone, LuPiggyBank, LuPill, LuPizza, LuPlane, LuPlug, LuPresentation, LuReceipt, LuSalad, LuScissors, LuShieldCheck, LuShirt, LuShoppingBag, LuShoppingCart, LuSmartphone, LuSmile, LuSofa, LuSoup, LuSparkles, LuSprout, LuStar, LuStethoscope, LuStickyNote, LuStore, LuSyringe, LuTarget, LuTent, LuTreePine, LuTrophy, LuTruck, LuUmbrella, LuUsers, LuUtensils, LuVideo, LuWallet, LuWashingMachine, LuWaves, LuWine, LuWrench,
@@ -145,6 +145,14 @@ function status(t, nowD = today(), nm = nowMin()) {
 const ST_LABEL = { d: "Tamamlandı", m: "Gecikti", r: "Şimdi", u: "Bekliyor" };
 const ST_COLOR = { d: "var(--acc)", m: "var(--orange)", r: "var(--green)", u: "var(--tx2)" };
 const sortTasks = (a, b) => (a.date || "9999").localeCompare(b.date || "9999") || (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time || "").localeCompare(b.time || "") || b.prio - a.prio;
+// bir kaydın verilen günde görünüp görünmediği: kendi günü, çok günlü aralık (end) ya da yıllık tekrarın yıldönümü
+const occursOn = (x, d) => {
+  if (!x.date) return false;
+  if (x.date === d) return true;
+  if (!x.time && x.end && d > x.date && d <= x.end) return true;
+  if (x.repeat === "yearly" && d > x.date && d.slice(5) === x.date.slice(5)) return true;
+  return false;
+};
 
 /* ───────── quick-add parser (Türkçe doğal dil) ───────── */
 const GUN_TOK = ["pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"];
@@ -195,6 +203,8 @@ function parseQuick(text, lists, defList) {
   take(/\s(düşük|önemsiz)(?=\s)/i, () => (out.prio = -1));
   take(/\s#(\S+)/, (m) => { const l = lists.find((x) => lower(x.name).startsWith(lower(m[1])) || x.id.startsWith(lower(m[1]))); if (l) out.list = l.id; });
   let dflt = null; // "her sabah" gibi saatsiz tekrarlar için varsayılan saat
+  take(/\s(?:her\s+yıl|yılda\s+bir|yıllık)(?=\s)/i, () => (out.repeat = "yearly"));
+  if (/\sdoğum\s*günü/i.test(s) && out.repeat === "none") { out.repeat = "yearly"; out.icon = "pasta"; }
   take(/\s(?:her\s+ay|ayda\s+bir)(?=\s)/i, () => (out.repeat = "monthly"));
   take(/\s(?:her\s+)?hafta\s+sonu?(?:ları|leri)?(?=\s)/i, () => (out.repeat = "weekend"));
   take(new RegExp(`\\sher(?=\\s+(?:${GUN_TOK.join("|")}))`, "i"), () => (out.repeat = "weekly"));
@@ -212,6 +222,14 @@ function parseQuick(text, lists, defList) {
     take(/\s(yarın)(?=\s)/i, () => (out.date = addDays(t, 1))) ||
     take(/\s(öbür\s+gün|ertesi\s+gün)(?=\s)/i, () => (out.date = addDays(t, 2))) ||
     take(/\shaftaya(?=\s)/i, () => (out.date = addDays(t, 7))) ||
+    take(new RegExp(`\\s(\\d{1,2})(?:\\s+(${AY_TOK.join("|")})[a-zçğıöşü]*)?\\s*[-–]\\s*(\\d{1,2})\\s+(${AY_TOK.join("|")})[a-zçğıöşü]*(?:\\s+arası)?(?=\\s)`, "i"), (m) => {
+      const mi = (w) => AY_TOK.findIndex((a) => lower(w).startsWith(a.slice(0, 3)));
+      const y = new Date().getFullYear(), m2 = mi(m[4]), m1 = m[2] ? mi(m[2]) : m2;
+      let a1 = `${y}-${pad(m1 + 1)}-${pad(+m[1])}`, a2 = `${y}-${pad(m2 + 1)}-${pad(+m[3])}`;
+      if (a2 < a1) a2 = `${y + 1}-${pad(m2 + 1)}-${pad(+m[3])}`;
+      if (a2 < t) { a1 = `${y + 1}${a1.slice(4)}`; a2 = `${y + 1}${a2.slice(4)}`; }
+      out.date = a1; if (a2 > a1) out.end = a2;
+    }) ||
     take(new RegExp(`\\s(\\d{1,2})\\s+(${AY_TOK.join("|")}|${AY.map(lower).join("|")})[a-zçğıöşü]*(?=\\s)`, "i"), (m) => {
       const mi = AY_TOK.findIndex((a) => lower(m[2]).startsWith(a.slice(0, 3)));
       let y = new Date().getFullYear(); let d = `${y}-${pad(mi + 1)}-${pad(+m[1])}`; if (d < t) d = `${y + 1}-${pad(mi + 1)}-${pad(+m[1])}`; out.date = d;

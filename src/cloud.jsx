@@ -149,14 +149,16 @@ Kurallar:
 - Başta söylenen gün ("yarın", "cuma" vb.) yeni bir gün söylenene kadar sonraki parçalar için de geçerlidir.
 - tarih: YYYY-MM-DD; "yarın", "cuma", "haftaya" gibi ifadeleri bugüne göre çöz. Görevde tarih yoksa ama saat varsa bugünü kullan.
 - saat: 24 saat HH:MM. "9.30" → "09:30"; "akşam 7" → "19:00"; "öğlen" → "12:00"; "onda" → "10:00"; "dokuz buçukta" → "09:30"; "üçe çeyrek kala" → "14:45". Sabah/akşam yoksa 1–6 arası saatleri öğleden sonra say ("ikide" → "14:00"). Metinde "saat 10:00" gibi düzeltilmiş saat varsa onu kullan.
-- tekrar: "yok" | "gunluk" ("her gün", "her sabah", "akşamları") | "haftaici" | "haftasonu" | "haftalik" ("her pazartesi", "cumaları", "her hafta") | "aylik" ("her ay", "ayda bir"). Haftalık bir gün söylendiyse tarih o günün en yakın tarihi olsun (bugünse bugün). "Her sabah" saatsizse 08:00, "her akşam" saatsizse 19:00 ver. Tekrarlı iş her zaman "gorev"dir.
+- bitis: birkaç gün süren saatsiz etkinlik için son gün YYYY-MM-DD ("20-27 aralık tatil" → tarih 20 Aralık, bitis 27 Aralık); yoksa boş.
+- Doğum günü, yıldönümü → tekrar "yillik", saat boş, ikon "pasta".
+- tekrar: "yok" | "gunluk" ("her gün", "her sabah", "akşamları") | "haftaici" | "haftasonu" | "haftalik" ("her pazartesi", "cumaları", "her hafta") | "aylik" ("her ay", "ayda bir") | "yillik" ("her yıl", doğum günü). Haftalık bir gün söylendiyse tarih o günün en yakın tarihi olsun (bugünse bugün). "Her sabah" saatsizse 08:00, "her akşam" saatsizse 19:00 ver. Tekrarlı iş her zaman "gorev"dir.
 - sure: dakika; belirtilmemişse 0.
 - liste: yukarıdaki id'lerden en uygunu (iş → is, alışveriş → alisveris vb.); emin değilsen "kisisel".
 - oncelik: 0 normal; "önemli", "öncelikli" → 1; "acil", "çok önemli", "hemen" → 2; "önemsiz", "boş vaktinde" → -1.
 - ikon: yukarıdaki anahtarlardan konuya en uygun olan; uygun yoksa boş.
 - Uydurma bilgi ekleme; metinde olmayan tarih/saat verme.
 
-Yalnızca şu JSON'u döndür: {"kayitlar":[{"tur":"gorev"|"not"|"degistir"|"tamamla"|"sil","hedef":"","baslik":"","yeni_baslik":"","tarih":"","saat":"","sure":0,"tekrar":"yok","liste":"","oncelik":0,"ikon":""}]}
+Yalnızca şu JSON'u döndür: {"kayitlar":[{"tur":"gorev"|"not"|"degistir"|"tamamla"|"sil","hedef":"","baslik":"","yeni_baslik":"","tarih":"","saat":"","sure":0,"tekrar":"yok","bitis":"","liste":"","oncelik":0,"ikon":""}]}
 
 Metin: """${String(text).slice(0, 800)}"""`;
     const { ai, inst } = await aiLoad();
@@ -176,6 +178,44 @@ Metin: """${String(text).slice(0, 800)}"""`;
     throw Object.assign(Error(aiErr(main.w)), { user: true, detail: errs.map((x) => `${x.model}: ${x.w.st || "?"} ${x.w.text}`).join("\n") });
   },
 };
+
+/* ── Ortak listeler: akisShared/{id} {name, owner, members[], names{uid:ad}, items[], updatedAt} ── */
+const SHARED = "akisShared";
+const sharedApi = {
+  watch: async (uid, cb, onErr) => {
+    const { fs, db } = await fbLoad();
+    const q = fs.query(fs.collection(db, SHARED), fs.where("members", "array-contains", uid));
+    return fs.onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "tr"))), (e) => onErr?.(e));
+  },
+  create: async (user, name) => {
+    const { fs, db } = await fbLoad();
+    const ref = fs.doc(fs.collection(db, SHARED));
+    await fs.setDoc(ref, { name: String(name).trim().slice(0, 60) || "Ortak liste", owner: user.uid, members: [user.uid], names: { [user.uid]: (user.name || user.email || "Ben").slice(0, 60) }, items: [], updatedAt: fs.serverTimestamp() });
+    return ref.id;
+  },
+  // davet bağlantısıyla katılma: belgeyi okumadan yalnızca kendini üyelere ekler (kural bunu denetler)
+  join: async (user, id) => {
+    const { fs, db } = await fbLoad();
+    await fs.updateDoc(fs.doc(db, SHARED, id), { members: fs.arrayUnion(user.uid), ["names." + user.uid]: (user.name || user.email || "Üye").slice(0, 60) });
+  },
+  // öğe değişiklikleri işlem (transaction) içinde: iki kişi aynı anda yazarsa biri yeniden dener, kayıp olmaz
+  edit: async (id, fn) => {
+    const { fs, db } = await fbLoad();
+    const ref = fs.doc(db, SHARED, id);
+    await fs.runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref); if (!snap.exists()) throw Object.assign(Error("Liste bulunamadı"), { user: true });
+      const d = snap.data(), patch = fn(d);
+      if (patch) tx.update(ref, { ...patch, updatedAt: fs.serverTimestamp() });
+    });
+  },
+  leave: async (uid, id) => {
+    const { fs, db } = await fbLoad();
+    await fs.updateDoc(fs.doc(db, SHARED, id), { members: fs.arrayRemove(uid), ["names." + uid]: fs.deleteField(), updatedAt: fs.serverTimestamp() });
+  },
+  remove: async (id) => { const { fs, db } = await fbLoad(); await fs.deleteDoc(fs.doc(db, SHARED, id)); },
+  link: (id) => location.origin + location.pathname.replace(/index\.html$/, "") + "?ortak=" + encodeURIComponent(id),
+};
+const sharedErr = (e) => /permission|PERMISSION_DENIED|insufficient/i.test(String(e?.code || e?.message || e)) ? "Ortak listeye erişim izni yok (bağlantı geçersiz ya da liste silinmiş olabilir)." : /unavailable|offline|network/i.test(String(e?.code || e?.message)) ? "Ortak listelere şu an ulaşılamıyor. İnternetini kontrol et." : e?.user ? e.message : "Ortak liste işlemi başarısız oldu.";
 
 const cloud = {
   watch: async (cb) => { const { auth, a } = await fbLoad(); return auth.onAuthStateChanged(a, (u) => cb(userOf(u))); },

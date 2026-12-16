@@ -93,6 +93,7 @@ const useSystemDark = () => {
 };
 const nextRepeat = (x) => {
   if (!x.date || x.repeat === "none") return null;
+  if (x.repeat === "yearly") { const [y, m, dd] = x.date.split("-").map(Number); return `${y + 1}-${pad(m)}-${pad(m === 2 && dd === 29 ? 28 : dd)}`; }
   if (x.repeat === "monthly") { const [y, m, dd] = x.date.split("-").map(Number); const last = new Date(y, m + 1, 0).getDate(); return `${m === 12 ? y + 1 : y}-${pad(m === 12 ? 1 : m + 1)}-${pad(Math.min(dd, m === 12 ? 31 : last))}`; }
   let d = addDays(x.date, x.repeat === "weekly" ? 7 : 1);
   if (x.repeat === "weekdays") while (dow(d) >= 5) d = addDays(d, 1);
@@ -189,7 +190,7 @@ function App() {
       return { raw, refs };
     },
     add: (p) => {
-      const x = { ...(p.icon ? { icon: p.icon } : {}), id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || st.current.prefs.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", note: p.note || "", done: false, doneAt: null };
+      const x = { ...(p.icon ? { icon: p.icon } : {}), id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || st.current.prefs.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", ...(p.end && !p.time ? { end: p.end } : {}), note: p.note || "", done: false, doneAt: null };
       setTasks((ts) => [...ts, x]);
       notify(`Eklendi: ${x.title}`, { label: "Düzenle", run: () => setSheet({ ...x }) }, "ok", x.date ? `${dayLabel(x.date, true)}${x.time ? " · " + x.time : ""}` : "Tarihsiz");
       return x;
@@ -278,6 +279,34 @@ function App() {
 
   /* ── anlık bildirim: uygulama kapalıyken de görev saatinde haber ver ── */
   const uidNow = sync.user?.verified ? sync.user.uid : undefined;
+  /* ── ortak listeler: canlı izleme + davet bağlantısıyla katılma ── */
+  const [shared, setShared] = useState(null); // null = yükleniyor/kapalı, [] = yok
+  useEffect(() => {
+    if (!uidNow || sync.avail !== true) { setShared(null); return; }
+    let off = null, dead = false;
+    sharedApi.watch(uidNow, (l) => !dead && setShared(l), (e) => { console.warn("[Akış ortak]", e); !dead && setShared([]); }).then((u) => { if (dead) u?.(); else off = u; }).catch(() => setShared([]));
+    return () => { dead = true; off?.(); };
+  }, [uidNow, sync.avail]);
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("ortak");
+    if (id) { store.set("ortakDavet", id); history.replaceState(null, "", location.pathname + location.hash); }
+  }, []);
+  useEffect(() => {
+    const id = store.get("ortakDavet", null); if (!id) return;
+    if (!sync.user) { notify("Ortak listeye katılmak için giriş yap", { label: "Giriş", run: acct.open }, "info", "Davet bekliyor"); return; }
+    if (!uidNow || sync.avail !== true) return;
+    store.set("ortakDavet", null);
+    sharedApi.join(sync.user, id).then(() => { notify("Görevler sayfasında görünür", { label: "Aç", run: () => go("gorevler") }, "ok", "Ortak listeye katıldın"); })
+      .catch((e) => notify(sharedErr(e), null, "err", "Katılınamadı"));
+  }, [uidNow, sync.avail, !!sync.user]);
+  const sharedAct = {
+    user: sync.user, on: !!uidNow && sync.avail === true,
+    create: (name) => sharedApi.create(sync.user, name).catch((e) => { notify(sharedErr(e), null, "err"); throw e; }),
+    edit: (id, fn) => sharedApi.edit(id, fn).catch((e) => notify(sharedErr(e), null, "err")),
+    leave: (id) => sharedApi.leave(uidNow, id).then(() => notify("Listeden ayrıldın", null, "ok")).catch((e) => notify(sharedErr(e), null, "err")),
+    remove: (id) => sharedApi.remove(id).then(() => notify("Ortak liste silindi", null, "ok")).catch((e) => notify(sharedErr(e), null, "err")),
+    link: sharedApi.link,
+  };
   const [pushOk, setPushOk] = useState(null);
   const [pushBusy, setPushBusy] = useState(false);
   useEffect(() => { pushApi.supported().then(setPushOk); }, []);
@@ -398,9 +427,9 @@ function App() {
   const page = {
     bugun: <TodayPage tasks={tasks} lists={lists} act={act} go={go} counts={counts} openDay={openDay} prefs={prefs} habits={habits} notes={notes} />,
     takvim: <LZ.CalendarPage tasks={tasks} lists={lists} act={act} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
-    gorevler: <LZ.TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
+    gorevler: <LZ.TasksPage tasks={tasks} lists={lists} act={act} listId={sub} shared={shared} sharedAct={sharedAct} signIn={acct.open} />,
     aliskanliklar: <LZ.HabitsPage habits={habits} setHabits={setHabits} notify={notify} />,
-    verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} />,
+    verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} habits={habits} notes={notes} />,
     notlar: <LZ.NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} act={act} />,
     ipuclari: <LZ.Tips />,
     ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} archive={archiveApi} />,
