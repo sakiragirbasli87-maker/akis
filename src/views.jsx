@@ -954,74 +954,7 @@ function ListRow({ x, L, act }) {
     </div>
   );
 }
-/* ═════════ ORTAK LİSTELER ═════════ */
-const shId = () => Math.random().toString(36).slice(2, 10);
-const initials = (n) => (n || "?").replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toLocaleUpperCase("tr")).join("") || "?";
-function SharedList({ l, sa, me }) {
-  const [txt, setTxt] = useState(""), [menu, setMenu] = useState(false), [open, setOpen] = useState(true);
-  const items = l.items || [], left = items.filter((x) => !x.d), done = items.filter((x) => x.d);
-  const add = () => {
-    const parts = txt.split(/\s*[,;\n]\s*/).map((x) => x.trim()).filter(Boolean).slice(0, 30); if (!parts.length) return;
-    setTxt("");
-    sa.edit(l.id, (d) => ({ items: [...(d.items || []), ...parts.map((t) => ({ id: shId(), t: t.slice(0, 200), d: false, by: me, at: Date.now() }))].slice(-300) }));
-  };
-  const toggle = (it) => sa.edit(l.id, (d) => ({ items: (d.items || []).map((x) => (x.id === it.id ? { ...x, d: !x.d, dby: !x.d ? me : null } : x)) }));
-  const del = (it) => sa.edit(l.id, (d) => ({ items: (d.items || []).filter((x) => x.id !== it.id) }));
-  const clear = () => { setMenu(false); sa.edit(l.id, (d) => ({ items: (d.items || []).filter((x) => !x.d) })); };
-  const share = async () => {
-    const url = sa.link(l.id), text = `“${l.name}” listesine katıl (Akış):`;
-    try { if (navigator.share) { await navigator.share({ title: l.name, text, url }); return; } } catch (e) { if (e?.name === "AbortError") return; }
-    try { await navigator.clipboard.writeText(url); sa.notify?.("Listeyi paylaşmak istediğin kişiye gönder", null, "ok", "Davet bağlantısı kopyalandı"); } catch { prompt("Davet bağlantısı:", url); }
-  };
-  const owner = l.owner === me, names = l.names || {};
-  return (
-    <div className="box shl rise">
-      <div className="shl-h">
-        <button className="shl-t" onClick={() => setOpen((o) => !o)} aria-expanded={open}><LuShoppingCart size={15} /><b>{l.name}</b><span className="shl-n">{left.length}</span></button>
-        <span className="shl-av">{l.members.slice(0, 4).map((u) => <i key={u} title={names[u] || "Üye"} className={u === me ? "me" : ""}>{initials(names[u])}</i>)}</span>
-        <button className="shl-b" onClick={share} aria-label="Davet et" title="Davet et"><LuUserPlus size={15} /></button>
-        <span className="shl-menu"><button className="shl-b" onClick={() => setMenu((m) => !m)} aria-label="Liste seçenekleri"><LuEllipsis size={16} /></button>
-          {menu && <div className="pop shl-pop" onMouseLeave={() => setMenu(false)}>
-            {done.length > 0 && <button onClick={clear}>Alınanları temizle ({done.length})</button>}
-            <button onClick={() => { setMenu(false); share(); }}>Davet bağlantısı</button>
-            {owner ? <button className="danger" onClick={() => { setMenu(false); if (confirm(`“${l.name}” herkes için silinsin mi?`)) sa.remove(l.id); }}>Listeyi sil</button>
-              : <button className="danger" onClick={() => { setMenu(false); if (confirm(`“${l.name}” listesinden ayrılmak istiyor musun?`)) sa.leave(l.id); }}>Listeden ayrıl</button>}
-          </div>}</span>
-      </div>
-      {open && <>
-        <div className="shl-add"><LuPlus size={15} /><input value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="Ekle — virgülle birden çok: süt, ekmek" aria-label={`${l.name} listesine ekle`} />{txt.trim() && <button className="btn pri sm" onClick={add}>Ekle</button>}</div>
-        {!items.length && <p className="shl-empty">Liste boş. Eklediğin her şey diğer üyelerde anında görünür.</p>}
-        <div className="shl-items">{[...left, ...done].map((it) => (
-          <div key={it.id} className={`shl-it ${it.d ? "isdone" : ""}`}>
-            <Check on={it.d} color="#30D158" onClick={() => toggle(it)} />
-            <span className="shl-tx" onClick={() => toggle(it)}>{it.t}</span>
-            {it.by !== me && names[it.by] && <small title={`${names[it.by]} ekledi`}>{initials(names[it.by])}</small>}
-            <button className="shl-x" onClick={() => del(it)} aria-label={`${it.t} sil`}><LuX size={13} /></button>
-          </div>))}</div>
-      </>}
-    </div>
-  );
-}
-function SharedLists({ shared, sa, signIn }) {
-  const [name, setName] = useState(""), [adding, setAdding] = useState(false), [busy, setBusy] = useState(false);
-  const me = sa?.user?.uid;
-  const create = async () => { if (busy) return; setBusy(true); try { await sa.create(name || "Alışveriş"); setName(""); setAdding(false); } catch {} setBusy(false); };
-  return (
-    <section className="shls">
-      <div className="shls-h"><h3><LuUsers size={15} />Ortak listeler</h3>
-        {sa?.on && !adding && <button className="sum-btn sh" onClick={() => setAdding(true)}><LuPlus size={13} />Yeni ortak liste</button>}</div>
-      {!sa?.on ? <p className="shl-empty">Alışveriş listeni eşinle ya da arkadaşınla birlikte kullanmak için <button className="linkish" onClick={signIn}>giriş yap</button>. Diğer kişinin de Akış hesabı olmalı.</p>
-        : <>
-          {adding && <div className="box shl-new"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Liste adı — örn. Ev alışverişi" maxLength={60} />
-            <button className="btn" onClick={() => setAdding(false)}>Vazgeç</button><button className="btn pri" disabled={busy} onClick={create}>Oluştur</button></div>}
-          {shared === null && <p className="shl-empty">Yükleniyor…</p>}
-          {shared?.length === 0 && !adding && <p className="shl-empty">Henüz ortak listen yok. Bir liste oluştur, davet bağlantısını gönder; katılan herkes aynı listeyi anlık görür.</p>}
-          {shared?.map((l) => <SharedList key={l.id} l={l} sa={sa} me={me} />)}
-        </>}
-    </section>
-  );
-}
-function TasksPage({ tasks, lists, act, listId, shared, sharedAct, signIn }) {
+function TasksPage({ tasks, lists, act, listId }) {
   const [showDone, setShowDone] = usePersist("showDone", false);
   const [lim, setLim] = useState({});
   const more = (g, n) => setLim((m) => ({ ...m, [g]: (m[g] || n) + 100 }));
@@ -1038,7 +971,6 @@ function TasksPage({ tasks, lists, act, listId, shared, sharedAct, signIn }) {
         <span className="big-n" style={{ color }}><Num v={open.length} /></span>
       </div>
       <div className="rise" style={{ ...dly(0.05), marginBottom: 18 }}><QuickAdd lists={lists} defList={list?.id || "kisisel"} act={act} /></div>
-      {(!list || list.id === "alisveris") && sharedAct && <SharedLists shared={shared} sa={{ ...sharedAct, notify: act.notify }} signIn={signIn} />}
       {GROUPS.map(([g, label], gi) => {
         const items = open.filter((x) => groupOf(x, t) === g).sort(sortTasks);
         if (!items.length) return null;

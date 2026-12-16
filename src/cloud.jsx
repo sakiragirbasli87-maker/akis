@@ -179,44 +179,6 @@ Metin: """${String(text).slice(0, 800)}"""`;
   },
 };
 
-/* ── Ortak listeler: akisShared/{id} {name, owner, members[], names{uid:ad}, items[], updatedAt} ── */
-const SHARED = "akisShared";
-const sharedApi = {
-  watch: async (uid, cb, onErr) => {
-    const { fs, db } = await fbLoad();
-    const q = fs.query(fs.collection(db, SHARED), fs.where("members", "array-contains", uid));
-    return fs.onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "tr"))), (e) => onErr?.(e));
-  },
-  create: async (user, name) => {
-    const { fs, db } = await fbLoad();
-    const ref = fs.doc(fs.collection(db, SHARED));
-    await fs.setDoc(ref, { name: String(name).trim().slice(0, 60) || "Ortak liste", owner: user.uid, members: [user.uid], names: { [user.uid]: (user.name || user.email || "Ben").slice(0, 60) }, items: [], updatedAt: fs.serverTimestamp() });
-    return ref.id;
-  },
-  // davet bağlantısıyla katılma: belgeyi okumadan yalnızca kendini üyelere ekler (kural bunu denetler)
-  join: async (user, id) => {
-    const { fs, db } = await fbLoad();
-    await fs.updateDoc(fs.doc(db, SHARED, id), { members: fs.arrayUnion(user.uid), ["names." + user.uid]: (user.name || user.email || "Üye").slice(0, 60) });
-  },
-  // öğe değişiklikleri işlem (transaction) içinde: iki kişi aynı anda yazarsa biri yeniden dener, kayıp olmaz
-  edit: async (id, fn) => {
-    const { fs, db } = await fbLoad();
-    const ref = fs.doc(db, SHARED, id);
-    await fs.runTransaction(db, async (tx) => {
-      const snap = await tx.get(ref); if (!snap.exists()) throw Object.assign(Error("Liste bulunamadı"), { user: true });
-      const d = snap.data(), patch = fn(d);
-      if (patch) tx.update(ref, { ...patch, updatedAt: fs.serverTimestamp() });
-    });
-  },
-  leave: async (uid, id) => {
-    const { fs, db } = await fbLoad();
-    await fs.updateDoc(fs.doc(db, SHARED, id), { members: fs.arrayRemove(uid), ["names." + uid]: fs.deleteField(), updatedAt: fs.serverTimestamp() });
-  },
-  remove: async (id) => { const { fs, db } = await fbLoad(); await fs.deleteDoc(fs.doc(db, SHARED, id)); },
-  link: (id) => location.origin + location.pathname.replace(/index\.html$/, "") + "?ortak=" + encodeURIComponent(id),
-};
-const sharedErr = (e) => /permission|PERMISSION_DENIED|insufficient/i.test(String(e?.code || e?.message || e)) ? "Ortak listeye erişim izni yok (bağlantı geçersiz ya da liste silinmiş olabilir)." : /unavailable|offline|network/i.test(String(e?.code || e?.message)) ? "Ortak listelere şu an ulaşılamıyor. İnternetini kontrol et." : e?.user ? e.message : "Ortak liste işlemi başarısız oldu.";
-
 const cloud = {
   watch: async (cb) => { const { auth, a } = await fbLoad(); return auth.onAuthStateChanged(a, (u) => cb(userOf(u))); },
   // zorunlu e-posta doğrulaması: doğrulama bağlantısı gönder, doğrulandı mı yeniden kontrol et
