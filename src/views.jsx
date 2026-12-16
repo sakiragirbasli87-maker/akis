@@ -1302,7 +1302,7 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
           </div>
           <div className="fld"><label>Liste:</label><div className="lpick">{lists.map((l) => <button key={l.id} className={f.list === l.id ? "on" : ""} style={{ "--lc": l.color }} onClick={() => set("list", l.id)}><span className="dot" style={{ background: l.color }} />{l.name}</button>)}</div></div>
           <div className="fld"><label>Öncelik:</label><div className="prio-seg">{PRIOS.map(([n, l, , c]) => <button key={n} className={(f.prio || 0) === n ? "on" : ""} style={{ "--pc": c }} onClick={() => set("prio", n)}><PrioIcon n={n} size={12} />{l}</button>)}</div></div>
-          <div className="fld"><label>Tekrar:</label><div className="seg sm">{Object.entries(REPEAT_L).map(([k, l]) => <button key={k} className={f.repeat === k ? "on" : ""} onClick={() => set("repeat", k)}>{l}</button>)}</div></div>
+          <div className="fld top"><label>Tekrar:</label><div className="rep-grid" role="radiogroup" aria-label="Tekrar">{Object.entries(REPEAT_L).map(([k, l]) => <button key={k} role="radio" aria-checked={f.repeat === k} className={f.repeat === k ? "on" : ""} onClick={() => set("repeat", k)}>{l}</button>)}</div></div>
           <div className="fld top"><label>Not:</label><textarea value={f.note} onChange={(e) => set("note", e.target.value)} rows={2} placeholder="İsteğe bağlı" /></div>
         </div>
         <div className="sheet-f">
