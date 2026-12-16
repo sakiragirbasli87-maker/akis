@@ -103,6 +103,12 @@ function sampleHistory() {
   return h;
 }
 
+/* Bugün dışındaki sayfalar ayrı parçada: ilk açılışta yüklenmez */
+let lazyP = null;
+const lazyPages = () => (lazyP ??= import("./lazy.jsx").catch((e) => { lazyP = null; throw e; }));
+const LZ = Object.fromEntries(["CalendarPage", "TasksPage", "HabitsPage", "ProductivityPage", "NotesPage", "Tips", "Settings"]
+  .map((n) => [n, React.lazy(() => lazyPages().then((m) => ({ default: m[n] })))]));
+
 function App() {
   const [hist, setHist] = useState({ list: [readHash()], i: 0, dir: 1 });
   const route = hist.list[hist.i];
@@ -381,13 +387,13 @@ function App() {
   const openDay = (d) => { setFocus(d); setCalMode("hafta"); go("takvim"); };
   const page = {
     bugun: <TodayPage tasks={tasks} lists={lists} act={act} go={go} counts={counts} openDay={openDay} prefs={prefs} />,
-    takvim: <CalendarPage tasks={tasks} lists={lists} act={act} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
-    gorevler: <TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
-    aliskanliklar: <HabitsPage habits={habits} setHabits={setHabits} notify={notify} />,
-    verimlilik: <ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} />,
-    notlar: <NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} />,
-    ipuclari: <Tips />,
-    ayarlar: <Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} archive={archiveApi} />,
+    takvim: <LZ.CalendarPage tasks={tasks} lists={lists} act={act} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
+    gorevler: <LZ.TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
+    aliskanliklar: <LZ.HabitsPage habits={habits} setHabits={setHabits} notify={notify} />,
+    verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} />,
+    notlar: <LZ.NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} />,
+    ipuclari: <LZ.Tips />,
+    ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} archive={archiveApi} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;
@@ -426,7 +432,7 @@ function App() {
               )}
             </div>
           </div>
-          <Scroller key={view === "takvim" ? "takvim" : route} dir={hist.dir} onRefresh={refresh}>{page}</Scroller>
+          <Scroller key={view === "takvim" ? "takvim" : route} dir={hist.dir} onRefresh={refresh}><Suspense fallback={<div className="lz-wait" aria-busy="true" />}>{page}</Suspense></Scroller>
           <TabBar view={view} go={go} badge={tasks.filter((x) => x.date === today() && !x.done).length} />
           {sheet && <TaskSheet init={sheet} lists={lists} close={() => setSheet(null)} onSave={saveSheet} onDelete={(id) => { act.remove(tasks.filter((x) => x.id === id)); setSheet(null); }} />}
         </main></DrawerCtx.Provider>
@@ -461,3 +467,5 @@ function App() {
 }
 
 createRoot(document.getElementById("root")).render(<App />);
+// boşta kalınca diğer sayfaları önceden yükle, geçişte bekleme olmasın
+(window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => lazyPages().catch(() => {}), { timeout: 4000 });

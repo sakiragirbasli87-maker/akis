@@ -152,6 +152,7 @@ function UpNext({ tasks, lists, act, planCard }) {
   );
 }
 
+// @lazy{
 const RANGES = [["3 Ay", 13], ["6 Ay", 26], ["1 Yıl", 52], ["Tümü", 68]];
 const lvlOf = (n) => (n <= 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 7 ? 3 : 4);
 function Heatmap({ counts, onDay }) {
@@ -208,6 +209,7 @@ function Heatmap({ counts, onDay }) {
 }
 
 /* ───────── task table ───────── */
+// @lazy}
 function Hl({ text, q }) {
   if (!q) return text;
   const i = lower(text).indexOf(lower(q));
@@ -390,13 +392,13 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
         let tur = r.tur === "not" ? "not" : "gorev";
         const date = /^\d{4}-\d{2}-\d{2}$/.test(r.tarih || "") ? r.tarih : null;
         const time = /^\d{2}:\d{2}$/.test(r.saat || "") ? r.saat : null;
-        if (tur === "gorev" && !time && !date) tur = "not"; // kural: saati ve günü olmayan şey nottur
         return { k: i, on: true, tur, title: String(r.baslik || "").trim().slice(0, 140), date: date || (tur === "gorev" && time ? today() : null), time,
           dur: Math.max(0, Math.min(600, +r.sure || 0)), list: ids.has(r.liste) ? r.liste : (defList || "kisisel"), prio: Math.max(-1, Math.min(2, Math.round(+r.oncelik) || 0)), icon: ICONS[r.ikon] ? r.ikon : null };
       }).filter((x) => x.title);
       const loc = parseQuick(text, lists, defList), g = items.filter((x) => x.tur === "gorev");
       if (loc.time && g.length === 1 && !g[0].time) { g[0].time = loc.time; g[0].date = g[0].date || loc.date; }
       if (loc.time && !g.length && items.length === 1) Object.assign(items[0], { tur: "gorev", time: loc.time, date: items[0].date || loc.date, title: loc.title ? loc.title[0].toLocaleUpperCase("tr") + loc.title.slice(1) : items[0].title });
+      items.forEach((x) => { if (x.tur === "gorev" && !x.time && !x.date) x.tur = "not"; }); // kural: saati ve günü olmayan şey nottur
       setAi(items.length ? { items } : { err: "Bu metinden bir görev ya da not çıkarılamadı." });
     } catch (e) { console.warn("[Akış AI]", e?.cause || e); setAi({ err: e.user ? e.message : "Gemini şu an yanıt vermedi.", detail: e.detail || String(e?.message || e) }); }
   };
@@ -559,6 +561,7 @@ function TodayPage({ tasks, lists, act, go, counts, openDay, prefs }) {
 
 
 /* ═════════ VERİMLİLİK ═════════ */
+// @lazy{
 function ProductivityPage({ counts, tasks, lists, openDay, archive = [] }) {
   const t = today();
   const sum = (from, n) => { let s = 0; for (let i = 0; i < n; i++) s += counts[addDays(from, -i)] || 0; return s; };
@@ -1067,6 +1070,7 @@ function ArchiveBox({ archive }) {
 }
 
 /* ═════════ SHEETS & SPOTLIGHT ═════════ */
+// @lazy}
 function TaskSheet({ init, lists, close, onSave, onDelete }) {
   const editing = !!init.id;
   const [f, setF] = useState({ title: "", date: today(), time: null, dur: 60, list: "kisisel", prio: 0, repeat: "none", note: "", ...init });
