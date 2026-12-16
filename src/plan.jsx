@@ -427,7 +427,7 @@ const FIREBASE = {
   messagingSenderId: "592059919250",
   appId: "1:592059919250:web:cf2615bf29b17060d9ef4b",
 };
-const APPCHECK_KEY = "6LevA0kuAAAAAAgPfSsoVpcq3FbDtrr68nDugMCI"; // reCAPTCHA v3 site anahtarı (gizli değil)
+const APPCHECK_KEY = "6LevA0kuAAAAAAgPfSsoVpcq3FbDtrr68nDugMCI"; // Fraud Defense (reCAPTCHA Enterprise) site anahtarı (gizli değil)
 const APPCHECK_HOST = "sakiragirbasli87-maker.github.io";
 const FB_SDK = "https://www.gstatic.com/firebasejs/13.4.0/";
 const COLL = "akis";
@@ -441,9 +441,9 @@ function fbLoad() {
       new Promise((_, rej) => setTimeout(() => rej(Object.assign(Error("timeout"), { code: "sdk/timeout" })), 9000)),
     ]);
     const app = initializeApp(FIREBASE);
-    // App Check (reCAPTCHA v3): yalnızca yayındaki sitede; başarısız olursa uygulama çalışmaya devam eder
+    // App Check (Fraud Defense / reCAPTCHA Enterprise): yalnızca yayındaki sitede; başarısız olursa uygulama çalışmaya devam eder
     if (APPCHECK_KEY && location.hostname === APPCHECK_HOST) {
-      try { const ac = await fbImport(FB_SDK + "firebase-app-check.js"); ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(APPCHECK_KEY), isTokenAutoRefreshEnabled: true }); }
+      try { const ac = await fbImport(FB_SDK + "firebase-app-check.js"); ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(APPCHECK_KEY), isTokenAutoRefreshEnabled: true }); }
       catch (e) { console.warn("[Akış] App Check başlatılamadı", e); }
     }
     return { app, auth, fs, a: auth.getAuth(app), db: fs.getFirestore(app) };
@@ -921,7 +921,7 @@ function SyncLine({ status }) {
   return <span className="syncl">Bağlanıyor…</span>;
 }
 
-const APP_VER = "2026-12-16-43";
+const APP_VER = "2026-12-16-44";
 /* ═════════ PWA: kurulum, service worker, güncelleme ═════════ */
 const isStandalone = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { return false; } };
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
