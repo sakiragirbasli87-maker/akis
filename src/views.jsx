@@ -553,9 +553,9 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
                 <button className="ai-x" onClick={() => aiSet(x.k, { on: !x.on })} aria-label={x.on ? "Çıkar" : "Geri al"}>{x.on ? <LuX size={14} /> : <LuRotateCcw size={13} />}</button>
               </div>) : (
               <div key={x.k} className={`ai-row ${x.on ? "" : "off"}`}>
-                <div className="seg sm ai-kind">{[["gorev", "Görev"], ["not", "Not"]].map(([t, l]) => <button key={t} className={x.tur === t ? "on" : ""} onClick={() => aiSet(x.k, { tur: t })}>{l}</button>)}</div>
+                <div className="seg sm ai-kind">{[["gorev", "Görev"], ["not", "Not"]].map(([t, l]) => <button key={t} className={`k-${t} ${x.tur === t ? "on" : ""}`} onClick={() => aiSet(x.k, { tur: t })}>{l}</button>)}</div>
                 <div className="ai-main">
-                  <div className="ai-title">{x.tur === "gorev" && x.icon ? <IconTile k={x.icon} size={22} /> : <span className="dot" style={{ background: x.tur === "not" ? "var(--red)" : L[x.list]?.color }} />}
+                  <div className="ai-title">{x.tur === "gorev" && x.icon ? <IconTile k={x.icon} size={22} /> : <span className="dot" style={{ background: x.tur === "not" ? "var(--yellow, #FFD60A)" : "var(--red)" }} />}
                     <input value={x.title} onChange={(e) => aiSet(x.k, { title: e.target.value })} aria-label="Başlık" /></div>
                   <div className="ai-meta">{x.tur === "gorev"
                     ? <>{dayLabel(x.date || date || today(), true)}{x.time ? " · " + x.time : ""} · {L[x.list]?.name || "Kişisel"}{x.end ? " – " + dayLabel(x.end, true) : ""}{x.repeat && x.repeat !== "none" ? " · ↻ " + REPEAT_L[x.repeat] : ""}{x.prio ? " · " + prioOf(x.prio)[1] : ""}</>
