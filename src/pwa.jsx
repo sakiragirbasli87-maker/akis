@@ -1,4 +1,4 @@
-const APP_VER = "2026-12-16-50";
+const APP_VER = "2026-12-16-51";
 /* ═════════ PWA: kurulum, service worker, güncelleme ═════════ */
 const isStandalone = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { return false; } };
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

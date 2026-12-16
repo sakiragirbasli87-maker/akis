@@ -155,6 +155,8 @@ function App() {
   const pwa = usePWA(notify);
   /* ── bulut eşitleme ── */
   const bundle = useMemo(() => ({ tasks, lists, habits, notes, archive }), [tasks, lists, habits, notes, archive]);
+  // bulut belgesinin yaklaşık boyutu (Firestore sınırı 1 MB; 950 KB'ta eşitleme durur)
+  const cloudSize = useMemo(() => JSON.stringify(bundle).length, [bundle]);
   const applyCloud = useCallback((m) => { setTasks(m.tasks || []); m.lists?.length && setLists(m.lists); setHabits(m.habits || []); setNotes(m.notes || {}); if (Array.isArray(m.archive)) setArchive(m.archive); }, []);
   const resetLocal = () => { undo.current = []; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setNotes({}); setSample(sampleHistory()); };
   const sync = useCloudSync({ state: bundle, apply: applyCloud, notify, reset: resetLocal });
@@ -325,7 +327,7 @@ function App() {
   const archiveApi = {
     list: archive,
     candidates: (before) => tasks.filter((x) => x.done && x.doneAt && ymd(new Date(x.doneAt)) < before),
-    make: async (before) => {
+    make: async (before, auto) => {
       const pick = archiveApi.candidates(before); if (!pick.length) return;
       const days = {}, byList = {};
       pick.forEach((x) => { const d = ymd(new Date(x.doneAt)); days[d] = (days[d] || 0) + 1; byList[x.list] = (byList[x.list] || 0) + 1; });
@@ -334,7 +336,7 @@ function App() {
       const ids = new Set(pick.map((x) => x.id));
       setTasks((ts) => ts.filter((x) => !ids.has(x.id)));
       setArchive((a) => [...a, chunk]);
-      notify(`${pick.length} görev arşivlendi`, { label: "Geri Al", run: () => { setTasks((ts) => [...ts, ...pick.filter((x) => !ts.some((y) => y.id === x.id))]); setArchive((a) => a.filter((c) => c.id !== chunk.id)); } }, "ok");
+      notify(auto ? `${pick.length} eski tamamlanmış görev arşivlendi` : `${pick.length} görev arşivlendi`, { label: "Geri Al", run: () => { setTasks((ts) => [...ts, ...pick.filter((x) => !ts.some((y) => y.id === x.id))]); setArchive((a) => a.filter((c) => c.id !== chunk.id)); } }, "ok");
     },
     restore: async (c) => {
       try {
@@ -346,6 +348,25 @@ function App() {
     },
     remove: (c) => { setArchive((a) => a.filter((y) => y.id !== c.id)); notify(`Arşiv silindi · ${c.n} görev`, { label: "Geri Al", run: () => setArchive((a) => [...a, c]) }); },
   };
+  /* ── güvenlik ağı: belge %60'ı geçince eski tamamlananları otomatik arşivle, %85'te uyar ── */
+  const CLOUD_MAX = 1000000;
+  useEffect(() => {
+    if (cloudSize < CLOUD_MAX * 0.6) return;
+    const tm = setTimeout(() => {
+      const last = store.get("autoArc", 0);
+      if (Date.now() - last > 6 * 3600e3) {
+        for (const days of [60, 30, 14]) {
+          const before = addDays(today(), -days);
+          if (archiveApi.candidates(before).length >= 20) { store.set("autoArc", Date.now()); archiveApi.make(before, true); return; }
+        }
+      }
+      if (cloudSize >= CLOUD_MAX * 0.85 && store.get("sizeWarn", "") !== today()) {
+        store.set("sizeWarn", today());
+        notify(`Bulut alanı %${Math.round((cloudSize / CLOUD_MAX) * 100)} dolu. Eski görevleri arşivle ya da uzun notları kısalt; %95 dolunca eşitleme durur.`, { label: "Ayarlar", run: () => go("ayarlar") }, "err", "Bulut alanı doluyor");
+      }
+    }, 4000);
+    return () => clearTimeout(tm);
+  }, [cloudSize]);
   const exportData = async () => { const json = JSON.stringify({ v: 1, tasks, lists, habits, notes, archive }); try { await navigator.clipboard.writeText(json); notify("Yedek panoya kopyalandı", null, "ok"); } catch { notify("Panoya kopyalanamadı"); } };
   const importData = (txt) => { try { const d = JSON.parse(txt); if (!Array.isArray(d.tasks)) throw 0; setTasks(d.tasks); d.lists && setLists(d.lists); d.habits && setHabits(d.habits); d.notes && setNotes(d.notes); Array.isArray(d.archive) && setArchive(d.archive); setSample({}); notify("Yedek geri yüklendi", null, "ok"); return true; } catch { notify("Bu metin geçerli bir yedek değil", null, "err"); return false; } };
   const resetAll = () => { const prev = { tasks, lists, habits, notes, archive }; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); setArchive(prev.archive); } }); };
@@ -404,7 +425,7 @@ function App() {
     verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} habits={habits} notes={notes} />,
     notlar: <LZ.NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} act={act} />,
     ipuclari: <LZ.Tips />,
-    ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} archive={archiveApi} />,
+    ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} archive={archiveApi} cloudSize={cloudSize} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;

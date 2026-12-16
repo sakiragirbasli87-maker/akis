@@ -1119,7 +1119,7 @@ function Tips() {
   );
 }
 
-function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, importData, resetAll, archive }) {
+function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, importData, resetAll, archive, cloudSize = 0 }) {
   const set = (k, v) => setPrefs({ ...prefs, [k]: v });
   const [imp, setImp] = useState(null);
   return (
@@ -1182,6 +1182,9 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
         <div className="fr"><div className="l">Yedeği kopyala<small>Tüm verileri panoya JSON olarak kopyalar</small></div><button className="btn" onClick={exportData}><LuCopy size={11} />Kopyala</button></div>
         <div className="fr"><div className="l">Yedekten geri yükle<small>Kopyaladığın yedeği yapıştır</small></div><button className="btn" onClick={() => setImp("")}><LuUpload size={11} />Yükle</button></div>
         {imp != null && <div className="fr imp"><textarea autoFocus value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Yedek JSON'unu buraya yapıştır" /><div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={() => setImp(null)}>Vazgeç</button><button className="btn pri" disabled={!imp.trim()} onClick={() => { if (importData(imp)) setImp(null); }}>Geri Yükle</button></div></div>}
+        <div className="fr gem-use"><div className="l">Bulut alanı<small>Hesabının verileri tek belgede; %60'ta eski tamamlananlar kendiliğinden arşivlenir</small></div>
+          <div className="gu"><div className="gu-top"><b>{cloudSize < 1e6 ? (cloudSize / 1024 < 10 ? (cloudSize / 1024).toFixed(1) : Math.round(cloudSize / 1024)) + " KB" : (cloudSize / 1048576).toFixed(2) + " MB"}</b><span>/ 1 MB</span><i>%{Math.max(cloudSize ? 1 : 0, Math.round(cloudSize / 1e4))}</i></div>
+            <div className="gu-bar"><span style={{ width: Math.min(100, Math.max(1, cloudSize / 1e4)) + "%", background: cloudSize > 850000 ? "var(--red)" : cloudSize > 600000 ? "var(--orange)" : "linear-gradient(90deg,#30D158,#64D2FF)" }} /></div></div></div>
         <GeminiUsage />
         <div className="fr"><div className="l" style={{ color: "var(--red)" }}>Her şeyi sıfırla<small>Örnek verilerle baştan başlar</small></div><button className="btn" onClick={resetAll}>Sıfırla</button></div>
         <div className="fr"><div className="l">Sürüm<small>Yeni sürüm uygulama açılınca kendiliğinden yüklenir</small></div><span className="ver-tag">{APP_VER}</span></div>
