@@ -427,7 +427,7 @@ const FIREBASE = {
   messagingSenderId: "592059919250",
   appId: "1:592059919250:web:cf2615bf29b17060d9ef4b",
 };
-const APPCHECK_KEY = "6LevA0kuAAAAAAgPfSsoVpcq3FbDtrr68nDugMCI"; // Fraud Defense (reCAPTCHA Enterprise) site anahtarı (gizli değil)
+const APPCHECK_KEY = "6Lfa2EguAAAAAOHwJy-RIbkBTgivMmalTslSN83S"; // Fraud Defense (reCAPTCHA Enterprise) site anahtarı (gizli değil)
 const APPCHECK_HOST = "sakiragirbasli87-maker.github.io";
 const FB_SDK = "https://www.gstatic.com/firebasejs/13.4.0/";
 const COLL = "akis";
@@ -921,7 +921,7 @@ function SyncLine({ status }) {
   return <span className="syncl">Bağlanıyor…</span>;
 }
 
-const APP_VER = "2026-12-16-44";
+const APP_VER = "2026-12-16-45";
 /* ═════════ PWA: kurulum, service worker, güncelleme ═════════ */
 const isStandalone = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { return false; } };
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

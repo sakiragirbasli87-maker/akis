@@ -9,7 +9,7 @@ const FIREBASE = {
   messagingSenderId: "592059919250",
   appId: "1:592059919250:web:cf2615bf29b17060d9ef4b",
 };
-const APPCHECK_KEY = "6LevA0kuAAAAAAgPfSsoVpcq3FbDtrr68nDugMCI"; // Fraud Defense (reCAPTCHA Enterprise) site anahtarı (gizli değil)
+const APPCHECK_KEY = "6Lfa2EguAAAAAOHwJy-RIbkBTgivMmalTslSN83S"; // Fraud Defense (reCAPTCHA Enterprise) site anahtarı (gizli değil)
 const APPCHECK_HOST = "sakiragirbasli87-maker.github.io";
 const FB_SDK = "https://www.gstatic.com/firebasejs/13.4.0/";
 const COLL = "akis";
