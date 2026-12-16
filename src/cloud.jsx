@@ -117,6 +117,15 @@ const aiErr = (w) => {
 };
 const aiApi = {
   left: () => { const k = "aiUse:" + today(); return AI_DAILY - (store.get(k, 0) || 0); },
+  // bu cihazdaki kullanım: req = Gemini'ye giden istek (yedek model denemeleri dahil), use = başarılı düzenleme
+  stats: () => {
+    const t = today(), days = Array.from({ length: 30 }, (_, i) => addDays(t, -i));
+    const row = (d) => ({ d, req: store.get("aiReq:" + d, 0) || 0, use: store.get("aiUse:" + d, 0) || 0, err: store.get("aiErr:" + d, 0) || 0 });
+    const all = days.map(row), month = t.slice(0, 7);
+    const sum = (arr, f) => arr.reduce((n, x) => n + x[f], 0);
+    const m = all.filter((x) => x.d.startsWith(month));
+    return { today: all[0], limit: AI_DAILY, week: all.slice(0, 7).reverse(), month: { req: sum(m, "req"), use: sum(m, "use"), err: sum(m, "err") } };
+  },
   organize: async (text, { lists, icons, tasks }) => {
     const k = "aiUse:" + today(), used = store.get(k, 0) || 0;
     if (used >= AI_DAILY) throw Object.assign(Error("Bugünkü yapay zekâ düzenleme hakkın doldu (günde " + AI_DAILY + ")."), { user: true });
@@ -155,12 +164,13 @@ Metin: """${String(text).slice(0, 800)}"""`;
     for (const model of AI_MODELS) {
       try {
         const m = ai.getGenerativeModel(inst, { model, generationConfig: { responseMimeType: "application/json", temperature: 0.2 } });
+        store.set("aiReq:" + today(), (store.get("aiReq:" + today(), 0) || 0) + 1);
         const r = await Promise.race([m.generateContent(prompt), new Promise((_, rej) => setTimeout(() => rej(Error("timeout")), 20000))]);
         const raw = r.response.text().trim().replace(/^```(?:json)?|```$/g, "");
         const j = JSON.parse(raw);
         store.set(k, used + 1);
         return Array.isArray(j?.kayitlar) ? j.kayitlar : Array.isArray(j) ? j : [];
-      } catch (e) { const w = aiWhy(e); errs.push({ model, w }); console.warn("[Akış AI]", model, e); if (w.st === "429" || /Failed to fetch|timeout/i.test(w.text)) break; }
+      } catch (e) { const w = aiWhy(e); errs.push({ model, w }); store.set("aiErr:" + today(), (store.get("aiErr:" + today(), 0) || 0) + 1); console.warn("[Akış AI]", model, e); if (w.st === "429" || /Failed to fetch|timeout/i.test(w.text)) break; }
     }
     const main = errs.find((x) => x.w.st !== "404") || errs[0];
     throw Object.assign(Error(aiErr(main.w)), { user: true, detail: errs.map((x) => `${x.model}: ${x.w.st || "?"} ${x.w.text}`).join("\n") });

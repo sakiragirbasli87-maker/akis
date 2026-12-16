@@ -561,6 +561,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
                 <button className="ai-x" onClick={() => aiSet(x.k, { on: !x.on })} aria-label={x.on ? "Çıkar" : "Geri al"}>{x.on ? <LuX size={14} /> : <LuRotateCcw size={13} />}</button>
               </div>))}</div>}
             <div className="ai-f">
+              <span className="ai-quota">Bugün {aiApi.stats().today.use}/{aiApi.stats().limit}</span>
               <button className="btn" onClick={() => setAi(null)}>Vazgeç</button>
               {ai.items ? <button className="btn pri" disabled={!ai.items.some((x) => x.on && x.title.trim())} onClick={aiAdd}>{(() => { const n = ai.items.filter((x) => x.on).length; const acts = ai.items.filter((x) => x.on && ["degistir", "tamamla", "sil"].includes(x.tur)).length; return acts && acts === n ? (n > 1 ? `${n} işlemi uygula` : "Uygula") : n > 1 ? `${n} kaydı uygula` : "Ekle"; })()}</button>
                 : <button className="btn pri" onClick={() => { setAi(null); submit(); }}>Normal ekle</button>}
@@ -1110,6 +1111,7 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
         <div className="fr"><div className="l">Yedeği kopyala<small>Tüm verileri panoya JSON olarak kopyalar</small></div><button className="btn" onClick={exportData}><LuCopy size={11} />Kopyala</button></div>
         <div className="fr"><div className="l">Yedekten geri yükle<small>Kopyaladığın yedeği yapıştır</small></div><button className="btn" onClick={() => setImp("")}><LuUpload size={11} />Yükle</button></div>
         {imp != null && <div className="fr imp"><textarea autoFocus value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Yedek JSON'unu buraya yapıştır" /><div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={() => setImp(null)}>Vazgeç</button><button className="btn pri" disabled={!imp.trim()} onClick={() => { if (importData(imp)) setImp(null); }}>Geri Yükle</button></div></div>}
+        <GeminiUsage />
         <div className="fr"><div className="l" style={{ color: "var(--red)" }}>Her şeyi sıfırla<small>Örnek verilerle baştan başlar</small></div><button className="btn" onClick={resetAll}>Sıfırla</button></div>
         <div className="fr"><div className="l">Sürüm<small>Yeni sürüm uygulama açılınca kendiliğinden yüklenir</small></div><span className="ver-tag">{APP_VER}</span></div>
       </div>
@@ -1118,6 +1120,23 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
 }
 
 /* Ayarlar › Arşiv: seçilen tarihten önce tamamlanan görevleri sıkıştırıp kaldır; geri yükle ya da sil */
+function GeminiUsage() {
+  const [st, setSt] = useState(() => aiApi.stats());
+  useEffect(() => { const f = () => document.visibilityState === "visible" && setSt(aiApi.stats()); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []);
+  const max = Math.max(1, ...st.week.map((x) => x.req));
+  const pct = Math.min(100, Math.round((st.today.use / st.limit) * 100));
+  return (
+    <div className="fr gem-use">
+      <div className="l">Gemini kullanımı<small>Bu cihazdan giden istekler · günlük düzenleme sınırı {st.limit}</small></div>
+      <div className="gu">
+        <div className="gu-top"><b>{st.today.use}</b><span>/ {st.limit} bugün</span><i>{st.today.req} istek{st.today.err ? ` · ${st.today.err} hata` : ""}</i></div>
+        <div className="gu-bar" aria-label={`Bugün ${st.today.use} / ${st.limit}`}><span style={{ width: pct + "%", background: pct > 85 ? "var(--red)" : pct > 60 ? "var(--orange)" : undefined }} /></div>
+        <div className="gu-week" aria-label="Son 7 gün">{st.week.map((x) => <span key={x.d} title={`${dayLabel(x.d)}: ${x.req} istek`}><em style={{ height: Math.max(x.req ? 8 : 2, Math.round((x.req / max) * 34)) + "px" }} /><small>{GUN_L[dow(x.d)].slice(0, 2)}</small></span>)}</div>
+        <div className="gu-m">Bu ay: {st.month.req} istek · {st.month.use} düzenleme{st.month.err ? ` · ${st.month.err} hata` : ""}</div>
+      </div>
+    </div>
+  );
+}
 function ArchiveBox({ archive }) {
   const [before, setBefore] = useState(() => addDays(today(), -90));
   const [busy, setBusy] = useState(false);
