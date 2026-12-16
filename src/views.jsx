@@ -1,5 +1,5 @@
 /* ═════════ BUGÜN ═════════ */
-function DayFlow({ tasks, lists, act, go }) {
+function DayFlow({ tasks, lists, act, go, notes = {} }) {
   useNow(5000);
   const t = today(), nm = nowMin();
   const day = tasks.filter((x) => x.date === t).sort(sortTasks);
@@ -10,7 +10,10 @@ function DayFlow({ tasks, lists, act, go }) {
   const late = tasks.filter((x) => !x.done && x.date && x.date <= t && status(x, t, nm) === "m").length;
   const pct = Math.round(((c.d || 0) / Math.max(1, day.length)) * 100);
   // rolling feed: plans from 3 days back to 3 days ahead, in time order; the window follows "now"
-  const feed = tasks.filter((x) => x.date && x.date >= addDays(t, -3) && x.date <= addDays(t, 3)).sort(sortTasks);
+  // günün notu da akışa turuncu bir kare olarak girer (o günün görevlerinden sonra)
+  const noteItems = [];
+  for (let i = -3; i <= 3; i++) { const d = addDays(t, i), first = String(notes[d] || "").split("\n").find((l) => l.trim()); if (first) noteItems.push({ id: "note:" + d, isNote: true, date: d, time: null, dur: 0, prio: 0, done: false, repeat: "none", title: first.trim().replace(/^[-•*]\s*/, ""), icon: notes["icon:" + d] || null }); }
+  const feed = [...tasks.filter((x) => x.date && x.date >= addDays(t, -3) && x.date <= addDays(t, 3)), ...noteItems].sort(sortTasks);
   const past = (x) => x.date < t || (x.date === t && (x.time ? hm(x.time) + x.dur <= nm : x.done));
   let pivot = feed.findIndex((x) => !past(x)); if (pivot < 0) pivot = feed.length;
   // kare boyutu kartın genişliğine göre: dar ekranda daha az ama daha büyük kare
@@ -61,14 +64,15 @@ function DayFlow({ tasks, lists, act, go }) {
       <div className="runs feed" ref={runsRef} style={{ "--sq": `${SQ}px` }} onMouseEnter={() => setHover(true)} onMouseLeave={() => { setHot(-1); setHover(false); }}>
         {nowIdx >= 0 && shown.length > 0 && <span className="nowmark" style={{ left: nowIdx * step - 3 }} title="Şimdi" />}
         {slots.map(({ x, idx, key }) => {
-          const st = status(x, t, nm), leaving = idx < 0;
+          const st = x.isNote ? "note" : status(x, t, nm), leaving = idx < 0;
           const cur = !leaving && feed.indexOf(x) === pivot;
           return (
             <button key={key} className={`sq v2 ${st} ${cur ? "cur" : ""} ${x.prio >= 2 ? "urg" : ""} arrive ${x.date !== t ? "other" : ""} ${hot === idx || pinIdx === idx ? "hot" : ""} ${leaving ? "leave" : ""} ${soon(x) ? "soon" : ""}`}
-              style={{ ...dly(tick > 0 ? 0 : 1.0 + Math.max(0, idx) * 0.07), left: idx * step, "--lc": L[x.list]?.color, "--from": `${(N - idx) * step + 40}px` }} tabIndex={leaving ? -1 : 0}
-              aria-label={`${x.title} ${dayLabel(x.date, true)} ${x.time || ""}`} onMouseEnter={() => setHot(idx)} onFocus={() => setHot(idx)} onBlur={() => setHot(-1)} onClick={() => setPin(pin === key ? null : key)}>
+              style={{ ...dly(tick > 0 ? 0 : 1.0 + Math.max(0, idx) * 0.07), left: idx * step, "--lc": x.isNote ? "var(--orange)" : ICONS[x.icon]?.c || "var(--red)", "--from": `${(N - idx) * step + 40}px` }} tabIndex={leaving ? -1 : 0}
+              aria-label={`${x.title} ${dayLabel(x.date, true)} ${x.time || ""}`} onMouseEnter={() => setHot(idx)} onFocus={() => setHot(idx)} onBlur={() => setHot(-1)} onClick={() => (x.isNote ? go("notlar") : setPin(pin === key ? null : key))}>
               <span className="sq-in" key={st}>{(() => {
                 // kare içi: görevin ikonu; seçilmemişse başlıktan tahmin edilir
+                if (x.isNote && !hasIcon(x.icon)) return <LuNotebookPen size={Math.round(SQ * 0.46)} strokeWidth={2.1} />;
                 const ic = taskIcon(x);
                 if (ic?.emo) return <span className="sqemo">{ic.emo}</span>;
                 if (ic) { const I = ic.I; return <I size={Math.round(SQ * 0.5)} strokeWidth={2.1} />; }
@@ -84,7 +88,7 @@ function DayFlow({ tasks, lists, act, go }) {
         {hot >= 0 && !pinned && shown[hot] && (
           <div className="tip" style={{ left: hot * step + 8, top: -10 }}>
             <span>{shown[hot].title}</span><span className="mono">{dayLabel(shown[hot].date, true)}{shown[hot].time ? " " + shown[hot].time : ""}</span>
-            <span className="stl" style={{ color: ST_COLOR[status(shown[hot], t, nm)] }}>{ST_LABEL[status(shown[hot], t, nm)]}</span>
+            {shown[hot].isNote ? <span className="stl" style={{ color: "var(--orange)" }}>Not · açmak için dokun</span> : <span className="stl" style={{ color: ST_COLOR[status(shown[hot], t, nm)] }}>{ST_LABEL[status(shown[hot], t, nm)]}</span>}
           </div>
         )}
         {pinned && <TaskPop x={pinned} L={L} st={status(pinned, t, nm)} left={Math.min(pinIdx * step + 8, 290)} act={act} close={() => setPin(null)} />}
@@ -685,7 +689,7 @@ function TodayPage({ tasks, lists, act, go, counts, openDay, prefs, habits, note
       {rep && <WeeklyReport tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} ws={lastWs} act={act} onClose={closeRep} />}
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
       <div className="row1">
-        <DayFlow tasks={tasks} lists={lists} act={act} go={go} />
+        <DayFlow tasks={tasks} lists={lists} act={act} go={go} notes={notes} />
         <UpNext tasks={tasks} lists={lists} act={act} planCard={!!prefs?.planCard} />
       </div>
       <TaskTable tasks={tasks} lists={lists} act={act} />
