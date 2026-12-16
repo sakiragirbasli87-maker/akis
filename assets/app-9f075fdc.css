@@ -1603,3 +1603,6 @@ html,body{background:#000}
 .runs.feed .sq.v2.r:not(.d) .sq-in,.runs.feed .sq.v2.cur:not(.d):not(.m) .sq-in{background:color-mix(in srgb,var(--lc,var(--acc)) 32%,var(--content))!important;
   box-shadow:inset 0 0 0 2px var(--lc,var(--acc)),0 0 0 3px var(--content),0 0 0 5px var(--green)!important;animation:none}
 .runs.feed .sq.v2.other:not(.d) .sq-in{opacity:.7}
+/* saat yazısı da karenin (listenin) renginde */
+.runs.feed .sq.v2 .sqtime,.runs.feed .sq.v2.r .sqtime,.runs.feed .sq.v2.m .sqtime,.runs.feed .sq.v2.cur:not(.d):not(.m) .sqtime,.runs.feed .sq.v2.hot .sqtime{color:var(--lc,var(--acc))}
+.runs.feed .sq.v2.d .sqtime{color:var(--lc,var(--acc));opacity:.6}

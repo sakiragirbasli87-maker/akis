@@ -68,7 +68,7 @@ function DayFlow({ tasks, lists, act, go, notes = {} }) {
           const cur = !leaving && feed.indexOf(x) === pivot;
           return (
             <button key={key} className={`sq v2 ${st} ${cur ? "cur" : ""} ${x.prio >= 2 ? "urg" : ""} arrive ${x.date !== t ? "other" : ""} ${hot === idx || pinIdx === idx ? "hot" : ""} ${leaving ? "leave" : ""} ${soon(x) ? "soon" : ""}`}
-              style={{ ...dly(tick > 0 ? 0 : 1.0 + Math.max(0, idx) * 0.07), left: idx * step, "--lc": x.isNote ? "var(--orange)" : ICONS[x.icon]?.c || "var(--red)", "--from": `${(N - idx) * step + 40}px` }} tabIndex={leaving ? -1 : 0}
+              style={{ ...dly(tick > 0 ? 0 : 1.0 + Math.max(0, idx) * 0.07), left: idx * step, "--lc": x.isNote ? "var(--orange)" : L[x.list]?.color || "var(--acc)", "--from": `${(N - idx) * step + 40}px` }} tabIndex={leaving ? -1 : 0}
               aria-label={`${x.title} ${dayLabel(x.date, true)} ${x.time || ""}`} onMouseEnter={() => setHot(idx)} onFocus={() => setHot(idx)} onBlur={() => setHot(-1)} onClick={() => (x.isNote ? go("notlar") : setPin(pin === key ? null : key))}>
               <span className="sq-in" key={st}>{(() => {
                 // kare içi: görevin ikonu; seçilmemişse başlıktan tahmin edilir
