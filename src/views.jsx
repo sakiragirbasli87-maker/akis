@@ -1135,14 +1135,20 @@ function HabitsRing({ habits, setHabits, notify }) {
     const undo = hbDone(h, t), dur = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 460;
     const step = () => {
       if (!t0.current) return;
-      const k = Math.min(1, (performance.now() - t0.current - 140) / dur);
+      const k = Math.min(1, (performance.now() - t0.current - 220) / dur);
       setPress({ id: h.id, k: Math.max(0, k), undo });
       if (k < 1) raf.current = requestAnimationFrame(step);
       else { t0.current = 0; setPress(null); toggle(h, t); }
     };
     raf.current = requestAnimationFrame(step);
   };
-  const up = (h) => { if (!t0.current) return; const dt = performance.now() - t0.current; t0.current = 0; cancelAnimationFrame(raf.current); setPress(null); if (dt < 280 && !moved.current) setSel(h.id); };
+  // kısa dokunuş: halkaya → düzenle, kartın geri kalanına → ayrıntı (basılı tutma tamamlanmadıysa)
+  const up = (e, h) => {
+    if (!t0.current) return;
+    const dt = performance.now() - t0.current; t0.current = 0; cancelAnimationFrame(raf.current); setPress(null);
+    if (moved.current || dt > 420) return;
+    if (e.target.closest?.(".hb2-ring")) setEdit(h.id); else setSel(h.id);
+  };
   const cancel = () => { t0.current = 0; cancelAnimationFrame(raf.current); setPress(null); };
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
@@ -1161,9 +1167,10 @@ function HabitsRing({ habits, setHabits, notify }) {
               const n = hbWN(h, ws, t), p = press?.id === h.id ? press : null;
               return (
                 <div key={h.id} className={`hb2-card rise ${n === 7 ? "met" : ""} ${p ? "press" : ""}`} style={{ ...dly(0.1 + i * 0.04), "--c": h.color }} role="button" tabIndex={0}
-                  aria-label={`${h.name}, bu hafta ${n} / 7, ${hbLevel(hbStrength(h, ws, t)).toLowerCase()}, bugün ${hbDone(h, t) ? "yapıldı" : "bekliyor"}. Basılı tut: işaretle. Dokun: ayrıntı.`}
-                  onPointerDown={(e) => down(e, h)} onPointerUp={() => up(h)} onPointerCancel={cancel} onPointerLeave={cancel}
-                  onPointerMove={(e) => { if (Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) > 8) { moved.current = true; if (t0.current && performance.now() - t0.current < 200) cancel(); } }}
+                  aria-label={`${h.name}, bu hafta ${n} / 7, ${hbLevel(hbStrength(h, ws, t)).toLowerCase()}, bugün ${hbDone(h, t) ? "yapıldı" : "bekliyor"}. Basılı tut: işaretle. Dokun: ayrıntı. Halkaya dokun: düzenle.`}
+                  onPointerDown={(e) => { if (e.button === 0) down(e, h); }} onPointerUp={(e) => up(e, h)} onPointerCancel={cancel} onPointerLeave={(e) => e.pointerType === "mouse" && cancel()}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerMove={(e) => { if (!moved.current && Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) > 10) { moved.current = true; cancel(); } }}
                   onKeyDown={(e) => { if (e.key === "Enter") setSel(h.id); if (e.key === " ") { e.preventDefault(); toggle(h, t); } }}>
                   <span className="hb2-hh"><span className="ic"><IconGlyph k={hbIcon(h)} size={18} /></span>{h.name}</span>
                   <span className="hb2-md"><HbMedal t="b" h={h} size={24} /></span>
@@ -1174,7 +1181,7 @@ function HabitsRing({ habits, setHabits, notify }) {
               );
             })}
           </div>
-          <p className="hb2-foot">Basılı tut: işaretle · Dokun: ayrıntı · {(habits.some((h) => h.pas?.[month])) ? "Bu ayın pas hakkı kullanıldı" : "Bu ay 1 pas hakkın var"}</p>
+          <p className="hb2-foot">Basılı tut: işaretle · Dokun: ayrıntı · Halkaya dokun: düzenle · {(habits.some((h) => h.pas?.[month])) ? "Bu ayın pas hakkı kullanıldı" : "Bu ay 1 pas hakkın var"}</p>
         </>
       ) : (
         <div className="box hb2-empty rise"><b>Henüz alışkanlık yok</b><span>Her gün yapmak istediğin bir şey ekle; halkası haftanın 7 gününde dolsun.</span><button className="btn pri" onClick={() => setEdit("new")}>Alışkanlık ekle</button></div>
@@ -1225,6 +1232,12 @@ function hbAchievements(habits, M, tot, ws, t) {
   return L.map(([n, d, tt, v, max, unit]) => ({ n, d, t: tt, v, max, unit, ok: v >= max, h: h0 }));
 }
 
+// Dokunmatikte parmak kalkınca tarayıcı bir "mousedown" daha üretir; o an yeni açılan
+// perdenin örtüsüne düşüp pencereyi hemen kapatıyordu. Açılıştan sonraki ilk 350 ms yok say.
+function ScrimClose({ close, z }) {
+  const t0 = useRef(performance.now());
+  return <div className="sheet-scrim" style={z ? { zIndex: z } : undefined} onMouseDown={() => { if (performance.now() - t0.current > 350) close(); }} />;
+}
 function HbSheet({ h, habits = [], ws, t, month, close, toggle, upd, onEdit, onDelete }) {
   const [confirm, setConfirm] = useState(false);
   const p = hbStrength(h, ws, t), m = hbMedals(h, ws, t), usedPas = habits.some((x) => x.pas?.[month]); // pas hakkı ayda bir, bütün alışkanlıklar için ortak
@@ -1234,7 +1247,7 @@ function HbSheet({ h, habits = [], ws, t, month, close, toggle, upd, onEdit, onD
   const usePas = (d) => { upd(h.id, (x) => ({ ...x, pas: { ...(x.pas || {}), [month]: d } })); toggle(h, d, "p"); };
   return (
     <>
-      <div className="sheet-scrim" onMouseDown={close} />
+      <ScrimClose close={close} />
       <div className="sheet hb2-sheet" role="dialog" aria-label={`${h.name} ayrıntısı`} style={{ "--c": h.color }} onKeyDown={(e) => e.key === "Escape" && close()}>
         <div className="sheet-b">
           <div className="hb2-sh"><span className="ic"><IconGlyph k={hbIcon(h)} size={22} /></span><b>{h.name}<small>{hbLevel(p)} · bu hafta {hbWN(h, ws, t)}/7</small></b><button className="hb2-edt" onClick={onEdit}>Düzenle</button><button className="hb2-x" onClick={close} aria-label="Kapat"><LuX size={14} /></button></div>
@@ -1269,7 +1282,7 @@ function HbEditor({ h, habits, close, save }) {
   const t = today(), ws = weekStart(t);
   return (
     <>
-      <div className="sheet-scrim" style={{ zIndex: 61 }} onMouseDown={close} />
+      <ScrimClose close={close} z={61} />
       <div className="sheet hb2-ed" style={{ zIndex: 62, "--c": f.color }} role="dialog" aria-label={h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
         <div className="sheet-b">
           <div className="hb2-eh"><button onClick={close}>Vazgeç</button><b>{h ? "Düzenle" : "Yeni alışkanlık"}</b><button className="ok" disabled={!ok} onClick={() => ok && save({ name: f.name.trim(), color: f.color, icon })}>{h ? "Kaydet" : "Ekle"}</button></div>

@@ -1783,3 +1783,15 @@ h1 .hb2-add{align-self:center}
 .hb2-ed .ipick{margin-top:10px}
 .hb2-note{font-size:12.5px;color:var(--tx3);margin:14px 2px 0}
 @media (prefers-reduced-motion:reduce){.hb2-card .hb2-ring,.hb2-md{transition:none}}
+/* ══ Alışkanlıklar · mobil dokunma düzeltmeleri ══ */
+html{-webkit-tap-highlight-color:transparent}
+.hb2-card{touch-action:pan-y;-webkit-touch-callout:none}
+.hb2-card:focus:not(:focus-visible){outline:.5px solid var(--box-b)}
+.hb2-card .hb2-ring{cursor:pointer}
+.hb2-add,.hb2-x,.hb2-edt{position:relative}
+.hb2-add::after,.hb2-x::after{content:"";position:absolute;inset:-7px;border-radius:50%}
+.hb2-add{width:36px;height:36px}
+.hb2-edt{min-height:44px;padding:0 10px}
+.hb2-tabs button{min-height:36px}
+.hb2-days button{min-height:52px;justify-content:center}
+.hb2-delb,.hb2-pas button{min-height:44px}
