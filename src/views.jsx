@@ -1248,24 +1248,31 @@ function HbSheet({ h, habits = [], ws, t, month, close, toggle, upd, onEdit, onD
   return (
     <>
       <ScrimClose close={close} />
-      <div className="sheet hb2-sheet" role="dialog" aria-label={`${h.name} ayrıntısı`} style={{ "--c": h.color }} onKeyDown={(e) => e.key === "Escape" && close()}>
-        <div className="sheet-b">
-          <div className="hb2-sh"><span className="ic"><IconGlyph k={hbIcon(h)} size={22} /></span><b>{h.name}<small>{hbLevel(p)} · bu hafta {hbWN(h, ws, t)}/7</small></b><button className="hb2-edt" onClick={onEdit}>Düzenle</button><button className="hb2-x" onClick={close} aria-label="Kapat"><LuX size={14} /></button></div>
-          <div className="hb2-sect"><div className="lbl"><span>Bu hafta</span><span>dokun: düzelt</span></div>
+      <div className="sheet wide hb2-sheet" role="dialog" aria-label={`${h.name} ayrıntısı`} style={{ "--c": h.color }} onKeyDown={(e) => e.key === "Escape" && close()}>
+        <div className="sheet-b ts">
+          <div className="ts-head hb2-th"><span className="ic"><IconGlyph k={hbIcon(h)} size={22} /></span><span className="tx"><b>{h.name}</b><small>{hbLevel(p)} · bu hafta {hbWN(h, ws, t)}/7</small></span><button className="hb2-edt" onClick={onEdit}>Düzenle</button></div>
+          <div className="ts-lbl hb2-l"><span>Bu hafta</span><span>dokun: düzelt</span></div>
+          <section className="ts-g pad">
             <div className="hb2-days">{GUN.map((g, k) => { const d = addDays(ws, k), v = h.log?.[d], fut = d > t; return (
               <button key={k} className={`${!fut && v === true ? "on" : ""} ${!fut && v === "p" ? "pas" : ""} ${d === t ? "td" : ""}`} disabled={fut} aria-label={`${g}${v === "p" ? ", pas" : ""}`}
                 onClick={() => { if (v === "p") { upd(h.id, (x) => { const pp = { ...(x.pas || {}) }; delete pp[month]; return { ...x, pas: pp }; }); toggle(h, d, null); } else toggle(h, d); }}>
                 <i>{!fut && v === true ? <LuCheck size={14} strokeWidth={3.4} /> : !fut && v === "p" ? "P" : ""}</i>{g}</button>); })}</div>
             <div className="hb2-pas">{usedPas ? "Bu ayın pas hakkı kullanıldı." : missed.length ? <>Bu ay 1 pas hakkın var.<button onClick={() => usePas(missed[0])}>{GUN[dow(missed[0])]} için kullan</button></> : "Bu ay 1 pas hakkın var; kaçırdığın bir günü kurtarır."}</div>
-          </div>
-          <div className="hb2-sect"><div className="lbl"><span>Madalyalar</span><span>Gümüşe {4 - (m.b % 4)} bronz</span></div>
-            <div className="hb2-ladder">{HB_TIERS.map(([k, l]) => <div key={k}><HbMedal t={k} h={h} lock={!m[k]} size={42} /><b className="rnum">{m[k]}</b>{l}</div>)}</div></div>
-          <div className="hb2-sect"><div className="lbl"><span>Alışkanlık gücü · son 12 hafta</span><span className="rnum">%{Math.round(p * 100)}</span></div>
+          </section>
+          <div className="ts-lbl hb2-l"><span>Madalyalar</span><span>Gümüşe {4 - (m.b % 4)} bronz</span></div>
+          <section className="ts-g pad"><div className="hb2-ladder">{HB_TIERS.map(([k, l]) => <div key={k}><HbMedal t={k} h={h} lock={!m[k]} size={42} /><b className="rnum">{m[k]}</b>{l}</div>)}</div></section>
+          <div className="ts-lbl hb2-l"><span>Alışkanlık gücü · son 12 hafta</span><span className="rnum">%{Math.round(p * 100)}</span></div>
+          <section className="ts-g pad">
             <div className="hb2-chart"><div className="ax"><span>Oturmuş</span><span>Güçleniyor</span><span>Filizleniyor</span><span>Yeni</span></div>
               <svg viewBox={`0 0 ${W} ${Hh}`} preserveAspectRatio="none">{HB_LV.slice(1).map(([n, th]) => <line key={n} x1="0" x2={W} y1={y(th)} y2={y(th)} stroke="var(--sep)" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />)}<path d={path} fill="none" stroke={h.color} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>
-              <div className="xl"><span>12 hafta önce</span><span>bu hafta</span></div></div></div>
-          <button className={`btn hb2-big ${hbDone(h, t) ? "off" : ""}`} onClick={() => toggle(h, t)}>{hbDone(h, t) ? "Bugünü geri al" : "Bugün yaptım"}</button>
-          <div className="hb2-del">{confirm ? <><p>“{h.name}” ve {m.b} madalyası kalıcı olarak silinir. Başarımlar yeniden hesaplanır.</p><div className="r"><button className="btn" onClick={() => setConfirm(false)}>Vazgeç</button><button className="btn danger" onClick={onDelete}>Kaldır</button></div></> : <button className="hb2-delb" onClick={() => setConfirm(true)}>Alışkanlığı kaldır</button>}</div>
+              <div className="xl"><span>12 hafta önce</span><span>bu hafta</span></div></div>
+          </section>
+          {confirm && <p className="hb2-cf">“{h.name}” ve {m.b} madalyası kalıcı olarak silinir. Başarımlar yeniden hesaplanır.</p>}
+        </div>
+        <div className="sheet-f">
+          {confirm ? <><button className="btn" onClick={() => setConfirm(false)}>Vazgeç</button><button className="btn danger" onClick={onDelete}>Kaldır</button></>
+            : <><button className="btn danger-t ts-del" onClick={() => setConfirm(true)} aria-label="Alışkanlığı kaldır" title="Kaldır"><LuTrash2 size={19} strokeWidth={2.2} /></button>
+              <button className="btn" onClick={close}>Kapat</button><button className="btn pri" onClick={() => toggle(h, t)}>{hbDone(h, t) ? "Bugünü geri al" : "Bugün yaptım"}</button></>}
         </div>
       </div>
     </>
@@ -1283,18 +1290,22 @@ function HbEditor({ h, habits, close, save }) {
   return (
     <>
       <ScrimClose close={close} z={61} />
-      <div className="sheet hb2-ed" style={{ zIndex: 62, "--c": f.color }} role="dialog" aria-label={h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
-        <div className="sheet-b">
-          <div className="hb2-eh"><button onClick={close}>Vazgeç</button><b>{h ? "Düzenle" : "Yeni alışkanlık"}</b><button className="ok" disabled={!ok} onClick={() => ok && save({ name: f.name.trim(), color: f.color, icon })}>{h ? "Kaydet" : "Ekle"}</button></div>
+      <div className="sheet wide hb2-ed" style={{ zIndex: 62, "--c": f.color }} role="dialog" aria-label={h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
+        <div className="sheet-b ts">
+          <div className="ts-head"><b>{h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"}</b><small>{h ? "Değişiklikler kaydedince uygulanır" : "Halkası haftanın 7 gününde dolar"}</small></div>
           <div className="hb2-prev"><div className="hb2-card mini" style={{ "--c": f.color }}><span className="hb2-hh"><span className="ic"><IconGlyph k={icon} size={18} /></span>{ph.name}</span><HbRing h={ph} n={hbWN(ph, ws, t)} size={92} /><HbDots h={ph} ws={ws} t={t} /></div><HbMedal t="b" h={ph} size={44} /></div>
-          <label className="hb2-in"><span>Ad</span><input autoFocus maxLength={28} value={f.name} placeholder="Örn. Erken kalk" onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && ok && save({ name: f.name.trim(), color: f.color, icon })} /></label>
-          <div className="hb2-elb">Renk</div>
-          <div className="hb2-cols">{HB_COLORS.map((c) => <button key={c} className={c === f.color ? "on" : ""} style={{ "--c": c }} aria-label={`Renk ${c}`} aria-pressed={c === f.color} onClick={() => setF({ ...f, color: c })} />)}</div>
-          <div className="hb2-elb">Simge {!f.icon && <span>· addan tahmin edildi</span>}</div>
-          <button className={`ichoose ${ip ? "open" : ""}`} onClick={() => setIp((o) => !o)} aria-expanded={ip}><IconTile k={icon} size={22} /><span>{iconLabel(icon) || "Simge seç"}</span><LuChevronDown size={13} className="ich-c" /></button>
-          {ip && <IconPicker value={f.icon} hint={f.name} onPick={(k) => { setF({ ...f, icon: k }); setIp(false); }} />}
+          <div className="ts-lbl">Ad</div>
+          <section className="ts-g"><input className="hb2-name" autoFocus maxLength={28} value={f.name} placeholder="Örn. Erken kalk" aria-label="Ad" onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && ok && save({ name: f.name.trim(), color: f.color, icon })} /></section>
+          <div className="ts-lbl">Renk</div>
+          <section className="ts-g pad"><div className="hb2-cols">{HB_COLORS.map((c) => <button key={c} className={c === f.color ? "on" : ""} style={{ "--c": c }} aria-label={`Renk ${c}`} aria-pressed={c === f.color} onClick={() => setF({ ...f, color: c })} />)}</div></section>
+          <div className="ts-lbl">Simge {!f.icon && <span className="hb2-lh">· addan tahmin edildi</span>}</div>
+          <section className="ts-g pad">
+            <button className={`ichoose ${ip ? "open" : ""}`} onClick={() => setIp((o) => !o)} aria-expanded={ip}><IconTile k={icon} size={22} /><span>{iconLabel(icon) || "Simge seç"}</span><LuChevronDown size={13} className="ich-c" /></button>
+            {ip && <IconPicker value={f.icon} hint={f.name} onPick={(k) => { setF({ ...f, icon: k }); setIp(false); }} />}
+          </section>
           <p className="hb2-note">Her alışkanlık haftanın 7 gününde takip edilir.{!h && habits.length >= 8 ? " 8'den fazla alışkanlık ekranı kalabalıklaştırır." : ""}</p>
         </div>
+        <div className="sheet-f"><button className="btn" onClick={close}>Vazgeç</button><button className="btn pri" disabled={!ok} onClick={() => ok && save({ name: f.name.trim(), color: f.color, icon })}>{h ? "Kaydet" : "Ekle"}</button></div>
       </div>
     </>
   );

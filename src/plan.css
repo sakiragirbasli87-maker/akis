@@ -1794,3 +1794,23 @@ html{-webkit-tap-highlight-color:transparent}
 .hb2-tabs button{min-height:36px}
 .hb2-days button{min-height:52px;justify-content:center}
 .hb2-delb,.hb2-pas button{min-height:44px}
+/* ══ Alışkanlık pencereleri: Plan penceresiyle aynı dil (başlık, gruplu bölümler, alt çubuk) ══ */
+.sheet-f .btn.ts-del,.sheet.wide .sheet-f .btn.ts-del{border-radius:9px}
+.sheet.wide.hb2-sheet,.sheet.wide.hb2-ed{width:min(480px,calc(100% - 16px));max-height:calc(100% - 64px);display:flex;flex-direction:column;overflow:hidden}
+.hb2-sheet .sheet-b.ts,.hb2-ed .sheet-b.ts{overflow-y:auto;flex:1;min-height:0;padding:18px 18px 14px}
+.hb2-th{flex-direction:row;align-items:center;gap:12px}
+.hb2-th .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,transparent);flex:none}
+.hb2-th .ic .iglyph{margin:0;color:var(--c)!important}
+.hb2-th .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.hb2-th .tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb2-th .hb2-edt{margin-right:-8px}
+.ts-lbl.hb2-l{display:flex;justify-content:space-between}
+.ts-lbl.hb2-l span:last-child{text-transform:none;letter-spacing:0;font-weight:500}
+.hb2-sheet .hb2-pas{margin-top:8px;padding-top:8px;border-top:.5px solid var(--sep);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hb2-sheet .hb2-ladder div{background:transparent;padding:4px 2px}
+.hb2-cf{font-size:13.5px;color:var(--tx2);margin:16px 4px 0;text-align:center}
+.sheet-f .btn.danger{background:var(--red);color:#fff}
+.hb2-name{width:100%;height:48px;padding:0 14px;background:transparent;border:0;font:inherit;font-size:17px;color:var(--tx);outline:none}
+.hb2-lh{text-transform:none;letter-spacing:0;font-weight:500}
+.hb2-ed .hb2-prev{margin:0 0 4px}
+.hb2-ed .ts-g .ichoose{width:100%}
