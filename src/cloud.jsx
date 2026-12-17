@@ -529,6 +529,35 @@ function SyncLine({ status }) {
    Akış hesabına (giriş/çıkış, eşitleme) dokunmaz. Erişim anahtarı ~1 saat geçerlidir,
    süresi dolunca son çekilen etkinlikler gösterilmeye devam eder ve "Yenile" istenir. */
 const GCAL_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
+// Google Cloud → APIs & Services → Credentials → OAuth istemci kimliği (gizli değil). Doluysa bağlantı yönlendirmeyle yapılır:
+// iPhone'da ana ekrana eklenmiş uygulamada açılır pencere (popup) sonucu uygulamaya geri dönemiyor, yönlendirme dönebiliyor.
+const GCAL_CLIENT = "";
+const GCAL_BACK = () => location.origin + location.pathname;
+// Google'dan dönüşte adresin sonundaki #access_token=… bilgisini al, adresi temizle, Ayarlar'a dön
+const gcalReturn = (() => {
+  try {
+    const h = location.hash;
+    if (!/[#&](access_token|error)=/.test(h)) return null;
+    const q = new URLSearchParams(h.slice(1)), want = sessionStorage.getItem("akis:gcalState") || localStorage.getItem("akis:gcalState");
+    localStorage.removeItem("akis:gcalState"); sessionStorage.removeItem("akis:gcalState");
+    history.replaceState(null, "", location.pathname + location.search + "#ayarlar");
+    if (!want || q.get("state") !== want) return { err: "Google Takvim bağlantısı doğrulanamadı; tekrar dene." };
+    if (q.get("error")) return { err: q.get("error") === "access_denied" ? "Google Takvim izni verilmedi. Hesabın test kullanıcısı olarak ekli mi?" : "Google Takvim bağlanamadı (" + q.get("error") + ")." };
+    const t = q.get("access_token"), exp = Date.now() + Math.max(60, (+q.get("expires_in") || 3600) - 300) * 1000;
+    if (!t) return null;
+    if (!(q.get("scope") || GCAL_SCOPE).includes("calendar")) return { err: "Takvim izni kutusu işaretlenmedi; tekrar bağlanıp izni onayla." };
+    localStorage.setItem("akis:gcalTok", JSON.stringify({ t, exp, email: "" }));
+    return { ok: true };
+  } catch { return null; }
+})();
+function gcalRedirect(hint) {
+  const st = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try { localStorage.setItem("akis:gcalState", st); sessionStorage.setItem("akis:gcalState", st); } catch {}
+  const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  Object.entries({ client_id: GCAL_CLIENT, redirect_uri: GCAL_BACK(), response_type: "token", scope: GCAL_SCOPE, include_granted_scopes: "true", state: st, prompt: hint ? "" : "consent", ...(hint ? { login_hint: hint } : {}) })
+    .forEach(([k, v]) => v && u.searchParams.set(k, v));
+  location.assign(u.toString());
+}
 const GCAL_API = "https://www.googleapis.com/calendar/v3";
 let gcalAuthP = null;
 function gcalAuth() {
@@ -547,7 +576,7 @@ const gcalStore = {
 };
 const gErr = (m, code) => Object.assign(new Error(m), { code });
 async function gGet(path, tok) {
-  const r = await fetch(GCAL_API + path, { headers: { authorization: "Bearer " + tok } });
+  let r; try { r = await fetch(GCAL_API + path, { headers: { authorization: "Bearer " + tok } }); } catch { throw gErr("Google Takvim'e ulaşılamadı. İnternet bağlantını kontrol et.", "net"); }
   if (r.status === 401) throw gErr("Google oturumunun süresi doldu.", "expired");
   if (r.status === 403) { let m = ""; try { m = (await r.json()).error?.message || ""; } catch {} throw gErr(/not been used|disabled/i.test(m) ? "Google Calendar API bu projede açık değil." : "Google takvime erişim izni verilmedi.", /not been used|disabled/i.test(m) ? "api-off" : "denied"); }
   if (!r.ok) throw gErr("Google Takvim'e ulaşılamadı.", "http");
@@ -589,7 +618,7 @@ async function gcalFetch(tok) {
       if (!(page = j.nextPageToken)) break;
     }
   }
-  return { cals: cals.map(({ id, ...c }) => c), events, at: Date.now() };
+  return { cals: cals.map(({ id, ...c }) => c), events, at: Date.now(), primary: cals.find((c) => c.primary)?.id || "" };
 }
 function useGcal(notify) {
   const [d, setD] = useState(() => gcalStore.get()); // { email, cals, events, at }
@@ -599,13 +628,20 @@ function useGcal(notify) {
   const pull = useCallback(async (tok, quiet) => {
     if (busy.current) return; busy.current = true; if (!quiet) setSt("loading");
     try {
-      const r = await gcalFetch(tok.t); const nd = { email: tok.email, ...r };
+      const r = await gcalFetch(tok.t); const nd = { email: tok.email || r.primary || "", ...r };
       gcalStore.set(nd); setD(nd); setSt("ok"); setErr(""); return nd;
     } catch (e) {
       if (e.code === "expired") { gcalStore.setTok(null); setSt("expired"); }
       else { setSt("error"); setErr(e.message || "Google Takvim'e ulaşılamadı."); }
       if (!quiet) throw e;
     } finally { busy.current = false; }
+  }, []);
+  // Google'dan yönlendirmeyle dönüldüyse: sonucu göster
+  useEffect(() => {
+    if (!gcalReturn) return;
+    if (gcalReturn.err) { setSt(gcalStore.get() ? "expired" : "error"); setErr(gcalReturn.err); notify?.(gcalReturn.err, null, "err", "Google Takvim"); return; }
+    const tok = gcalStore.tok();
+    if (tok) pull(tok).then((nd) => nd && notify?.(`${nd.events.length} etkinlik · ${nd.cals.length} takvim`, null, "ok", "Google Takvim bağlandı")).catch((e) => notify?.(e.message, null, "err", "Google Takvim"));
   }, []);
   // açılışta, sekmeye dönünce ve 15 dakikada bir: anahtar geçerliyse sessizce yenile
   useEffect(() => {
@@ -615,6 +651,7 @@ function useGcal(notify) {
   }, [pull]);
   const connect = async () => {
     setErr("");
+    if (GCAL_CLIENT) { setSt("loading"); return gcalRedirect(d?.email); }
     try {
       const { auth, a } = await gcalAuth();
       const p = new auth.GoogleAuthProvider(); p.addScope(GCAL_SCOPE);
@@ -629,7 +666,7 @@ function useGcal(notify) {
     } catch (e) {
       const m = FB_MSG[e.code] || e.message || "Google Takvim bağlanamadı.";
       if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") { setSt(d ? "expired" : "error"); setErr(m); notify?.(m, null, "err", "Google Takvim"); }
-      else setSt(d ? (gcalStore.tok() ? "ok" : "expired") : "off");
+      else { setSt(d ? (gcalStore.tok() ? "ok" : "expired") : "off"); setErr("Google penceresi sonuç vermeden kapandı. iPhone'da ana ekrandan açtıysan Safari'de dene."); }
     }
   };
   const refresh = () => { const tok = gcalStore.tok(); return tok ? pull(tok).catch(() => {}) : connect(); };

@@ -1425,7 +1425,7 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, exportD
           <div className="fr gcal-row">
             <div className="appi" style={{ background: "#fff" }}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5" fill="#fff" stroke="#4285F4" strokeWidth="1.8" /><path d="M3 9h18" stroke="#4285F4" strokeWidth="1.8" /><path d="M8 2.8v3.4M16 2.8v3.4" stroke="#4285F4" strokeWidth="1.8" strokeLinecap="round" /><rect x="7" y="12" width="4" height="4" rx="1" fill="#EA4335" /><rect x="13" y="12" width="4" height="4" rx="1" fill="#34A853" /></svg></div>
             <div className="l">Google Takvim
-              <small>{gcal.st === "off" ? "Google Takvim etkinliklerin Takvim ve Bugün sayfasında görünür. Yalnızca okunur; Google'daki takvimin değişmez."
+              <small>{gcal.st === "off" ? (gcal.err ? <span style={{ color: "var(--orange)" }}>{gcal.err}</span> : "Google Takvim etkinliklerin Takvim ve Bugün sayfasında görünür. Yalnızca okunur; Google'daki takvimin değişmez.")
                 : gcal.st === "loading" ? "Etkinlikler alınıyor…"
                 : gcal.st === "error" ? (gcal.err || "Bağlanamadı.")
                 : `${gcal.email ? gcal.email + " · " : ""}${gcal.cals.length} takvim, ${new Set(gcal.events.map((x) => x.id.split(":").slice(0, 3).join(":"))).size} etkinlik${gcal.at ? " · " + new Date(gcal.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + "'de güncellendi" : ""}${gcal.st === "expired" ? " · yenilemek için Yenile'ye bas" : ""}`}</small>
