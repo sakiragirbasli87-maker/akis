@@ -55,9 +55,7 @@ def build(out=ROOT / 'dist', main_hook=None, lazy_hook=None, minify=True):
     for fam, wt, srcf, dst in fonts:
         shutil.copy(ROOT / 'build' / srcf, out / 'fonts' / dst)
         ff += f"@font-face{{font-family:'{fam}';font-weight:{wt};font-style:normal;font-display:swap;src:url(../fonts/{dst}) format('woff');}}"
-    lgcss = pathlib.Path(NM + '/@zakisheriff/liquid-glass/dist/index.css')
-    lib = ('/* @zakisheriff/liquid-glass · MIT · (c) Zaki Sheriff */\n' + re.sub(r'/\*# sourceMappingURL=.*?\*/', '', lgcss.read_text()) + '\n') if lgcss.exists() else ''
-    css = ff + '\n' + lib + (P / 'plan.css').read_text()
+    css = ff + '\n' + (P / 'plan.css').read_text()
     h = hashlib.sha1(css.encode()).hexdigest()[:8]
     (out / 'assets' / f'app-{h}.css').write_text(css)
 

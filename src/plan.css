@@ -1782,13 +1782,3 @@ h1 .hb2-add{align-self:center}
 .hb2-ed .ipick{margin-top:10px}
 .hb2-note{font-size:12.5px;color:var(--tx3);margin:14px 2px 0}
 @media (prefers-reduced-motion:reduce){.hb2-card .hb2-ring,.hb2-md{transition:none}}
-/* ══ Liquid Glass alt sekme çubuğu (@zakisheriff/liquid-glass, MIT) ══ */
-.lgnav{display:none}
-@media (max-width:860px){
-  .lgnav{display:flex;justify-content:center;position:absolute;left:calc(10px + var(--sal));right:calc(10px + var(--sar));bottom:calc(8px + var(--sab));z-index:30;pointer-events:none}
-  .lgnav>*{pointer-events:auto;width:100%;max-width:520px}
-  .lgn-ic{position:relative;display:inline-grid;place-items:center}
-  .lgn-ic em{position:absolute;top:-6px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--red);color:#fff;font-style:normal;font-size:11px;font-weight:700;display:grid;place-items:center;line-height:1}
-}
-/* Liquid Glass çubuğun altında ikinci bir bulanıklık katmanı olmasın (performans) */
-@media (max-width:860px){ .tedge.lgedge{backdrop-filter:none;-webkit-backdrop-filter:none} }
