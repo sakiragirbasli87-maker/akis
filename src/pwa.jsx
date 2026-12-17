@@ -1,4 +1,4 @@
-const APP_VER = "2026-12-17-2";
+const APP_VER = "2026-12-17-3";
 /* ═════════ PWA: kurulum, service worker, güncelleme ═════════ */
 const isStandalone = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { return false; } };
 const IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -74,17 +74,28 @@ const TABS_M = [["bugun", "Bugün", LuSun, "#FF9F0A", "#C93400"], ["takvim", "Ta
 
 /* alt sekme çubuğu — iOS 26 tarzı yüzen Liquid Glass kapsül:
    seçili sekmenin arkasında kayan bir "mercek", pasif sekmeler tek renk, içerik çubuğa yaklaşırken yumuşakça solar */
-function TabBar({ view, go, badge, lg }) {
+// Kırılma (SVG displacement) her karede arka planı yeniden işler; telefonlarda pahalı.
+// "low": durağan halde yalnız bulanıklık + kenar parlaması, kırılma sadece mercek tutulurken.
+try { setGlassQuality("low"); } catch (e) {}
+const LG_ITEMS = {};
+function lgItems(badge) {
+  return LG_ITEMS[badge] || (LG_ITEMS[badge] = TABS_M.map(([k, l, I]) => {
+    const b = k === "bugun" && badge > 0 ? <em aria-label={`${badge} gecikmiş`}>{badge}</em> : null;
+    return { label: l, icon: <span className="lgn-ic"><I size={22} strokeWidth={1.9} />{b}</span>, activeIcon: <span className="lgn-ic"><I size={22} strokeWidth={2.3} />{b}</span> };
+  }));
+}
+const TabBar = React.memo(TabBarImpl);
+function TabBarImpl({ view, go, badge, lg }) {
   const idx = TABS_M.findIndex(([k]) => k === view);
   const cur = TABS_M[idx];
   // Liquid Glass: @zakisheriff/liquid-glass kütüphanesinin gerçek kırılmalı yüzen sekme çubuğu
   if (lg) return (
     <>
-      <div className="tedge" aria-hidden="true" />
+      <div className="tedge lgedge" aria-hidden="true" />
       <div className="lgnav">
         <GlassNav aria-label="Sekmeler" activeIndex={Math.max(0, idx)} intensity={5}
-          onChange={(i) => { const k = TABS_M[i][0]; if (k !== view) { navigator.vibrate?.(5); go(k); } }}
-          items={TABS_M.map(([k, l, I]) => ({ label: l, icon: <span className="lgn-ic"><I size={22} strokeWidth={1.9} />{k === "bugun" && badge > 0 && <em aria-label={`${badge} gecikmiş`}>{badge}</em>}</span>, activeIcon: <span className="lgn-ic"><I size={22} strokeWidth={2.3} />{k === "bugun" && badge > 0 && <em>{badge}</em>}</span> }))} />
+          onChange={(i) => { const k = TABS_M[i][0]; if (k !== view) go(k); }}
+          items={lgItems(badge)} />
       </div>
     </>
   );

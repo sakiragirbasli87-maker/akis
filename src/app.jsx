@@ -193,6 +193,8 @@ function App() {
     try { history.replaceState(null, "", key === "bugun" ? location.pathname + location.search : "#" + key.split(":")[0]); } catch {}
   }, []);
   const go = (v) => nav(v);
+  const goRef = useRef(go); goRef.current = go;
+  const goTab = useCallback((v) => goRef.current(v), []);
   const back = () => setHist((h) => ({ ...h, i: Math.max(0, h.i - 1), dir: -1 }));
   const fwd = () => setHist((h) => ({ ...h, i: Math.min(h.list.length - 1, h.i + 1), dir: 1 }));
 
@@ -486,7 +488,7 @@ function App() {
             </div>
           </div>
           <Scroller key={view === "takvim" ? "takvim" : route} dir={hist.dir} onRefresh={refresh}><Suspense fallback={<div className="lz-wait" aria-busy="true" />}>{page}</Suspense></Scroller>
-          <TabBar view={view} go={go} lg={prefs.navStyle !== "classic"} badge={tasks.filter((x) => x.date === today() && !x.done).length} />
+          <TabBar view={view} go={goTab} lg={prefs.navStyle !== "classic"} badge={tasks.filter((x) => x.date === today() && !x.done).length} />
           {sheet && <TaskSheet init={sheet} lists={lists} close={() => setSheet(null)} onSave={saveSheet} onDelete={(id) => { act.remove(tasks.filter((x) => x.id === id)); setSheet(null); }} />}
         </main></DrawerCtx.Provider>
       </div>
