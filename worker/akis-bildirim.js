@@ -25,6 +25,7 @@ export default {
       if (!env.DURUM_KEY || !(await safeEq(u.searchParams.get("anahtar") || "", env.DURUM_KEY))) return new Response("Bulunamadı.", { status: 404 });
       try { const r = await run(env, true); return json(r); } catch (e) { return json({ hata: String(e && e.message || e) }, 500); }
     }
+    if (u.pathname === "/duyuru") return duyuruRoute(req, env, u);
     return new Response("Akış bildirim servisi çalışıyor.", { headers: { "content-type": "text/plain; charset=utf-8" } });
   },
 };
@@ -339,4 +340,47 @@ async function patchDoc(url, H, obj, mask) {
   const fields = Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, encode(v)]));
   const res = await fetch(`${url}?${qs}`, { method: "PATCH", headers: H, body: JSON.stringify({ fields }) });
   if (!res.ok) throw new Error(`Firestore yazma ${res.status}: ${await res.text()}`);
+}
+
+/* ── duyuru: bildirimi açmış bütün cihazlara tek seferlik mesaj ──
+   GET  /duyuru?anahtar=<DURUM_KEY>  → önizleme ve "Gönder" düğmesi (hiçbir şey göndermez)
+   POST /duyuru (form: anahtar, id, title, body) → gönderir. Aynı id ikinci kez gönderilmez. */
+const DUYURU_TITLE = "Akış yenilendi ✨";
+const DUYURU_BODY = "Hazırsan yeniliklere birlikte bakalım. Uygulamayı güncelle ve dene.";
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const page = (inner) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Akış · Duyuru</title><style>body{font:16px -apple-system,system-ui,sans-serif;background:#000;color:#f2f2f7;max-width:520px;margin:0 auto;padding:24px}input,textarea{width:100%;box-sizing:border-box;background:#1c1c1e;color:#fff;border:0;border-radius:10px;padding:12px;font:inherit;margin:6px 0 14px}button{width:100%;height:48px;border:0;border-radius:12px;background:#0A84FF;color:#fff;font:600 17px system-ui}small{color:#8e8e93}.ok{color:#30d158}.err{color:#ff453a}</style>${inner}`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+async function duyuruRoute(req, env, u) {
+  let f = Object.fromEntries(u.searchParams);
+  if (req.method === "POST") f = Object.fromEntries(await req.formData());
+  if (!env.DURUM_KEY || !(await safeEq(String(f.anahtar || ""), env.DURUM_KEY))) return new Response("Bulunamadı.", { status: 404 });
+  const sa = JSON.parse(env.FIREBASE_SA), project = sa.project_id, token = await accessToken(sa);
+  const fsBase = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`;
+  const H = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+  const users = await listDocs(`${fsBase}/akisPush`, H);
+  const devices = users.reduce((n, d) => n + Object.keys(decode({ mapValue: { fields: d.fields || {} } }).tokens || {}).length, 0);
+  if (req.method !== "POST") {
+    const id = "d" + Date.now();
+    return page(`<h2>Duyuru gönder</h2><p><small>${users.length} kullanıcı · ${devices} cihaz bildirimi açmış. Gönder'e basana kadar hiçbir şey gitmez.</small></p>
+<form method="post"><input type="hidden" name="anahtar" value="${esc(f.anahtar)}"><input type="hidden" name="id" value="${id}">
+<label>Başlık<input name="title" maxlength="60" value="${esc(DUYURU_TITLE)}"></label><label>Metin<textarea name="body" rows="3" maxlength="180">${esc(DUYURU_BODY)}</textarea></label>
+<button onclick="this.disabled=true;this.textContent='Gönderiliyor…';this.form.submit()">${devices} cihaza gönder</button></form>`);
+  }
+  const id = String(f.id || "").slice(0, 40), title = String(f.title || DUYURU_TITLE).slice(0, 60), body = String(f.body || DUYURU_BODY).slice(0, 180);
+  if (!/^d\d+$/.test(id)) return page(`<p class="err">Geçersiz istek.</p>`);
+  const r = { gonderilen: 0, hatali: 0, atlanan: 0 };
+  for (const doc of users) {
+    const uid = doc.name.split("/").pop();
+    const p = decode({ mapValue: { fields: doc.fields || {} } });
+    if (p.duyuru === id) { r.atlanan++; continue; } // bu duyuru bu kullanıcıya zaten gitti (çift tıklama / yenileme)
+    const tokens = p.tokens || {}, dead = new Set();
+    for (const [h, t] of Object.entries(tokens)) {
+      if (!t || !t.t) continue;
+      const x = await sendFcm(project, H, t.t, { title, body, tag: "duyuru-" + id, url: "./" });
+      if (x.ok) r.gonderilen++; else { r.hatali++; if (x.gone) dead.add(h); }
+    }
+    const upd = { duyuru: id }, mask = ["duyuru"];
+    if (dead.size) { for (const h of dead) delete tokens[h]; upd.tokens = tokens; mask.push("tokens"); }
+    await patch(`${fsBase}/akisPush/${uid}`, H, upd, mask, false);
+  }
+  return page(`<h2 class="ok">Gönderildi</h2><p>${r.gonderilen} cihaza ulaştı${r.hatali ? ` · ${r.hatali} cihaz artık geçerli değil (listeden çıkarıldı)` : ""}${r.atlanan ? ` · ${r.atlanan} kullanıcı zaten almıştı` : ""}.</p><p><small>Bu sayfayı yenilesen de duyuru ikinci kez gitmez.</small></p>`);
 }

@@ -52,3 +52,10 @@ Yeni üyelere 6 haneli kod e-postayla gider; kod girilmeden hesap açılmaz.
 
 ## Durum uç noktası (isteğe bağlı)
 `/durum` varsayılan olarak kapalıdır (404). Açmak için Worker → Settings → Variables and Secrets bölümüne `DURUM_KEY` adlı bir Secret ekle ve `/durum?anahtar=<değer>` ile çağır.
+
+## Duyuru gönderme (bütün kullanıcılara tek seferlik bildirim)
+1. Worker kodunu bu klasördeki `akis-bildirim.js` ile güncelle (Edit code → yapıştır → Deploy).
+2. `DURUM_KEY` Secret'ı tanımlı değilse ekle (yukarıdaki "Durum uç noktası" bölümü).
+3. Tarayıcıda `https://akis-bildirim.sakiragirbasli87.workers.dev/duyuru?anahtar=<DURUM_KEY>` adresini aç.
+   Sayfa kaç cihaza gideceğini gösterir; başlığı ve metni düzeltebilirsin. **Gönder**'e basana kadar hiçbir şey gitmez.
+   Aynı duyuru bir kullanıcıya ikinci kez gitmez (sayfayı yenilemek ya da çift tıklamak güvenli).
