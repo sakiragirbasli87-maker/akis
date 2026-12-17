@@ -1815,3 +1815,46 @@ html{-webkit-tap-highlight-color:transparent}
 .hb2-lh{text-transform:none;letter-spacing:0;font-weight:500}
 .hb2-ed .hb2-prev{margin:0 0 4px}
 .hb2-ed .ts-g .ichoose{width:100%}
+/* ══ Alışkanlıklar · Apple HIG düzeltmeleri ══ */
+/* gün etiketleri: 11 px, üç harf, %55 gri (6:1) */
+.hb2-dots{gap:0}
+.hb2-dots span{font-size:11px;font-weight:600;color:var(--tx2);gap:4px;letter-spacing:-.01em}
+.hb2-dots i{width:11px;height:11px}
+.hb2-dots span.td{color:var(--tx)}
+.hb2-dots span.td i:not(.on):not(.pas){background:transparent;box-shadow:inset 0 0 0 1.5px var(--c)}
+.hb2-dots span.fut i{opacity:.55}
+/* ipucu ve ikincil yazılar: --tx3 yerine --tx2 */
+.hb2-foot{color:var(--tx2)}
+.ts-lbl,.ts-head small,.hb2-chart .ax,.hb2-chart .xl,.hb2-sheet .rnum,.hb2-note,.hb2-cf{color:var(--tx2)}
+.hb2-days button{color:var(--tx2)}
+.hb2-days button:disabled{opacity:1;color:var(--tx2)}
+.hb2-days button:disabled i{opacity:.35}
+/* öğretici kart */
+.hb2-coach{display:flex;align-items:center;gap:12px;background:color-mix(in srgb,var(--tx) 7%,transparent);border-radius:14px;padding:10px 6px 10px 14px;margin:0 0 12px}
+.hb2-coach .ico{width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc);display:grid;place-items:center;flex:none}
+.hb2-coach p{margin:0;font-size:15px;color:var(--tx);flex:1;min-width:0}
+.hb2-coach p small{display:block;font-size:13px;color:var(--tx2);margin-top:1px}
+.hb2-coach button{color:var(--acc);font-size:15px;font-weight:500;min-height:44px;padding:0 10px;flex:none}
+/* dokunma alanları: 44 px */
+.hb2-bs .sheet-f .btn{min-height:44px;font-size:16px;border-radius:12px}
+.hb2-cols{gap:12px 0;justify-content:space-between;grid-template-columns:repeat(6,44px)}
+.hb2-cols button{width:44px;height:44px}
+/* düzenle önizlemesi: tek satır */
+.hb2-prev2{display:flex;align-items:center;gap:14px;background:color-mix(in srgb,var(--tx) 6%,transparent);border-radius:14px;padding:10px 14px;margin:0 0 4px}
+.hb2-prev2 .hb2-ring{width:60px;height:60px;flex:none}
+.hb2-prev2 .tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+.hb2-prev2 b{display:flex;align-items:center;gap:6px;font-size:17px;color:var(--tx);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hb2-prev2 b .iglyph{color:var(--c)!important;margin:0;flex:none}
+.hb2-prev2 small{font-size:13px;color:var(--tx2)}
+.hb2-ask{align-items:center;flex-wrap:wrap}
+.hb2-ask span{flex:1 1 100%;font-size:14px;color:var(--tx2);text-align:center;margin-bottom:2px}
+.hb2-grab{display:none}
+/* telefonda: alttan açılan pencere, tutamaç, aşağı kaydırarak kapatma */
+@media (max-width:860px){
+  .sheet.wide.hb2-bs{top:auto;bottom:0;left:0;right:0;width:100%;max-width:none;transform:none;border-radius:16px 16px 0 0;max-height:calc(100% - var(--sat) - 44px);animation:sheetUp .3s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+  .sheet.wide.hb2-bs .sheet-f{padding-bottom:calc(14px + var(--sab))}
+  .hb2-bs .hb2-grab{display:flex;justify-content:center;padding:7px 0 0;touch-action:none;cursor:grab;flex:none}
+  .hb2-bs .hb2-grab span{width:36px;height:5px;border-radius:3px;background:var(--tx3)}
+  .hb2-bs .ts-head{touch-action:none}
+  .hb2-bs .sheet-b.ts{padding-top:8px}
+}

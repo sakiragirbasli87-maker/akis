@@ -1043,8 +1043,9 @@ function HbRing({ h, n, part = 0, size = 108 }) {
     </svg>
   );
 }
+const GUN2 = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"]; // kartta iki harf: dar alanda okunur ve her gün tek
 function HbDots({ h, ws, t }) {
-  return <div className="hb2-dots">{GUN.map((g, k) => { const d = addDays(ws, k), fut = d > t, v = h.log?.[d]; return <span key={k} className={`${d === t ? "td" : ""} ${fut ? "fut" : ""}`}><i className={!fut && v === "p" ? "pas" : !fut && v ? "on" : ""} />{g[0]}</span>; })}</div>;
+  return <div className="hb2-dots">{GUN.map((g, k) => { const d = addDays(ws, k), fut = d > t, v = h.log?.[d]; return <span key={k} className={`${d === t ? "td" : ""} ${fut ? "fut" : ""}`}><i className={!fut && v === "p" ? "pas" : !fut && v ? "on" : ""} />{GUN2[k]}</span>; })}</div>;
 }
 
 function HabitsRing({ habits, setHabits, notify }) {
@@ -1052,6 +1053,9 @@ function HabitsRing({ habits, setHabits, notify }) {
   const t = today(), ws = weekStart(t), month = t.slice(0, 7);
   const [tab, setTab] = useState("w");
   const [sel, setSel] = useState(null);
+  // tek seferlik "basılı tut" öğretici kartı (Anladım'a basınca ya da ilk işaretlemeden sonra kaybolur)
+  const [coach, setCoach] = useState(() => { try { return !localStorage.getItem("akis:hbCoach"); } catch { return false; } });
+  const hideCoach = () => { setCoach(false); try { localStorage.setItem("akis:hbCoach", "1"); } catch {} };
   const [edit, setEdit] = useState(null); // null | "new" | id
   const [press, setPress] = useState(null); // {id, k, undo}
   const raf = useRef(0), t0 = useRef(0), moved = useRef(false), start = useRef([0, 0]);
@@ -1067,6 +1071,7 @@ function HabitsRing({ habits, setHabits, notify }) {
   };
   // bir günü değiştir; hafta 7/7 olursa madalyayı duyur
   const toggle = (h, d, v) => {
+    if (coach) hideCoach();
     const w = weekStart(d), before = hbMedals(h, ws, t), full = hbWN(h, w, t) === 7;
     const val = v === undefined ? (h.log?.[d] ? undefined : true) : v || undefined;
     const nh = { ...h, log: { ...h.log, [d]: val } };
@@ -1090,7 +1095,7 @@ function HabitsRing({ habits, setHabits, notify }) {
     if (!t0.current) return;
     const dt = performance.now() - t0.current; t0.current = 0; cancelAnimationFrame(raf.current); setPress(null);
     if (moved.current || dt > 420) return;
-    if (e.target.closest?.(".hb2-ring")) setEdit(h.id); else setSel(h.id);
+    setSel(h.id);
   };
   const cancel = () => { t0.current = 0; cancelAnimationFrame(raf.current); setPress(null); };
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
@@ -1105,12 +1110,13 @@ function HabitsRing({ habits, setHabits, notify }) {
       <div className="seg hb2-tabs rise" style={dly(0.08)} role="tablist">{[["w", "Bu hafta"], ["m", "Madalyalar"]].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === "w" ? (habits.length ? (
         <>
+          {coach && <div className="hb2-coach rise" role="note"><span className="ico"><LuHand size={18} /></span><p>İşaretlemek için karta basılı tut<small>Dokunursan ayrıntılar açılır.</small></p><button onClick={hideCoach}>Anladım</button></div>}
           <div className="hb2-cards">
             {habits.map((h, i) => {
               const n = hbWN(h, ws, t), p = press?.id === h.id ? press : null;
               return (
                 <div key={h.id} className={`hb2-card rise ${n === 7 ? "met" : ""} ${p ? "press" : ""}`} style={{ ...dly(0.1 + i * 0.04), "--c": h.color }} role="button" tabIndex={0}
-                  aria-label={`${h.name}, bu hafta ${n} / 7, ${hbLevel(hbStrength(h, ws, t)).toLowerCase()}, bugün ${hbDone(h, t) ? "yapıldı" : "bekliyor"}. Basılı tut: işaretle. Dokun: ayrıntı. Halkaya dokun: düzenle.`}
+                  aria-label={`${h.name}, bu hafta ${n} / 7, ${hbLevel(hbStrength(h, ws, t)).toLowerCase()}, bugün ${hbDone(h, t) ? "yapıldı" : "bekliyor"}. Basılı tut: işaretle. Dokun: ayrıntı.`}
                   onPointerDown={(e) => { if (e.button === 0) down(e, h); }} onPointerUp={(e) => up(e, h)} onPointerCancel={cancel} onPointerLeave={(e) => e.pointerType === "mouse" && cancel()}
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerMove={(e) => { if (!moved.current && Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) > 10) { moved.current = true; cancel(); } }}
@@ -1124,7 +1130,7 @@ function HabitsRing({ habits, setHabits, notify }) {
               );
             })}
           </div>
-          <p className="hb2-foot">Basılı tut: işaretle · Dokun: ayrıntı · Halkaya dokun: düzenle · {(habits.some((h) => h.pas?.[month])) ? "Bu ayın pas hakkı kullanıldı" : "Bu ay 1 pas hakkın var"}</p>
+          <p className="hb2-foot">Basılı tut: işaretle · Dokun: ayrıntı · {(habits.some((h) => h.pas?.[month])) ? "Bu ayın pas hakkı kullanıldı" : "Bu ay 1 pas hakkın var"}</p>
         </>
       ) : (
         <div className="box hb2-empty rise"><b>Henüz alışkanlık yok</b><span>Her gün yapmak istediğin bir şey ekle; halkası haftanın 7 gününde dolsun.</span><button className="btn pri" onClick={() => setEdit("new")}>Alışkanlık ekle</button></div>
@@ -1177,12 +1183,30 @@ function hbAchievements(habits, M, tot, ws, t) {
 
 // Dokunmatikte parmak kalkınca tarayıcı bir "mousedown" daha üretir; o an yeni açılan
 // perdenin örtüsüne düşüp pencereyi hemen kapatıyordu. Açılıştan sonraki ilk 350 ms yok say.
+// Telefonda alttan açılan pencere: üstteki tutamaçtan/başlıktan aşağı sürükleyince kapanır
+function useSwipeClose(close) {
+  const ref = useRef(null), st = useRef(null);
+  const end = (dy) => {
+    const el = ref.current; st.current = null; if (!el) return;
+    el.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1)";
+    if (dy > 90) { el.style.transform = "translateY(100%)"; setTimeout(close, 180); }
+    else el.style.transform = "";
+  };
+  const h = {
+    onPointerDown: (e) => { if (e.pointerType === "mouse" || e.target.closest("button")) return; st.current = { y: e.clientY, id: e.pointerId }; },
+    onPointerMove: (e) => { const s0 = st.current, el = ref.current; if (!s0 || !el) return; const dy = Math.max(0, e.clientY - s0.y); if (dy > 4 && !s0.cap) { s0.cap = 1; try { e.currentTarget.setPointerCapture(s0.id); } catch {} } el.style.transition = "none"; el.style.transform = `translateY(${dy}px)`; },
+    onPointerUp: (e) => { if (st.current) end(Math.max(0, e.clientY - st.current.y)); },
+    onPointerCancel: () => st.current && end(0),
+  };
+  return [ref, h];
+}
 function ScrimClose({ close, z }) {
   const t0 = useRef(performance.now());
   return <div className="sheet-scrim" style={z ? { zIndex: z } : undefined} onMouseDown={() => { if (performance.now() - t0.current > 350) close(); }} />;
 }
 function HbSheet({ h, habits = [], ws, t, month, close, toggle, upd, onEdit, onDelete }) {
   const [confirm, setConfirm] = useState(false);
+  const [swRef, swH] = useSwipeClose(close);
   const p = hbStrength(h, ws, t), m = hbMedals(h, ws, t), usedPas = habits.some((x) => x.pas?.[month]); // pas hakkı ayda bir, bütün alışkanlıklar için ortak
   const missed = GUN.map((_, k) => addDays(ws, k)).filter((d) => d < t && !h.log?.[d] && (!h.since || d >= h.since));
   const pts = Array.from({ length: 12 }, (_, w) => hbStrength(h, addDays(ws, -7 * (11 - w)), t)), W = 300, Hh = 92, pad = 6, y = (v) => pad + (1 - v) * (Hh - 2 * pad);
@@ -1191,9 +1215,10 @@ function HbSheet({ h, habits = [], ws, t, month, close, toggle, upd, onEdit, onD
   return (
     <>
       <ScrimClose close={close} />
-      <div className="sheet wide hb2-sheet" role="dialog" aria-label={`${h.name} ayrıntısı`} style={{ "--c": h.color }} onKeyDown={(e) => e.key === "Escape" && close()}>
+      <div ref={swRef} className="sheet wide hb2-sheet hb2-bs" role="dialog" aria-label={`${h.name} ayrıntısı`} style={{ "--c": h.color }} onKeyDown={(e) => e.key === "Escape" && close()}>
+        <div className="hb2-grab" {...swH}><span /></div>
         <div className="sheet-b ts">
-          <div className="ts-head hb2-th"><span className="ic"><IconGlyph k={hbIcon(h)} size={22} /></span><span className="tx"><b>{h.name}</b><small>{hbLevel(p)} · bu hafta {hbWN(h, ws, t)}/7</small></span><button className="hb2-edt" onClick={onEdit}>Düzenle</button></div>
+          <div className="ts-head hb2-th" {...swH}><span className="ic"><IconGlyph k={hbIcon(h)} size={22} /></span><span className="tx"><b>{h.name}</b><small>{hbLevel(p)} · bu hafta {hbWN(h, ws, t)}/7</small></span><button className="hb2-edt" onClick={onEdit}>Düzenle</button></div>
           <div className="ts-lbl hb2-l"><span>Bu hafta</span><span>dokun: düzelt</span></div>
           <section className="ts-g pad">
             <div className="hb2-days">{GUN.map((g, k) => { const d = addDays(ws, k), v = h.log?.[d], fut = d > t; return (
@@ -1226,17 +1251,22 @@ function HbEditor({ h, habits, close, save }) {
   const used = habits.map((x) => x.color);
   const [f, setF] = useState(() => ({ name: h?.name || "", color: h?.color || HB_COLORS.find((c) => !used.includes(c)) || HB_COLORS[0], icon: h ? hbIcon(h) : null }));
   const [ip, setIp] = useState(false);
+  const [ask, setAsk] = useState(false); // kaydedilmemiş değişiklikle kapatılırken sor
   const ok = f.name.trim().length > 0;
+  const dirty = h ? (f.name !== h.name || f.color !== h.color || (f.icon || null) !== (hbIcon(h) || null)) : f.name.trim().length > 0;
+  const tryClose = () => (dirty ? setAsk(true) : close());
+  const [swRef, swH] = useSwipeClose(() => (dirty ? (setAsk(true), swRef.current && (swRef.current.style.transform = "")) : close()));
   const icon = f.icon || iconGuess(f.name) || "yildiz";
   const ph = { name: f.name || "Yeni alışkanlık", color: f.color, icon, log: h?.log || {} };
   const t = today(), ws = weekStart(t);
   return (
     <>
-      <ScrimClose close={close} z={61} />
-      <div className="sheet wide hb2-ed" style={{ zIndex: 62, "--c": f.color }} role="dialog" aria-label={h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
+      <ScrimClose close={tryClose} z={61} />
+      <div ref={swRef} className="sheet wide hb2-ed hb2-bs" style={{ zIndex: 62, "--c": f.color }} role="dialog" aria-label={h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"} onKeyDown={(e) => { if (e.key === "Escape") tryClose(); }}>
+        <div className="hb2-grab" {...swH}><span /></div>
         <div className="sheet-b ts">
-          <div className="ts-head"><b>{h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"}</b><small>{h ? "Değişiklikler kaydedince uygulanır" : "Halkası haftanın 7 gününde dolar"}</small></div>
-          <div className="hb2-prev"><div className="hb2-card mini" style={{ "--c": f.color }}><span className="hb2-hh"><span className="ic"><IconGlyph k={icon} size={18} /></span>{ph.name}</span><HbRing h={ph} n={hbWN(ph, ws, t)} size={92} /><HbDots h={ph} ws={ws} t={t} /></div><HbMedal t="b" h={ph} size={44} /></div>
+          <div className="ts-head" {...swH}><b>{h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"}</b><small>{h ? "Değişiklikler kaydedince uygulanır" : "Halkası haftanın 7 gününde dolar"}</small></div>
+          <div className="hb2-prev2" style={{ "--c": f.color }} aria-hidden="true"><HbRing h={ph} n={hbWN(ph, ws, t)} size={60} /><span className="tx"><b><IconGlyph k={icon} size={16} />{ph.name}</b><small>{hbLevel(hbStrength(ph, ws, t))}{h ? ` · ${hbMedals(ph, ws, t).b} bronz` : " · bu hafta başlar"}</small></span></div>
           <div className="ts-lbl">Ad</div>
           <section className="ts-g"><input className="hb2-name" autoFocus maxLength={28} value={f.name} placeholder="Örn. Erken kalk" aria-label="Ad" onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && ok && save({ name: f.name.trim(), color: f.color, icon })} /></section>
           <div className="ts-lbl">Renk</div>
@@ -1248,7 +1278,8 @@ function HbEditor({ h, habits, close, save }) {
           </section>
           <p className="hb2-note">Her alışkanlık haftanın 7 gününde takip edilir.{!h && habits.length >= 8 ? " 8'den fazla alışkanlık ekranı kalabalıklaştırır." : ""}</p>
         </div>
-        <div className="sheet-f"><button className="btn" onClick={close}>Vazgeç</button><button className="btn pri" disabled={!ok} onClick={() => ok && save({ name: f.name.trim(), color: f.color, icon })}>{h ? "Kaydet" : "Ekle"}</button></div>
+        {ask ? <div className="sheet-f hb2-ask"><span>Değişiklikler kaydedilmedi.</span><button className="btn" onClick={() => setAsk(false)}>Düzenlemeye dön</button><button className="btn danger" onClick={close}>Sil</button></div> :
+        <div className="sheet-f"><button className="btn" onClick={close}>Vazgeç</button><button className="btn pri" disabled={!ok} onClick={() => ok && save({ name: f.name.trim(), color: f.color, icon })}>{h ? "Kaydet" : "Ekle"}</button></div>}
       </div>
     </>
   );
