@@ -163,6 +163,7 @@ function App() {
   const sysDark = useSystemDark();
   const clock = useClock();
   const dark = prefs.theme === "auto" ? sysDark : prefs.theme === "dark";
+  useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; }, [dark]); // Liquid Glass bileşenleri temayı buradan okur
   const nRef = useRef();
   const st = useRef({});
   st.current = { tasks, prefs };
@@ -485,7 +486,7 @@ function App() {
             </div>
           </div>
           <Scroller key={view === "takvim" ? "takvim" : route} dir={hist.dir} onRefresh={refresh}><Suspense fallback={<div className="lz-wait" aria-busy="true" />}>{page}</Suspense></Scroller>
-          <TabBar view={view} go={go} badge={tasks.filter((x) => x.date === today() && !x.done).length} />
+          <TabBar view={view} go={go} lg={prefs.navStyle !== "classic"} badge={tasks.filter((x) => x.date === today() && !x.done).length} />
           {sheet && <TaskSheet init={sheet} lists={lists} close={() => setSheet(null)} onSave={saveSheet} onDelete={(id) => { act.remove(tasks.filter((x) => x.id === id)); setSheet(null); }} />}
         </main></DrawerCtx.Provider>
       </div>
