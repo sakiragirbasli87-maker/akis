@@ -340,7 +340,7 @@ function App() {
   });
 
   /* ── data tools ── */
-  const clearSample = () => { const prev = tasks; setTasks((ts) => ts.filter((x) => !x.seed)); setSample({}); pushUndo("örnek verileri temizleme", prev); notify("Örnek veriler temizlendi", { label: "Geri Al", run: () => { setTasks(prev); setSample(sampleHistory()); } }); };
+  const clearSample = () => { const prev = tasks, prevH = habits; setTasks((ts) => ts.filter((x) => !x.seed)); setHabits((hs) => clearSeedHabits(hs)); setSample({}); pushUndo("örnek verileri temizleme", prev); notify("Örnek veriler temizlendi", { label: "Geri Al", run: () => { setTasks(prev); setHabits(prevH); setSample(sampleHistory()); } }); };
   /* ── arşiv: belli bir tarihten önce tamamlanan görevleri sıkıştırıp kenara kaldır ── */
   const archiveApi = {
     list: archive,

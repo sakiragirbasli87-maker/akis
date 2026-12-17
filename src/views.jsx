@@ -1413,7 +1413,7 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
       <ArchiveBox archive={archive} />
       <h2 className="rise" style={dly(0.16)}>Veriler</h2>
       <div className="box form rise" style={dly(0.18)}>
-        <div className="fr"><div className="l">Örnek verileri temizle<small>Başlangıçtaki örnek görevleri ve geçmişi kaldırır, seninkiler kalır</small></div><button className="btn" onClick={clearSample}>Temizle</button></div>
+        <div className="fr"><div className="l">Örnek verileri temizle<small>Örnek görevleri ve geçmişi kaldırır; örnek alışkanlıkların işaretlerini ve madalyalarını sıfırlar. Seninkiler kalır.</small></div><button className="btn" onClick={clearSample}>Temizle</button></div>
         <div className="fr"><div className="l">Yedeği kopyala<small>Tüm verileri panoya JSON olarak kopyalar</small></div><button className="btn" onClick={exportData}><LuCopy size={11} />Kopyala</button></div>
         <div className="fr"><div className="l">Yedekten geri yükle<small>Kopyaladığın yedeği yapıştır</small></div><button className="btn" onClick={() => setImp("")}><LuUpload size={11} />Yükle</button></div>
         {imp != null && <div className="fr imp"><textarea autoFocus value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Yedek JSON'unu buraya yapıştır" /><div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={() => setImp(null)}>Vazgeç</button><button className="btn pri" disabled={!imp.trim()} onClick={() => { if (importData(imp)) setImp(null); }}>Geri Yükle</button></div></div>}

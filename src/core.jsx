@@ -124,12 +124,16 @@ function seedTasks() {
   ];
   return arr.map((x) => (x.done ? { ...x, doneAt: x.date ? pd(x.date).getTime() + (x.time ? (hm(x.time) + x.dur) * 6e4 : 12 * 36e5) : Date.now() } : x));
 }
+// örnek alışkanlıkların adları: "seed" işareti olmadan kaydedilmiş eski kayıtları da tanımak için
+const SEED_HABITS = ["8 bardak su", "Kitap oku", "Yürüyüş", "Meditasyon"];
+// Örnek verileri temizle: örnek alışkanlıkların işaretleri, pas hakları ve dolayısıyla madalyaları sıfırlanır
+const clearSeedHabits = (hs) => hs.map((h) => (h.seed || SEED_HABITS.includes(h.name)) ? { ...h, log: {}, pas: {}, since: today(), seed: undefined } : h);
 function seedHabits() {
   const t = today();
   const mk = (name, color, rate, k) => {
     const log = {};
     for (let i = 1; i < 120; i++) if (hash(i, k, 3) < rate) log[addDays(t, -i)] = true;
-    return { id: uid() + k, name, color, log };
+    return { id: uid() + k, name, color, log, seed: true };
   };
   return [mk("8 bardak su", "#64D2FF", 0.8, 1), mk("Kitap oku", "#BF5AF2", 0.65, 2), mk("Yürüyüş", "#30D158", 0.55, 3), mk("Meditasyon", "#FF9F0A", 0.4, 4)];
 }
