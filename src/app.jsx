@@ -124,7 +124,7 @@ function sampleHistory() {
 /* Bugün dışındaki sayfalar ayrı parçada: ilk açılışta yüklenmez */
 let lazyP = null;
 const lazyPages = () => (lazyP ??= import("./lazy.jsx").catch((e) => { lazyP = null; throw e; }));
-const LZ = Object.fromEntries(["CalendarPage", "TasksPage", "HabitsPage", "HabitsRing", "ProductivityPage", "NotesPage", "Tips", "Settings"]
+const LZ = Object.fromEntries(["CalendarPage", "TasksPage", "HabitsRing", "ProductivityPage", "NotesPage", "Tips", "Settings"]
   .map((n) => [n, React.lazy(() => lazyPages().then((m) => ({ default: m[n] })))]));
 
 function App() {
@@ -160,9 +160,8 @@ function App() {
   const [note, setNote] = useState(null);
   const [settled, setSettled] = useState(false);
   const undo = useRef([]);
-  const sysDark = useSystemDark();
   const clock = useClock();
-  const dark = prefs.theme === "auto" ? sysDark : prefs.theme === "dark";
+  const dark = true; // görünüm her zaman koyu (açık/otomatik seçeneği kaldırıldı)
   const nRef = useRef();
   const st = useRef({});
   st.current = { tasks, prefs };
@@ -391,7 +390,7 @@ function App() {
   const resetAll = () => { const prev = { tasks, lists, habits, notes, archive }; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); setArchive(prev.archive); } }); };
   const refresh = () => { setFocus(today()); notify("Güncellendi", null, "ok"); };
 
-  useEffect(() => { try { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? ((prefs.mainTone || "black") === "black" ? "#000000" : "#2a282f") : "#ffffff"); document.documentElement.style.background = document.body.style.background = dark ? "#000" : "#fff"; } catch {} }, [dark, prefs.mainTone]);
+  useEffect(() => { try { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#000000" : "#ffffff"); document.documentElement.style.background = document.body.style.background = dark ? "#000" : "#fff"; } catch {} }, [dark]);
   useEffect(() => {
     const onK = (e) => {
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
@@ -424,10 +423,7 @@ function App() {
     { label: "Dosya", items: [{ label: "Yeni Plan", k: "⌘N", run: () => act.create() }, { label: "Bugüne Plan Ekle", run: () => act.create({ date: today() }) }, { sep: true }, { label: "Yedeği Kopyala", run: exportData }] },
     { label: "Düzen", items: [{ label: "Geri Al", k: "⌘Z", disabled: !undo.current.length, run: restore }, { sep: true }, { label: "Ara…", k: "⌘K", run: () => setSpot(true) }] },
     { label: "Görünüm", items: [{ label: "Hafta", check: view === "takvim" && calMode === "hafta", run: () => { setCalMode("hafta"); go("takvim"); } }, { label: "Ay", check: view === "takvim" && calMode === "ay", run: () => { setCalMode("ay"); go("takvim"); } }, { sep: true },
-      { label: side ? "Kenar Çubuğunu Gizle" : "Kenar Çubuğunu Göster", run: () => setSide((s) => !s) }, { sep: true },
-      { label: "Açık Görünüm", check: !dark, run: () => setPrefs({ ...prefs, theme: "light" }) }, { label: "Koyu Görünüm", check: dark, run: () => setPrefs({ ...prefs, theme: "dark" }) }, { sep: true },
-      { label: "Kenar Çubuğu: Renkli", check: (prefs.sideTone || "tint") === "tint", run: () => setPrefs({ ...prefs, sideTone: "tint" }) }, { label: "Kenar Çubuğu: Siyah", check: prefs.sideTone === "black", run: () => setPrefs({ ...prefs, sideTone: "black" }) }, { sep: true },
-      { label: "Ana Alan: Siyah", check: (prefs.mainTone || "black") === "black", run: () => setPrefs({ ...prefs, mainTone: "black" }) }, { label: "Ana Alan: Renkli", check: prefs.mainTone === "tint", run: () => setPrefs({ ...prefs, mainTone: "tint" }) }] },
+      { label: side ? "Kenar Çubuğunu Gizle" : "Kenar Çubuğunu Göster", run: () => setSide((s) => !s) }] },
     { label: "Git", items: [{ label: "Geri", k: "⌘[", disabled: hist.i === 0, run: back }, { label: "İleri", k: "⌘]", disabled: hist.i >= hist.list.length - 1, run: fwd }, { sep: true },
       ...ORDER.slice(0, 6).map((k, i) => ({ label: VIEWS[k].label, k: `⌘${i + 1}`, check: view === k, run: () => go(k) }))] },
     { label: "Pencere", items: [{ label: "Küçült", k: "⌘M", run: () => setMin(true) }, { label: zoom ? "Önceki Boyuta Dön" : "Büyüt", run: () => setZoom((z) => !z) }] },
@@ -440,7 +436,7 @@ function App() {
     bugun: <TodayPage tasks={tasks} lists={lists} act={act} go={go} counts={counts} openDay={openDay} prefs={prefs} habits={habits} notes={notes} />,
     takvim: <LZ.CalendarPage tasks={tasks} lists={lists} act={act} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
     gorevler: <LZ.TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
-    aliskanliklar: prefs.habitView === "classic" ? <LZ.HabitsPage habits={habits} setHabits={setHabits} notify={notify} /> : <LZ.HabitsRing habits={habits} setHabits={setHabits} notify={notify} />,
+    aliskanliklar: <LZ.HabitsRing habits={habits} setHabits={setHabits} notify={notify} />,
     verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} habits={habits} notes={notes} />,
     notlar: <LZ.NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} act={act} />,
     ipuclari: <LZ.Tips />,
@@ -451,7 +447,7 @@ function App() {
   const subtitle = view === "bugun" ? `${pd(today()).getDate()} ${AY_L[pd(today()).getMonth()]} ${GUN_L[dow(today())]}` : view === "takvim" ? (calMode === "ay" ? "Ay görünümü" : "Hafta görünümü") : "Akış";
 
   return (
-    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-${prefs.sideTone || "tint"} main-${prefs.mainTone || "black"} glass-${prefs.glass || "cam"}`} style={{ "--acc": prefs.accent }}>
+    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-${prefs.glass || "cam"}`} style={{ "--acc": "#0A84FF" }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
         <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habits} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} />

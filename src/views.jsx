@@ -999,63 +999,6 @@ function TasksPage({ tasks, lists, act, listId }) {
 }
 
 /* ═════════ ALIŞKANLIKLAR ═════════ */
-function HabitsPage({ habits, setHabits, notify }) {
-  const t = today(), ws = weekStart(t);
-  const [adding, setAdding] = useState(false);
-  const [burst, setBurst] = useState(null);
-  const toggle = (h, d) => {
-    const on = !h.log[d];
-    setHabits((hs) => hs.map((x) => (x.id === h.id ? { ...x, log: { ...x.log, [d]: on || undefined } } : x)));
-    if (on) { setBurst(h.id + d); navigator.vibrate?.(10); setTimeout(() => setBurst(null), 700); }
-  };
-  const streak = (h) => { let s = 0; for (let i = h.log[t] ? 0 : 1; i < 999; i++) { if (h.log[addDays(t, -i)]) s++; else break; } return s; };
-  const doneToday = habits.filter((h) => h.log[t]).length;
-  const [ipFor, setIpFor] = useState(null);
-  const setHIcon = (id, k) => { setHabits((hs) => hs.map((x) => (x.id === id ? { ...x, icon: k || undefined, icAuto: undefined } : x))); setIpFor(null); };
-  return (
-    <>
-      <h1 className="rise"><PageMenu />Alışkanlıklar</h1>
-      <p className="sub-h rise" style={dly(0.05)}>Bugün <b style={{ color: "var(--tx)" }}><Num v={doneToday} /> / {habits.length}</b> tamamlandı</p>
-      <div className="habits">
-        {habits.map((h, i) => {
-          const s = streak(h);
-          return (
-            <div key={h.id} className="box habit rise" style={{ ...dly(0.1 + i * 0.05), "--hc": h.color }}>
-              <div className="hb-h">
-                <button className={`hb-ic ${ipFor === h.id ? "open" : ""}`} onClick={() => setIpFor(ipFor === h.id ? null : h.id)} aria-label={`${h.name}: ikon seç`} title="İkon seç">
-                  {hasIcon(h.icon || iconGuess(h.name)) ? <IconTile k={h.icon || iconGuess(h.name)} size={32} /> : <div className="appi" style={{ background: h.color }}><LuFlame size={16} strokeWidth={2.2} /></div>}
-                </button>
-                <div style={{ flex: 1, minWidth: 0 }}><b>{h.name}</b><small><LuFlame size={10} /> <Num v={s} /> gün seri</small></div>
-                <button className={`hb-today ${h.log[t] ? "on" : ""}`} onClick={() => toggle(h, t)} aria-pressed={!!h.log[t]} aria-label={`${h.name}: bugün yapıldı`}>
-                  {burst === h.id + t && <span className="burst" />}<LuCheck size={18} strokeWidth={3} />
-                </button>
-              </div>
-              {ipFor === h.id && <div className="hb-ip"><IconPicker value={h.icon} hint={h.name} onPick={(k) => setHIcon(h.id, k)} /></div>}
-              <div className="hb-week">
-                {Array.from({ length: 7 }, (_, k) => { const d = addDays(ws, k), fut = d > t; return (
-                  <button key={d} disabled={fut} className={`hb-d ${h.log[d] ? "on" : ""} ${d === t ? "is-today" : ""}`} onClick={() => toggle(h, d)}>
-                    <span>{GUN[k][0]}</span><i>{burst === h.id + d && <span className="burst" />}{h.log[d] && <LuCheck size={10} strokeWidth={3.5} />}</i>
-                  </button>); })}
-              </div>
-              <div className="hb-mini">{Array.from({ length: 84 }, (_, k) => { const d = addDays(ws, k - 77); return <i key={k} className={d > t ? "fut" : h.log[d] ? "on" : ""} title={dayLabel(d, true)} />; })}</div>
-              <button className="hb-x" onClick={() => { setHabits((hs) => hs.filter((x) => x.id !== h.id)); notify(`“${h.name}” kaldırıldı`); }} aria-label="Kaldır"><LuX size={12} /></button>
-            </div>
-          );
-        })}
-        {adding ? (
-          <div className="box habit add-h rise">
-            <input autoFocus placeholder="Alışkanlık adı, örn. “Erken kalk”" onKeyDown={(e) => {
-              if (e.key === "Enter" && e.target.value.trim()) { setHabits((hs) => [...hs, { id: uid(), name: e.target.value.trim(), color: LIST_COLORS[hs.length % LIST_COLORS.length], log: {} }]); setAdding(false); }
-              if (e.key === "Escape") setAdding(false);
-            }} onBlur={() => setAdding(false)} />
-          </div>
-        ) : <button className="box habit add-h rise" style={dly(0.1 + habits.length * 0.05)} onClick={() => setAdding(true)}><LuPlus size={18} />Yeni Alışkanlık</button>}
-      </div>
-    </>
-  );
-}
-
-
 /* ═════════ ALIŞKANLIKLAR · YENİ GÖRÜNÜM: halka ve madalyalar ═════════ */
 const HB_TIERS = [["b", "Bronz", "haftalık", "#E0A276", "#9C5B32"], ["s", "Gümüş", "aylık", "#E9ECF1", "#8E96A3"], ["g", "Altın", "3 aylık", "#F3D27A", "#B5821F"], ["p", "Platin", "yıllık", "#F4F8FB", "#9AB3C4"]];
 const HB_COLORS = ["#40C8E0", "#0A84FF", "#5E5CE6", "#BF5AF2", "#FF375F", "#FF453A", "#FF9F0A", "#FFD60A", "#34C759", "#00C7BE", "#AC8E68", "#8E8E93"];
@@ -1424,13 +1367,8 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
       </div>
       <h2 className="rise" style={dly(0.08)}>Görünüm</h2>
       <div className="box form rise" style={dly(0.1)}>
-        <div className="fr"><div className="l">Görünüm</div><div className="seg">{[["auto", "Otomatik"], ["light", "Açık"], ["dark", "Koyu"]].map(([k, l]) => <button key={k} className={prefs.theme === k ? "on" : ""} onClick={() => set("theme", k)}>{l}</button>)}</div></div>
-        <div className="fr"><div className="l">Vurgu rengi<small>{ACCENTS.find((a) => a[1] === prefs.accent)?.[0]}</small></div><div className="accs">{ACCENTS.map(([n, c]) => <button key={c} className={`acc ${prefs.accent === c ? "on" : ""}`} style={{ background: c }} aria-label={n} title={n} onClick={() => set("accent", c)} />)}</div></div>
-        <div className="fr"><div className="l">Kenar çubuğu rengi<small>Soldaki menü</small></div><div className="seg">{[["tint", "Renkli"], ["black", "Siyah"]].map(([k, l]) => <button key={k} className={(prefs.sideTone || "tint") === k ? "on" : ""} onClick={() => set("sideTone", k)}>{l}</button>)}</div></div>
-        <div className="fr"><div className="l">Ana alan rengi<small>Sağdaki içerik alanı</small></div><div className="seg">{[["black", "Siyah"], ["tint", "Renkli"]].map(([k, l]) => <button key={k} className={(prefs.mainTone || "black") === k ? "on" : ""} onClick={() => set("mainTone", k)}>{l}</button>)}</div></div>
         <div className="fr only-narrow"><div className="l">Alt menü saydamlığı<small>Telefondaki alt sekme çubuğunun cam görünümü</small></div><div className="seg">{[["cam", "Cam"], ["yari", "Yarı"], ["opak", "Opak"]].map(([k, l]) => <button key={k} className={(prefs.glass || "cam") === k ? "on" : ""} onClick={() => set("glass", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Açılış animasyonu<small>Pencere açılırken bloklar sırayla gelir</small></div><button className={`sw ${prefs.motion ? "on" : ""}`} aria-label="Açılış animasyonu" aria-pressed={prefs.motion} onClick={() => set("motion", !prefs.motion)} /></div>
-        <div className="fr"><div className="l">Alışkanlık görünümü<small>Yeni: halka, madalyalar ve pas hakkı · Klasik: eski kartlar. Kayıtların ikisinde de aynı.</small></div><div className="seg">{[["new", "Yeni"], ["classic", "Klasik"]].map(([k, l]) => <button key={k} className={(prefs.habitView || "new") === k ? "on" : ""} onClick={() => set("habitView", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">“Plan Ekle” kartı<small>Bugün sayfasında yaklaşan plan kalmayınca “Sırada bir şey yok · Plan Ekle” kartını göster</small></div><button className={`sw ${prefs.planCard ? "on" : ""}`} aria-label="Plan Ekle kartı" aria-pressed={!!prefs.planCard} onClick={() => set("planCard", !prefs.planCard)} /></div>
       </div>
       <h2 className="rise" style={dly(0.12)}>Hatırlatmalar</h2>
