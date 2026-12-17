@@ -523,3 +523,121 @@ function SyncLine({ status }) {
   if (status.k === "ok") return <span className="syncl"><i className="sd ok" />Eşitlendi · {status.m}</span>;
   return <span className="syncl">Bağlanıyor…</span>;
 }
+
+/* ═════════ GOOGLE TAKVİM (salt okuma) ═════════
+   Ayrı, bellekte duran ikinci bir Firebase oturumu yalnızca takvim izni almak için açılır;
+   Akış hesabına (giriş/çıkış, eşitleme) dokunmaz. Erişim anahtarı ~1 saat geçerlidir,
+   süresi dolunca son çekilen etkinlikler gösterilmeye devam eder ve "Yenile" istenir. */
+const GCAL_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
+const GCAL_API = "https://www.googleapis.com/calendar/v3";
+let gcalAuthP = null;
+function gcalAuth() {
+  return (gcalAuthP ??= (async () => {
+    const [{ initializeApp, getApps }, auth] = await Promise.all([fbImport(FB_SDK + "firebase-app.js"), fbImport(FB_SDK + "firebase-auth.js")]);
+    const app = getApps().find((x) => x.name === "gcal") || initializeApp(FIREBASE, "gcal");
+    const a = auth.initializeAuth(app, { persistence: auth.inMemoryPersistence, popupRedirectResolver: auth.browserPopupRedirectResolver });
+    return { auth, a };
+  })().catch((e) => { gcalAuthP = null; throw e; }));
+}
+const gcalStore = {
+  get: () => { try { return JSON.parse(localStorage.getItem("akis:gcal") || "null"); } catch { return null; } },
+  set: (v) => { try { v ? localStorage.setItem("akis:gcal", JSON.stringify(v)) : localStorage.removeItem("akis:gcal"); } catch {} },
+  tok: () => { try { const t = JSON.parse(localStorage.getItem("akis:gcalTok") || "null"); return t && t.exp > Date.now() ? t : null; } catch { return null; } },
+  setTok: (t) => { try { t ? localStorage.setItem("akis:gcalTok", JSON.stringify(t)) : localStorage.removeItem("akis:gcalTok"); } catch {} },
+};
+const gErr = (m, code) => Object.assign(new Error(m), { code });
+async function gGet(path, tok) {
+  const r = await fetch(GCAL_API + path, { headers: { authorization: "Bearer " + tok } });
+  if (r.status === 401) throw gErr("Google oturumunun süresi doldu.", "expired");
+  if (r.status === 403) { let m = ""; try { m = (await r.json()).error?.message || ""; } catch {} throw gErr(/not been used|disabled/i.test(m) ? "Google Calendar API bu projede açık değil." : "Google takvime erişim izni verilmedi.", /not been used|disabled/i.test(m) ? "api-off" : "denied"); }
+  if (!r.ok) throw gErr("Google Takvim'e ulaşılamadı.", "http");
+  return r.json();
+}
+const ymdLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// Google etkinliği → Akış'ın görev biçimi (gcal: true, salt okunur). Çok günlük etkinlikler her güne ayrı yazılır (en çok 14 gün).
+function gcalMap(ev, ci) {
+  if (ev.status === "cancelled") return [];
+  const base = { gcal: true, title: ev.summary || "(Başlıksız etkinlik)", list: "gcal:" + ci, link: ev.htmlLink || "", done: false, prio: 0, repeat: "none" };
+  const out = [];
+  if (ev.start?.date) {
+    let d = ev.start.date; const end = ev.end?.date || addDays(d, 1);
+    for (let i = 0; d < end && i < 14; i++, d = addDays(d, 1)) out.push({ ...base, id: `g:${ci}:${ev.id}:${d}`, date: d, time: null, dur: 0, allDay: true });
+    return out;
+  }
+  const s = new Date(ev.start?.dateTime), e = new Date(ev.end?.dateTime || s.getTime() + 30 * 6e4);
+  if (isNaN(s)) return [];
+  let cur = new Date(s);
+  for (let i = 0; cur < e && i < 14; i++) {
+    const day = ymdLocal(cur), dayEnd = new Date(cur); dayEnd.setHours(24, 0, 0, 0);
+    const stop = e < dayEnd ? e : dayEnd, first = i === 0;
+    const time = first ? `${String(cur.getHours()).padStart(2, "0")}:${String(cur.getMinutes()).padStart(2, "0")}` : "00:00";
+    out.push({ ...base, id: `g:${ci}:${ev.id}:${day}`, date: day, time, dur: Math.max(5, Math.round((stop - cur) / 6e4)) });
+    cur = dayEnd;
+  }
+  return out;
+}
+async function gcalFetch(tok) {
+  const list = await gGet("/users/me/calendarList?minAccessRole=reader&fields=items(id,summary,summaryOverride,backgroundColor,selected,primary)", tok);
+  const cals = (list.items || []).filter((c) => c.selected || c.primary).slice(0, 12).map((c, i) => ({ i, id: c.id, name: c.summaryOverride || c.summary || "Takvim", color: c.backgroundColor || "#4285F4", primary: !!c.primary }));
+  const t = today(), tMin = new Date(pd(addDays(t, -35))).toISOString(), tMax = new Date(pd(addDays(t, 120))).toISOString();
+  const events = [];
+  for (const c of cals) {
+    let page = "";
+    for (let n = 0; n < 4; n++) {
+      const j = await gGet(`/calendars/${encodeURIComponent(c.id)}/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=${encodeURIComponent(tMin)}&timeMax=${encodeURIComponent(tMax)}&fields=nextPageToken,items(id,status,summary,start,end,htmlLink)${page ? "&pageToken=" + encodeURIComponent(page) : ""}`, tok);
+      for (const ev of j.items || []) events.push(...gcalMap(ev, c.i));
+      if (!(page = j.nextPageToken)) break;
+    }
+  }
+  return { cals: cals.map(({ id, ...c }) => c), events, at: Date.now() };
+}
+function useGcal(notify) {
+  const [d, setD] = useState(() => gcalStore.get()); // { email, cals, events, at }
+  const [st, setSt] = useState(() => (gcalStore.get() ? (gcalStore.tok() ? "ok" : "expired") : "off")); // off | loading | ok | expired | error
+  const [err, setErr] = useState("");
+  const busy = useRef(false);
+  const pull = useCallback(async (tok, quiet) => {
+    if (busy.current) return; busy.current = true; if (!quiet) setSt("loading");
+    try {
+      const r = await gcalFetch(tok.t); const nd = { email: tok.email, ...r };
+      gcalStore.set(nd); setD(nd); setSt("ok"); setErr(""); return nd;
+    } catch (e) {
+      if (e.code === "expired") { gcalStore.setTok(null); setSt("expired"); }
+      else { setSt("error"); setErr(e.message || "Google Takvim'e ulaşılamadı."); }
+      if (!quiet) throw e;
+    } finally { busy.current = false; }
+  }, []);
+  // açılışta, sekmeye dönünce ve 15 dakikada bir: anahtar geçerliyse sessizce yenile
+  useEffect(() => {
+    const go = () => { const tok = gcalStore.tok(); if (tok && document.visibilityState === "visible") pull(tok, true); else if (!tok && gcalStore.get()) setSt("expired"); };
+    go(); const iv = setInterval(go, 15 * 60 * 1000); document.addEventListener("visibilitychange", go);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", go); };
+  }, [pull]);
+  const connect = async () => {
+    setErr("");
+    try {
+      const { auth, a } = await gcalAuth();
+      const p = new auth.GoogleAuthProvider(); p.addScope(GCAL_SCOPE);
+      if (d?.email) p.setCustomParameters({ login_hint: d.email });
+      const res = await auth.signInWithPopup(a, p);
+      const cred = auth.GoogleAuthProvider.credentialFromResult(res);
+      if (!cred?.accessToken) throw gErr("Google takvim izni alınamadı.", "denied");
+      const tok = { t: cred.accessToken, exp: Date.now() + 55 * 60 * 1000, email: res.user.email || "" };
+      gcalStore.setTok(tok); auth.signOut(a).catch(() => {});
+      const nd = await pull(tok);
+      notify?.(`${nd.events.length} etkinlik · ${nd.cals.length} takvim`, null, "ok", "Google Takvim bağlandı");
+    } catch (e) {
+      const m = FB_MSG[e.code] || e.message || "Google Takvim bağlanamadı.";
+      if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") { setSt(d ? "expired" : "error"); setErr(m); notify?.(m, null, "err", "Google Takvim"); }
+      else setSt(d ? (gcalStore.tok() ? "ok" : "expired") : "off");
+    }
+  };
+  const refresh = () => { const tok = gcalStore.tok(); return tok ? pull(tok).catch(() => {}) : connect(); };
+  const disconnect = () => {
+    const tok = gcalStore.tok();
+    if (tok) fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(tok.t), { method: "POST" }).catch(() => {});
+    gcalStore.set(null); gcalStore.setTok(null); setD(null); setSt("off"); setErr("");
+    notify?.("Google Takvim bağlantısı kaldırıldı; etkinlikler bu cihazdan silindi", null, "ok");
+  };
+  return { st, err, email: d?.email || "", cals: d?.cals || [], events: d?.events || [], at: d?.at || 0, connect, refresh, disconnect };
+}

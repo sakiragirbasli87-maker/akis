@@ -145,6 +145,7 @@ const LIST_COLORS = ["#0A84FF", "#FF9F0A", "#30D158", "#BF5AF2", "#FF375F", "#64
 function status(t, nowD = today(), nm = nowMin()) {
   if (t.done) return "d";
   if (!t.date) return "u";
+  if (t.gcal) { if (t.date === nowD && t.time) { const s = hm(t.time); if (nm >= s && nm < s + (t.dur || 30)) return "r"; } return "u"; } // Google etkinlikleri hiç "gecikmez"
   if (t.date < nowD) return "m";
   if (t.date > nowD) return "u";
   if (t.time) { const s = hm(t.time), e = s + (t.dur || 30); if (nm >= e) return "m"; if (nm >= s) return "r"; }
@@ -366,7 +367,7 @@ const iconSuggest = (title, n = 8) => {
   return out.slice(0, n);
 };
 const iconGuess = (title) => { const s = " " + String(title || "").toLocaleLowerCase("tr") + " "; for (const [k, re] of ICON_KW) if (ICONS[k] && re.test(s)) return k; return null; };
-const taskIcon = (x) => (isEmo(x.icon) ? { emo: x.icon } : null) || ICONS[x.icon] || ICONS[iconGuess(x.title)] || ICONS.randevu || null;
+const taskIcon = (x) => (x.gcal ? ICONS[iconGuess(x.title)] || ICONS.takvim : null) || (isEmo(x.icon) ? { emo: x.icon } : null) || ICONS[x.icon] || ICONS[iconGuess(x.title)] || ICONS.randevu || null;
 const IconTile = ({ k, sm, size }) => {
   if (isEmo(k)) return <div className={`appi emo ${sm ? "sm" : ""}`} style={size ? { width: size, height: size, borderRadius: size * 0.26, fontSize: size * 0.62 } : null}>{k}</div>;
   const ic = ICONS[k]; if (!ic) return null; const { I, c } = ic;

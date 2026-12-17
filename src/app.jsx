@@ -257,6 +257,23 @@ function App() {
       notify(list.length > 1 ? `${list.length} görev silindi` : `“${list[0].title}” silindi`, { label: "Geri Al", run: restore });
     },
   };
+  /* ── Google Takvim: salt okunur etkinlikler yalnızca Takvim ve Bugün akışına eklenir (görevlere, eşitlemeye, istatistiğe girmez) ── */
+  const gcal = useGcal(notify);
+  const gLists = useMemo(() => gcal.cals.map((c) => ({ id: "gcal:" + c.i, name: c.name, color: c.color, gcal: true })), [gcal.cals]);
+  const tasksG = useMemo(() => (gcal.events.length ? tasks.concat(gcal.events) : tasks), [tasks, gcal.events]);
+  const listsG = useMemo(() => (gLists.length ? lists.concat(gLists) : lists), [lists, gLists]);
+  const isG = (id) => typeof id === "string" && id.startsWith("g:");
+  const openG = (id) => { const x = gcal.events.find((y) => y.id === id); if (x?.link) window.open(x.link, "_blank", "noopener"); else notify("Bu etkinlik Google Takvim'de düzenlenir", null, "app", "Google Takvim"); };
+  const roG = () => notify("Google Takvim etkinlikleri burada değiştirilemez; Google Takvim'de düzenle", null, "app", "Salt okunur");
+  const actG = {
+    ...act,
+    edit: (id) => (isG(id) ? openG(id) : act.edit(id)),
+    toggle: (id) => (isG(id) ? openG(id) : act.toggle(id)),
+    update: (id, ...r) => (isG(id) ? roG() : act.update(id, ...r)),
+    postpone: (id, ...r) => (isG(id) ? roG() : act.postpone(id, ...r)),
+    dup: (id, ...r) => (isG(id) ? roG() : act.dup(id, ...r)),
+    remove: (ids, ...r) => { const a = [].concat(ids); if (a.some(isG)) { roG(); const rest = a.filter((x) => !isG(x)); if (!rest.length) return; return act.remove(Array.isArray(ids) ? rest : rest[0], ...r); } return act.remove(ids, ...r); },
+  };
   const saveSheet = (f) => {
     if (f.id) {
       const prev = st.current.tasks;
@@ -433,14 +450,14 @@ function App() {
   const lights = <Lights onClose={() => setMin(true)} onMin={() => setMin(true)} onZoom={() => setZoom((z) => !z)} />;
   const openDay = (d) => { setFocus(d); setCalMode("hafta"); go("takvim"); };
   const page = {
-    bugun: <TodayPage tasks={tasks} lists={lists} act={act} go={go} counts={counts} openDay={openDay} prefs={prefs} habits={habits} notes={notes} />,
-    takvim: <LZ.CalendarPage tasks={tasks} lists={lists} act={act} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
+    bugun: <TodayPage tasks={tasks} lists={lists} act={act} gev={{ tasks: tasksG, lists: listsG, act: actG }} go={go} counts={counts} openDay={openDay} prefs={prefs} habits={habits} notes={notes} />,
+    takvim: <LZ.CalendarPage tasks={tasksG} lists={listsG} act={actG} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
     gorevler: <LZ.TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
     aliskanliklar: <LZ.HabitsRing habits={habits} setHabits={setHabits} notify={notify} />,
     verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} habits={habits} notes={notes} />,
     notlar: <LZ.NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} act={act} />,
     ipuclari: <LZ.Tips />,
-    ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} archive={archiveApi} cloudSize={cloudSize} />,
+    ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} gcal={gcal} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} archive={archiveApi} cloudSize={cloudSize} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;

@@ -27,3 +27,11 @@ match /akis/{uid} {
 ## Telefona kurulum
 - **iPhone (Safari):** Paylaş → Ana Ekrana Ekle
 - **Android (Chrome):** menü → Uygulamayı yükle / Ana ekrana ekle
+
+## Google Takvim (salt okuma) kurulumu
+Akış, Google Takvim etkinliklerini Takvim ve Bugün sayfalarında gösterebilir (Ayarlar → Bağlantılar → Google Takvim → Bağla). Google tarafında bir kez şunlar gerekir:
+1. console.cloud.google.com → proje **planlayici-e5f62** → **APIs & Services → Library** → "Google Calendar API" → **Enable**.
+2. **APIs & Services → OAuth consent screen** (Google Auth Platform → Data Access) → **Add or remove scopes** → `.../auth/calendar.readonly` ekle → Save.
+3. Uygulama "Testing" durumundaysa **Audience → Test users** bölümüne Google hesaplarını ekle (en çok 100 kişi). Herkese açmak için uygulamanın Google tarafından doğrulanması gerekir; doğrulanmadan önce kullanıcılar "Google bu uygulamayı doğrulamadı" uyarısı görür.
+
+Erişim anahtarı yaklaşık 1 saat geçerlidir; süre dolunca son çekilen etkinlikler görünmeye devam eder, "Yenile" ile yeniden alınır. Etkinlikler yalnızca cihazda tutulur, Firestore'a yazılmaz.

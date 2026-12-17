@@ -106,16 +106,17 @@ function TaskPop({ x, L, st, left, act, close }) {
       <div className="pop-h"><TaskIcon x={x} color={L[x.list]?.color || "#8E8E93"} sm /><b>{x.title}</b><span className="stl" style={{ color: ST_COLOR[st] }}>{ST_LABEL[st]}</span></div>
       <div className="pop-g">
         <span>Zaman</span><b>{x.date ? dayLabel(x.date, true) : "Tarihsiz"}{x.time ? ` · ${x.time}–${mhm(hm(x.time) + x.dur)}` : ""}</b>
-        <span>Liste</span><b>{L[x.list]?.name}</b>
+        <span>{x.gcal ? "Takvim" : "Liste"}</span><b>{x.gcal ? `Google · ${L[x.list]?.name || "Takvim"}` : L[x.list]?.name}</b>
         {x.repeat !== "none" && <><span>Tekrar</span><b>{REPEAT_L[x.repeat]}</b></>}
         {x.note && <><span>Not</span><b style={{ fontWeight: 400 }}>{x.note}</b></>}
       </div>
       {st === "r" && <div className="prog"><span style={{ width: `${Math.min(100, ((nowMin() - hm(x.time)) / x.dur) * 100)}%` }} /></div>}
+      {x.gcal ? <div className="pop-f"><button className="btn" onClick={close}>Kapat</button>{x.link && <button className="btn pri" onClick={() => { close(); act.edit(x.id); }}>Google'da aç</button>}</div> :
       <div className="pop-f">
         <button className="btn" onClick={() => { close(); act.edit(x.id); }}><LuPencil size={11} />Düzenle</button>
         {!x.done && <button className="btn" onClick={() => { close(); act.postpone([x]); }}>Yarına</button>}
         <button className="btn pri" onClick={() => { close(); act.toggle(x.id); }}>{x.done ? "Geri Al" : "Tamamla"}</button>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -671,7 +672,7 @@ function DaySummary({ tasks, habits, notes, lists, act, onClose }) {
     </div>
   );
 }
-function TodayPage({ tasks, lists, act, go, counts, openDay, prefs, habits, notes }) {
+function TodayPage({ tasks, lists, act, gev, go, counts, openDay, prefs, habits, notes }) {
   const t = today(), d = pd(t);
   const [sum, setSum] = useState(false);
   const hr = new Date().getHours(), lastWs = dow(t) === 0 && hr < 12 ? addDays(weekStart(t), -7) : weekStart(t);
@@ -687,8 +688,8 @@ function TodayPage({ tasks, lists, act, go, counts, openDay, prefs, habits, note
       {rep && <WeeklyReport tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} ws={lastWs} act={act} onClose={closeRep} />}
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
       <div className="row1">
-        <DayFlow tasks={tasks} lists={lists} act={act} go={go} />
-        <UpNext tasks={tasks} lists={lists} act={act} planCard={!!prefs?.planCard} />
+        <DayFlow tasks={gev?.tasks || tasks} lists={gev?.lists || lists} act={gev?.act || act} go={go} />
+        <UpNext tasks={gev?.tasks || tasks} lists={gev?.lists || lists} act={gev?.act || act} planCard={!!prefs?.planCard} />
       </div>
       <TaskTable tasks={tasks} lists={lists} act={act} />
     </>
@@ -813,6 +814,7 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
   const down = (e, x, mode) => {
     e.stopPropagation();
     if (e.button !== 0) return;
+    if (x.gcal) { if (!e.target.closest(".pop")) setPin(pin === x.id ? null : x.id); return; } // Google etkinliği: sürüklenmez, dokununca bilgi açılır
     const p = locate(e);
     setDrag({ id: x.id, mode, sx: e.clientX, sy: e.clientY, moved: false, base: { col: days.indexOf(x.date), min: hm(x.time), dur: x.dur }, grab: p.min - hm(x.time), col: days.indexOf(x.date), min: hm(x.time), dur: x.dur, pointerType: e.pointerType });
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
@@ -852,7 +854,7 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
         {days.map((d) => (
           <div key={d} className="ad" onDoubleClick={() => act.create({ date: d })}>
             {HOL[d] && <div className="hol" title={HOL[d]}>{HOL[d]}</div>}
-            {allDay(d).map((x) => <button key={x.id} className={`adt ${x.done ? "isdone" : ""} ${x.end ? `span ${d === x.date ? "s0" : ""} ${d === x.end ? "s1" : ""}` : ""} ${x.repeat === "yearly" ? "yearly" : ""}`} style={{ "--lc": L[x.list]?.color }} onClick={() => act.edit(x.id)}><Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} />{x.title}</button>)}
+            {allDay(d).map((x) => <button key={x.id} className={`adt ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${x.end ? `span ${d === x.date ? "s0" : ""} ${d === x.end ? "s1" : ""}` : ""} ${x.repeat === "yearly" ? "yearly" : ""}`} style={{ "--lc": L[x.list]?.color }} onClick={() => act.edit(x.id)}>{x.gcal ? <LuCalendarDays size={11} className="gci" /> : <Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} />}{x.title}</button>)}
           </div>
         ))}
       </div>
@@ -869,7 +871,7 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
               const st = status(x, t, nm);
               const lc = L[x.list]?.color || "#8E8E93";
               return (
-                <div key={x.id} className={`ev ${x.done ? "isdone" : ""} ${dg?.moved ? "dragging" : ""} ${st === "r" ? "now" : ""} ${x.seed ? "" : "fresh"}`}
+                <div key={x.id} className={`ev ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${dg?.moved ? "dragging" : ""} ${st === "r" ? "now" : ""} ${x.seed ? "" : "fresh"}`}
                   style={{ top: (min / 60) * HOUR_H + 1, height: Math.max(18, (du / 60) * HOUR_H - 2), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 5px)`, "--lc": lc }}
                   onPointerDown={(e) => down(e, x, "move")} onDoubleClick={() => act.edit(x.id)} onClick={(e) => e.stopPropagation()}>
                   <b>{x.icon && <IconGlyph k={x.icon} size={12} />}{x.title}</b>
@@ -913,7 +915,7 @@ function MonthGrid({ focus, tasks, lists, act, openDay, dir }) {
             <span className="mn">{dd.getDate()}</span>
             {HOL[d] && <span className="mhol">{HOL[d]}</span>}
             <span className="mitems">
-              {list.slice(0, 3).map((x) => <span key={x.id} className={`mi ${x.done ? "isdone" : ""} ${!x.time ? "allday" : ""}`} style={{ "--lc": L[x.list]?.color }}><i />{x.time && <em>{x.time}</em>}{x.icon && !x.time && <IconGlyph k={x.icon} size={10} />}{x.title}</span>)}
+              {list.slice(0, 3).map((x) => <span key={x.id} className={`mi ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${!x.time ? "allday" : ""}`} style={{ "--lc": L[x.list]?.color }}><i />{x.time && <em>{x.time}</em>}{x.icon && !x.time && <IconGlyph k={x.icon} size={10} />}{x.title}</span>)}
               {list.length > 3 && <span className="more">+{list.length - 3} daha</span>}
             </span>
             <span className="mdots">{list.slice(0, 5).map((x) => <i key={x.id} style={{ background: L[x.list]?.color, opacity: x.done ? 0.35 : 1 }} />)}</span>
@@ -999,7 +1001,7 @@ function TasksPage({ tasks, lists, act, listId }) {
 }
 
 /* ═════════ ALIŞKANLIKLAR ═════════ */
-/* ═════════ ALIŞKANLIKLAR · YENİ GÖRÜNÜM: halka ve madalyalar ═════════ */
+/* ═════════ ALIŞKANLIKLAR · YENİ GÖRÜNÜM: halka ve rozetler ═════════ */
 const HB_TIERS = [["b", "Bronz", "haftalık", "#E0A276", "#9C5B32"], ["s", "Gümüş", "aylık", "#E9ECF1", "#8E96A3"], ["g", "Altın", "3 aylık", "#F3D27A", "#B5821F"], ["p", "Platin", "yıllık", "#F4F8FB", "#9AB3C4"]];
 const HB_COLORS = ["#40C8E0", "#0A84FF", "#5E5CE6", "#BF5AF2", "#FF375F", "#FF453A", "#FF9F0A", "#FFD60A", "#34C759", "#00C7BE", "#AC8E68", "#8E8E93"];
 const HB_LV = [["Yeni", 0], ["Filizleniyor", 0.45], ["Güçleniyor", 0.68], ["Oturmuş", 0.86]];
@@ -1033,6 +1035,26 @@ function HbMedal({ t, h, lock, size = 48 }) {
     </svg>
   );
 }
+// Rozet kazanma anı: bronz/gümüş kısa ve sade; altın/platin ışınlar ve kıvılcımlarla, daha uzun
+function HbCelebrate({ tier, h, msg, close }) {
+  const big = tier === "g" || tier === "p", T = HB_TIERS.find((x) => x[0] === tier);
+  useEffect(() => { const id = setTimeout(close, big ? 4200 : 2400); const k = (e) => e.key === "Escape" && close(); addEventListener("keydown", k); return () => { clearTimeout(id); removeEventListener("keydown", k); }; }, []);
+  return (
+    <div className={`hbc hbc-${tier} ${big ? "big" : ""}`} role="alertdialog" aria-live="assertive" aria-label={`${T[1]} rozet kazandın: ${h.name}. ${msg}`} onClick={close} style={{ "--t1": T[3], "--t2": T[4] }}>
+      <div className="hbc-in">
+        <div className="hbc-md">
+          {big && <span className="hbc-rays" aria-hidden="true" />}
+          {big && <span className="hbc-sp" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--a": `${(i / 14) * 360}deg`, "--d": `${0.15 + (i % 4) * 0.06}s`, "--r": `${78 + (i % 3) * 18}px` }} />)}</span>}
+          <span className="hbc-coin"><HbMedal t={tier} h={h} size={big ? 148 : 120} /></span>
+        </div>
+        <small>{T[1]} rozet</small>
+        <b>{h.name}</b>
+        <p>{msg}</p>
+        <button className="btn pri" onClick={(e) => { e.stopPropagation(); close(); }}>{big ? "Harika" : "Tamam"}</button>
+      </div>
+    </div>
+  );
+}
 function HbRing({ h, n, part = 0, size = 108 }) {
   const c = size / 2, R = size / 2 - 7, sw = size * 0.095, C = 2 * Math.PI * R, f = Math.max(0, Math.min(1, (n + part) / 7));
   return (
@@ -1061,15 +1083,15 @@ function HabitsRing({ habits, setHabits, notify }) {
   const raf = useRef(0), t0 = useRef(0), moved = useRef(false), start = useRef([0, 0]);
   const upd = (id, fn) => setHabits((hs) => hs.map((x) => (x.id === id ? fn(x) : x)));
   const setDay = (h, d, v) => upd(h.id, (x) => ({ ...x, log: { ...x.log, [d]: v || undefined } }));
+  const [cel, setCel] = useState(null); // rozet kazanma anı: { tier, h, msg }
   const celebrate = (h, before, after) => {
-    hbBuzz([12, 70, 18]);
     const left = 4 - (after.b % 4);
-    if (after.p > before.p) notify("Bir yılın emeği tek madalyada.", null, "ok", `Platin madalya · ${h.name}`);
-    else if (after.g > before.g) notify("Üç ay boyunca sürdürdün.", null, "ok", `Altın madalya · ${h.name}`);
-    else if (after.s > before.s) notify("Dört bronz birleşti; bir ay tamam.", null, "ok", `Gümüş madalya · ${h.name}`);
-    else notify(`Haftayı 7/7 kapattın. Gümüşe ${left} bronz kaldı.`, null, "ok", `Bronz madalya · ${h.name}`);
+    const tier = after.p > before.p ? "p" : after.g > before.g ? "g" : after.s > before.s ? "s" : "b";
+    const msg = { p: "Bir yılın emeği tek rozette.", g: "Üç ay boyunca sürdürdün.", s: "Dört bronz birleşti; bir ay tamam.", b: `Haftayı 7/7 kapattın. Gümüşe ${left} bronz kaldı.` }[tier];
+    hbBuzz({ b: [14], s: [14, 70, 22], g: [16, 60, 22, 60, 40], p: [18, 50, 24, 50, 30, 50, 80] }[tier]);
+    setCel({ tier, h, msg, k: Date.now() });
   };
-  // bir günü değiştir; hafta 7/7 olursa madalyayı duyur
+  // bir günü değiştir; hafta 7/7 olursa rozeti duyur
   const toggle = (h, d, v) => {
     if (coach) hideCoach();
     const w = weekStart(d), before = hbMedals(h, ws, t), full = hbWN(h, w, t) === 7;
@@ -1107,7 +1129,7 @@ function HabitsRing({ habits, setHabits, notify }) {
     <>
       <h1 className="rise"><PageMenu />Alışkanlıklar<button className="hb2-add" onClick={() => setEdit("new")} aria-label="Alışkanlık ekle"><LuPlus size={18} /></button></h1>
       <p className="sub-h rise" style={dly(0.05)}>{sum}</p>
-      <div className="seg hb2-tabs rise" style={dly(0.08)} role="tablist">{[["w", "Bu hafta"], ["m", "Madalyalar"]].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="seg hb2-tabs rise" style={dly(0.08)} role="tablist">{[["w", "Bu hafta"], ["m", "Rozetler"]].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === "w" ? (habits.length ? (
         <>
           {coach && <div className="hb2-coach rise" role="note"><span className="ico"><LuHand size={18} /></span><p>İşaretlemek için karta basılı tut<small>Dokunursan ayrıntılar açılır.</small></p><button onClick={hideCoach}>Anladım</button></div>}
@@ -1135,6 +1157,7 @@ function HabitsRing({ habits, setHabits, notify }) {
       ) : (
         <div className="box hb2-empty rise"><b>Henüz alışkanlık yok</b><span>Her gün yapmak istediğin bir şey ekle; halkası haftanın 7 gününde dolsun.</span><button className="btn pri" onClick={() => setEdit("new")}>Alışkanlık ekle</button></div>
       )) : <HbMedalsTab habits={habits} ws={ws} t={t} />}
+      {cel && <HbCelebrate key={cel.k} {...cel} close={() => setCel(null)} />}
       {selH && !edit && <HbSheet h={selH} habits={habits} ws={ws} t={t} month={month} close={() => setSel(null)} toggle={toggle} upd={upd}
         onEdit={() => setEdit(selH.id)} onDelete={() => { const nm = selH.name; setSel(null); setHabits((hs) => hs.filter((x) => x.id !== selH.id)); notify(`“${nm}” listeden çıkarıldı`, null, "ok", "Alışkanlık kaldırıldı"); }} />}
       {edit && <HbEditor h={edit === "new" ? null : habits.find((x) => x.id === edit)} habits={habits} close={() => setEdit(null)}
@@ -1155,7 +1178,7 @@ function HbMedalsTab({ habits, ws, t }) {
       <div className="box hb2-cab rise" style={dly(0.1)}>{HB_TIERS.map(([k, l]) => <div key={k}><HbMedal t={k} h={H0} lock={!tot[k]} size={48} /><b className="rnum">{tot[k]}</b><small>{l}</small></div>)}</div>
       <div className="hb2-stats rise" style={dly(0.12)}><div className="box"><b className="rnum">{done}</b><small>toplam yapılış</small></div><div className="box"><b className="rnum">{longest}</b><small>en uzun seri</small></div><div className="box"><b className="rnum">%{rate}</b><small>son 12 hafta</small></div></div>
       {habits.length > 0 && <>
-        <div className="hb2-hd"><span>Alışkanlıklar</span><span>sonraki madalya</span></div>
+        <div className="hb2-hd"><span>Alışkanlıklar</span><span>sonraki rozet</span></div>
         <div className="box hb2-rows rise" style={dly(0.14)}>{habits.map((h, i) => { const m = M[i]; return (
           <div key={h.id} className="hb2-row" style={{ "--c": h.color }}>
             <div className="a"><span className="ic"><IconGlyph k={hbIcon(h)} size={16} /></span><b>{h.name}</b><span className="chips">{HB_TIERS.map(([k]) => <span key={k} className={`chip ${m[k] ? "" : "z"}`}><HbMedal t={k} h={h} lock={!m[k]} size={16} /><span className="rnum">{m[k]}</span></span>)}</span></div>
@@ -1227,7 +1250,7 @@ function HbSheet({ h, habits = [], ws, t, month, close, toggle, upd, onEdit, onD
                 <i>{!fut && v === true ? <LuCheck size={14} strokeWidth={3.4} /> : !fut && v === "p" ? "P" : ""}</i>{g}</button>); })}</div>
             <div className="hb2-pas">{usedPas ? "Bu ayın pas hakkı kullanıldı." : missed.length ? <>Bu ay 1 pas hakkın var.<button onClick={() => usePas(missed[0])}>{GUN[dow(missed[0])]} için kullan</button></> : "Bu ay 1 pas hakkın var; kaçırdığın bir günü kurtarır."}</div>
           </section>
-          <div className="ts-lbl hb2-l"><span>Madalyalar</span><span>Gümüşe {4 - (m.b % 4)} bronz</span></div>
+          <div className="ts-lbl hb2-l"><span>Rozetler</span><span>Gümüşe {4 - (m.b % 4)} bronz</span></div>
           <section className="ts-g pad"><div className="hb2-ladder">{HB_TIERS.map(([k, l]) => <div key={k}><HbMedal t={k} h={h} lock={!m[k]} size={42} /><b className="rnum">{m[k]}</b>{l}</div>)}</div></section>
           <div className="ts-lbl hb2-l"><span>Alışkanlık gücü · son 12 hafta</span><span className="rnum">%{Math.round(p * 100)}</span></div>
           <section className="ts-g pad">
@@ -1235,7 +1258,7 @@ function HbSheet({ h, habits = [], ws, t, month, close, toggle, upd, onEdit, onD
               <svg viewBox={`0 0 ${W} ${Hh}`} preserveAspectRatio="none">{HB_LV.slice(1).map(([n, th]) => <line key={n} x1="0" x2={W} y1={y(th)} y2={y(th)} stroke="var(--sep)" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />)}<path d={path} fill="none" stroke={h.color} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>
               <div className="xl"><span>12 hafta önce</span><span>bu hafta</span></div></div>
           </section>
-          {confirm && <p className="hb2-cf">“{h.name}” ve {m.b} madalyası kalıcı olarak silinir. Başarımlar yeniden hesaplanır.</p>}
+          {confirm && <p className="hb2-cf">“{h.name}” ve {m.b} rozeti kalıcı olarak silinir. Başarımlar yeniden hesaplanır.</p>}
         </div>
         <div className="sheet-f">
           {confirm ? <><button className="btn" onClick={() => setConfirm(false)}>Vazgeç</button><button className="btn danger" onClick={onDelete}>Kaldır</button></>
@@ -1358,7 +1381,7 @@ function Tips() {
   );
 }
 
-function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, importData, resetAll, archive, cloudSize = 0 }) {
+function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, exportData, importData, resetAll, archive, cloudSize = 0 }) {
   const set = (k, v) => setPrefs({ ...prefs, [k]: v });
   const [imp, setImp] = useState(null);
   return (
@@ -1396,6 +1419,22 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
           </div>
         )}
       </div>
+      {gcal && <>
+        <h2 className="rise" style={dly(0.075)}>Bağlantılar</h2>
+        <div className="box form rise" style={dly(0.078)}>
+          <div className="fr gcal-row">
+            <div className="appi" style={{ background: "#fff" }}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5" fill="#fff" stroke="#4285F4" strokeWidth="1.8" /><path d="M3 9h18" stroke="#4285F4" strokeWidth="1.8" /><path d="M8 2.8v3.4M16 2.8v3.4" stroke="#4285F4" strokeWidth="1.8" strokeLinecap="round" /><rect x="7" y="12" width="4" height="4" rx="1" fill="#EA4335" /><rect x="13" y="12" width="4" height="4" rx="1" fill="#34A853" /></svg></div>
+            <div className="l">Google Takvim
+              <small>{gcal.st === "off" ? "Google Takvim etkinliklerin Takvim ve Bugün sayfasında görünür. Yalnızca okunur; Google'daki takvimin değişmez."
+                : gcal.st === "loading" ? "Etkinlikler alınıyor…"
+                : gcal.st === "error" ? (gcal.err || "Bağlanamadı.")
+                : `${gcal.email ? gcal.email + " · " : ""}${gcal.cals.length} takvim, ${new Set(gcal.events.map((x) => x.id.split(":").slice(0, 3).join(":"))).size} etkinlik${gcal.at ? " · " + new Date(gcal.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + "'de güncellendi" : ""}${gcal.st === "expired" ? " · yenilemek için Yenile'ye bas" : ""}`}</small>
+            </div>
+            {gcal.st === "off" || (gcal.st === "error" && !gcal.at) ? <button className="btn pri" onClick={gcal.connect}>Bağla</button>
+              : <div className="gcal-b"><button className="btn" onClick={gcal.refresh} disabled={gcal.st === "loading"}><LuRefreshCw size={12} />Yenile</button><button className="btn danger-t" onClick={gcal.disconnect}>Kaldır</button></div>}
+          </div>
+        </div>
+      </>}
       <h2 className="rise" style={dly(0.08)}>Görünüm</h2>
       <div className="box form rise" style={dly(0.1)}>
         <div className="fr only-narrow"><div className="l">Alt menü saydamlığı<small>Telefondaki alt sekme çubuğunun cam görünümü</small></div><div className="seg">{[["cam", "Cam"], ["yari", "Yarı"], ["opak", "Opak"]].map(([k, l]) => <button key={k} className={(prefs.glass || "cam") === k ? "on" : ""} onClick={() => set("glass", k)}>{l}</button>)}</div></div>
@@ -1413,7 +1452,7 @@ function Settings({ pwa, push, acct, prefs, setPrefs, clearSample, exportData, i
       <ArchiveBox archive={archive} />
       <h2 className="rise" style={dly(0.16)}>Veriler</h2>
       <div className="box form rise" style={dly(0.18)}>
-        <div className="fr"><div className="l">Örnek verileri temizle<small>Örnek görevleri ve geçmişi kaldırır; örnek alışkanlıkların işaretlerini ve madalyalarını sıfırlar. Seninkiler kalır.</small></div><button className="btn" onClick={clearSample}>Temizle</button></div>
+        <div className="fr"><div className="l">Örnek verileri temizle<small>Örnek görevleri ve geçmişi kaldırır; örnek alışkanlıkların işaretlerini ve rozetlerini sıfırlar. Seninkiler kalır.</small></div><button className="btn" onClick={clearSample}>Temizle</button></div>
         <div className="fr"><div className="l">Yedeği kopyala<small>Tüm verileri panoya JSON olarak kopyalar</small></div><button className="btn" onClick={exportData}><LuCopy size={11} />Kopyala</button></div>
         <div className="fr"><div className="l">Yedekten geri yükle<small>Kopyaladığın yedeği yapıştır</small></div><button className="btn" onClick={() => setImp("")}><LuUpload size={11} />Yükle</button></div>
         {imp != null && <div className="fr imp"><textarea autoFocus value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Yedek JSON'unu buraya yapıştır" /><div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={() => setImp(null)}>Vazgeç</button><button className="btn pri" disabled={!imp.trim()} onClick={() => { if (importData(imp)) setImp(null); }}>Geri Yükle</button></div></div>}
