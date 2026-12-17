@@ -531,8 +531,9 @@ function SyncLine({ status }) {
 const GCAL_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
 // Google Cloud → APIs & Services → Credentials → OAuth istemci kimliği (gizli değil). Doluysa bağlantı yönlendirmeyle yapılır:
 // iPhone'da ana ekrana eklenmiş uygulamada açılır pencere (popup) sonucu uygulamaya geri dönemiyor, yönlendirme dönebiliyor.
-const GCAL_CLIENT = "";
-const GCAL_BACK = () => location.origin + location.pathname;
+// yalnızca yetkili adreste (GitHub Pages) yönlendirme; başka yerde (önizleme vb.) açılır pencere kullanılır
+const GCAL_CLIENT = location.hostname === APPCHECK_HOST ? "592059919250-q45c4ge669fnqi19q0togh7cn0nfv1e8.apps.googleusercontent.com" : "";
+const GCAL_BACK = () => location.origin + location.pathname.replace(/index\.html$/, "");
 // Google'dan dönüşte adresin sonundaki #access_token=… bilgisini al, adresi temizle, Ayarlar'a dön
 const gcalReturn = (() => {
   try {
