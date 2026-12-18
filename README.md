@@ -1,6 +1,6 @@
 # Akış
 
-Türkçe, macOS tarzında kişisel ajanda ve planlayıcı. Tek bir `index.html` dosyası; kurulum gerektirmez.
+Türkçe, macOS tarzında kişisel ajanda ve planlayıcı. Tek bir `index.html` dosyası; kurulum gerektirmez.e
 
 **Canlı:** https://sakiragirbasli87-maker.github.io/akis/
 
