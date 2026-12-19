@@ -1038,9 +1038,11 @@ function HbMedal({ t, h, lock, size = 48 }) {
 // Rozet kazanma anı: bronz/gümüş kısa ve sade; altın/platin ışınlar ve kıvılcımlarla, daha uzun
 function HbCelebrate({ tier, h, msg, close }) {
   const big = tier === "g" || tier === "p", T = HB_TIERS.find((x) => x[0] === tier);
+  // parmak kaldırılınca gelen dokunuş (basılı tutmanın sonu) ekranı hemen kapatmasın: ilk 900 ms dokunuşlar yok sayılır
+  const born = useRef(performance.now()); const tapClose = () => { if (performance.now() - born.current > 900) close(); };
   useEffect(() => { const id = setTimeout(close, big ? 4200 : 2400); const k = (e) => e.key === "Escape" && close(); addEventListener("keydown", k); return () => { clearTimeout(id); removeEventListener("keydown", k); }; }, []);
   return (
-    <div className={`hbc hbc-${tier} ${big ? "big" : ""}`} role="alertdialog" aria-live="assertive" aria-label={`${T[1]} rozet kazandın: ${h.name}. ${msg}`} onClick={close} style={{ "--t1": T[3], "--t2": T[4] }}>
+    <div className={`hbc hbc-${tier} ${big ? "big" : ""}`} role="alertdialog" aria-live="assertive" aria-label={`${T[1]} rozet kazandın: ${h.name}. ${msg}`} onClick={tapClose} style={{ "--t1": T[3], "--t2": T[4] }}>
       <div className="hbc-in">
         <div className="hbc-md">
           {big && <span className="hbc-rays" aria-hidden="true" />}
@@ -1050,7 +1052,7 @@ function HbCelebrate({ tier, h, msg, close }) {
         <small>{T[1]} rozet</small>
         <b>{h.name}</b>
         <p>{msg}</p>
-        <button className="btn pri" onClick={(e) => { e.stopPropagation(); close(); }}>{big ? "Harika" : "Tamam"}</button>
+        <button className="btn pri" onClick={(e) => { e.stopPropagation(); tapClose(); }}>{big ? "Harika" : "Tamam"}</button>
       </div>
     </div>
   );
