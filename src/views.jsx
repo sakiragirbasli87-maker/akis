@@ -596,7 +596,37 @@ function weekReport({ tasks, habits = [], notes = {}, lists, counts = {}, ws }) 
   const nextWs = addDays(ws, 7), next = tasks.filter((x) => !x.done && x.date >= nextWs && x.date <= addDays(nextWs, 6)).sort(sortTasks);
   return { days, done, prevDone, doneBy, planned, plannedDone, rate: planned ? Math.round((plannedDone / planned) * 100) : null, left, busiest, byList, hab, past, perfect, noteDays, next, ws, we };
 }
-function WeeklyReport({ tasks, habits, notes, lists, counts, ws: ws0, onClose, act, inline }) {
+function useSwipeClose(close) {
+  const ref = useRef(null), st = useRef(null);
+  const end = (dy) => {
+    const el = ref.current; st.current = null; if (!el) return;
+    el.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1)";
+    if (dy > 90) { el.style.transform = "translateY(100%)"; setTimeout(close, 180); }
+    else el.style.transform = "";
+  };
+  const h = {
+    onPointerDown: (e) => { if (e.pointerType === "mouse" || e.target.closest("button")) return; st.current = { y: e.clientY, id: e.pointerId }; },
+    onPointerMove: (e) => { const s0 = st.current, el = ref.current; if (!s0 || !el) return; const dy = Math.max(0, e.clientY - s0.y); if (dy > 4 && !s0.cap) { s0.cap = 1; try { e.currentTarget.setPointerCapture(s0.id); } catch {} } el.style.transition = "none"; el.style.transform = `translateY(${dy}px)`; },
+    onPointerUp: (e) => { if (st.current) end(Math.max(0, e.clientY - st.current.y)); },
+    onPointerCancel: () => st.current && end(0),
+  };
+  return [ref, h];
+}
+/* Günün özeti / haftalık rapor: Liquid Glass açılır pencere */
+function GlassPop({ label, close, children }) {
+  const [swRef, swH] = useSwipeClose(close);
+  useEffect(() => { const k = (e) => e.key === "Escape" && close(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [close]);
+  return (
+    <div className="gpop-wrap">
+      <div className="gpop-scrim" onClick={close} />
+      <div ref={swRef} className="gpop" role="dialog" aria-modal="true" aria-label={label}>
+        <div className="gpop-grab" {...swH}><span /></div>
+        <div className="gpop-b">{children}</div>
+      </div>
+    </div>
+  );
+}
+function WeeklyReport({ tasks, habits, notes, lists, counts, ws: ws0, onClose, act, inline, pop }) {
   const [ws, setWs] = useState(ws0 || weekStart(today()));
   const r = weekReport({ tasks, habits, notes, lists, counts, ws });
   const max = Math.max(1, ...r.doneBy), cur = ws === weekStart(today());
@@ -607,7 +637,7 @@ function WeeklyReport({ tasks, habits, notes, lists, counts, ws: ws0, onClose, a
     navigator.clipboard?.writeText(txt).then(() => act?.notify?.("Rapor kopyalandı", null, "ok")).catch(() => {});
   };
   return (
-    <div className={`box wrep rise ${inline ? "inline" : ""}`} role="region" aria-label="Haftalık rapor">
+    <div className={pop ? "wrep in-pop" : `box wrep rise ${inline ? "inline" : ""}`} role={pop ? undefined : "region"} aria-label={pop ? undefined : "Haftalık rapor"}>
       <div className="wr-h">
         <b><LuActivity size={15} />Haftalık rapor</b>
         <span className="wr-nav">
@@ -660,12 +690,12 @@ function daySummary({ tasks, habits = [], notes = {}, lists }) {
   if (tm.length && hr >= 15) lines.push({ k: "tom", ic: "cal", text: `Yarın ${tm.length} görev var${tm[0].time ? `; ilki ${tm[0].time} ${tm[0].title}` : ""}.` });
   return lines;
 }
-function DaySummary({ tasks, habits, notes, lists, act, onClose }) {
+function DaySummary({ tasks, habits, notes, lists, act, onClose, pop }) {
   const lines = daySummary({ tasks, habits, notes, lists });
   const IC = { clock: LuClock, list: LuList, warn: LuTriangleAlert, flame: LuFlame, note: LuNotebookPen, cal: LuCalendar };
   const copy = () => { navigator.clipboard?.writeText(lines.map((l) => l.text).join("\n")).then(() => act.notify?.("Özet kopyalandı", null, "ok")).catch(() => {}); };
   return (
-    <div className="box dsum rise" role="region" aria-label="Günün özeti">
+    <div className={pop ? "dsum in-pop" : "box dsum rise"} role={pop ? undefined : "region"} aria-label={pop ? undefined : "Günün özeti"}>
       <div className="dsum-h"><b><LuSun size={15} />Günün özeti</b><span><button className="dsum-b" onClick={copy} aria-label="Özeti kopyala" title="Kopyala"><LuCopy size={14} /></button><button className="dsum-b" onClick={onClose} aria-label="Özeti kapat"><LuX size={15} /></button></span></div>
       <p className="dsum-hi">{lines[0].text}</p>
       {lines.length > 1 && <ul>{lines.slice(1).map((l) => { const I = IC[l.ic] || LuList; return <li key={l.k} className={l.ic === "warn" ? "warn" : ""} onClick={l.task ? () => act.edit(l.task.id) : undefined}><I size={14} /><span>{l.text}</span></li>; })}</ul>}
@@ -674,20 +704,30 @@ function DaySummary({ tasks, habits, notes, lists, act, onClose }) {
 }
 function TodayPage({ tasks, lists, act, gev, go, counts, openDay, prefs, habits, notes, onClearSample }) {
   const t = today(), d = pd(t);
-  const [sum, setSum] = useState(false);
   // haftalık rapor yalnızca Pazar günü çıkar (o haftanın Pazartesi–Pazar özeti)
   const lastWs = weekStart(t);
   const repDue = dow(t) === 6;
+  // günün özeti her akşam 19:00–00:00 arası bir kez kendiliğinden açılır
+  const [, tick] = useState(0);
+  useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(i); }, []);
+  const sumDue = new Date().getHours() >= 19;
   const [rep, setRep] = useState(() => repDue && !store.get("wrSeen:" + lastWs, false));
+  const [sum, setSum] = useState(false);
+  useEffect(() => {
+    if (!sumDue || rep || sum || store.get("dsSeen:" + t, false)) return;
+    const k = setTimeout(() => setSum(true), 700); return () => clearTimeout(k);
+  }, [sumDue, rep, sum, t]);
   const closeRep = () => { store.set("wrSeen:" + lastWs, true); setRep(false); };
+  const closeSum = () => { store.set("dsSeen:" + t, true); setSum(false); };
+  const popAct = (close) => ({ ...act, edit: (id) => { close(); act.edit(id); } });
   return (
     <>
       <h1 className="rise" style={dly(0.5)}><PageMenu />Bugün</h1>
       <p className="sub-h rise" style={dly(0.55)}>{GUN_L[dow(t)]}, {d.getDate()} {AY_L[d.getMonth()]}{HOL[t] ? <> · <span style={{ color: "var(--red)" }}>{HOL[t]}</span></> : null}
-        <button className={`sum-btn ${sum ? "on" : ""}`} onClick={() => setSum((v) => !v)} aria-expanded={sum}><LuSun size={13} />Günün özeti</button>{repDue && !rep && <button className="sum-btn wk" onClick={() => setRep(true)}><LuActivity size={13} />Haftalık rapor</button>}</p>
+        {sumDue && <button className={`sum-btn ${sum ? "on" : ""}`} onClick={() => setSum(true)} aria-haspopup="dialog"><LuSun size={13} />Günün özeti</button>}{repDue && !rep && <button className="sum-btn wk" onClick={() => setRep(true)}><LuActivity size={13} />Haftalık rapor</button>}</p>
       {onClearSample && <div className="sample-row rise" style={dly(0.58)}><span>Şu an örnek verileri görüyorsun.</span><button className="sum-btn clr" onClick={onClearSample}><LuTrash2 size={13} />Örnek verileri temizle</button></div>}
-      {sum && <DaySummary tasks={tasks} habits={habits} notes={notes} lists={lists} act={act} onClose={() => setSum(false)} />}
-      {rep && <WeeklyReport tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} ws={lastWs} act={act} onClose={closeRep} />}
+      {sum && <GlassPop label="Günün özeti" close={closeSum}><DaySummary pop tasks={tasks} habits={habits} notes={notes} lists={lists} act={popAct(closeSum)} onClose={closeSum} /></GlassPop>}
+      {rep && <GlassPop label="Haftalık rapor" close={closeRep}><WeeklyReport pop tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} ws={lastWs} act={popAct(closeRep)} onClose={closeRep} /></GlassPop>}
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
       <div className="row1">
         <DayFlow tasks={gev?.tasks || tasks} lists={gev?.lists || lists} act={gev?.act || act} go={go} />
@@ -1211,22 +1251,6 @@ function hbAchievements(habits, M, tot, ws, t) {
 // Dokunmatikte parmak kalkınca tarayıcı bir "mousedown" daha üretir; o an yeni açılan
 // perdenin örtüsüne düşüp pencereyi hemen kapatıyordu. Açılıştan sonraki ilk 350 ms yok say.
 // Telefonda alttan açılan pencere: üstteki tutamaçtan/başlıktan aşağı sürükleyince kapanır
-function useSwipeClose(close) {
-  const ref = useRef(null), st = useRef(null);
-  const end = (dy) => {
-    const el = ref.current; st.current = null; if (!el) return;
-    el.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1)";
-    if (dy > 90) { el.style.transform = "translateY(100%)"; setTimeout(close, 180); }
-    else el.style.transform = "";
-  };
-  const h = {
-    onPointerDown: (e) => { if (e.pointerType === "mouse" || e.target.closest("button")) return; st.current = { y: e.clientY, id: e.pointerId }; },
-    onPointerMove: (e) => { const s0 = st.current, el = ref.current; if (!s0 || !el) return; const dy = Math.max(0, e.clientY - s0.y); if (dy > 4 && !s0.cap) { s0.cap = 1; try { e.currentTarget.setPointerCapture(s0.id); } catch {} } el.style.transition = "none"; el.style.transform = `translateY(${dy}px)`; },
-    onPointerUp: (e) => { if (st.current) end(Math.max(0, e.clientY - st.current.y)); },
-    onPointerCancel: () => st.current && end(0),
-  };
-  return [ref, h];
-}
 function ScrimClose({ close, z }) {
   const t0 = useRef(performance.now());
   return <div className="sheet-scrim" style={z ? { zIndex: z } : undefined} onMouseDown={() => { if (performance.now() - t0.current > 350) close(); }} />;
