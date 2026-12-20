@@ -1949,3 +1949,16 @@ html{-webkit-tap-highlight-color:transparent}
 .sample-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 14px;font-size:14px;color:var(--tx2)}
 .sample-row .sum-btn{margin-left:0}
 .sum-btn.clr{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}
+/* hesap menüsü: alt sabit menüyle aynı berrak cam (Liquid Glass) — ışık kenarı, beyaz cam seçim */
+.theme-dark .ctx.mectx{background:rgba(40,40,46,.34);backdrop-filter:blur(14px) saturate(1.9);-webkit-backdrop-filter:blur(14px) saturate(1.9);
+  border-radius:16px;box-shadow:0 10px 32px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.3);overflow:hidden}
+.theme-dark .ctx.mectx::before{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;background:linear-gradient(to bottom,rgba(255,255,255,.10),rgba(255,255,255,0) 45%)}
+.theme-dark .ctx.mectx::after{content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;padding:1.2px;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(255,255,255,.55),rgba(255,255,255,.08) 30%,rgba(255,255,255,.06) 75%,rgba(255,255,255,.28)),linear-gradient(90deg,rgba(255,255,255,.2),rgba(255,255,255,0) 30%,rgba(255,255,255,0) 70%,rgba(255,255,255,.2));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.theme-dark .ctx.mectx>*{position:relative;z-index:1}
+.theme-dark .ctx.mectx button{text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.theme-dark .ctx.mectx button:hover:not(:disabled),.theme-dark .ctx.mectx button:focus-visible{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 0 .5px 0 rgba(255,255,255,.35),inset 0 0 0 .5px rgba(255,255,255,.12)}
+.theme-dark .ctx.mectx .danger:hover:not(:disabled){color:var(--red)}
+.theme-dark .ctx.mectx hr{border-top-color:rgba(255,255,255,.14)}
+@media (prefers-reduced-transparency:reduce){.theme-dark .ctx.mectx{background:#1c1c1e;backdrop-filter:none;-webkit-backdrop-filter:none}.theme-dark .ctx.mectx::before,.theme-dark .ctx.mectx::after{display:none}}
