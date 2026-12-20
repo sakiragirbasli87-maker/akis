@@ -675,8 +675,9 @@ function DaySummary({ tasks, habits, notes, lists, act, onClose }) {
 function TodayPage({ tasks, lists, act, gev, go, counts, openDay, prefs, habits, notes, onClearSample }) {
   const t = today(), d = pd(t);
   const [sum, setSum] = useState(false);
-  const hr = new Date().getHours(), lastWs = dow(t) === 0 && hr < 12 ? addDays(weekStart(t), -7) : weekStart(t);
-  const repDue = (dow(t) === 6 && hr >= 17) || (dow(t) === 0 && hr < 12);
+  // haftalık rapor yalnızca Pazar günü çıkar (o haftanın Pazartesi–Pazar özeti)
+  const lastWs = weekStart(t);
+  const repDue = dow(t) === 6;
   const [rep, setRep] = useState(() => repDue && !store.get("wrSeen:" + lastWs, false));
   const closeRep = () => { store.set("wrSeen:" + lastWs, true); setRep(false); };
   return (
