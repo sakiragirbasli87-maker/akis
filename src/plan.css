@@ -2021,3 +2021,20 @@ html{-webkit-tap-highlight-color:transparent}
 .gpop .wr-stat small,.gpop .wr-stat span,.gpop .wr-sec h4,.gpop .wr-nav em{color:var(--tx2)}
 .gpop .wr-h b{color:#D69CF8}
 .on>.cnt-b:not(.warn){background:rgba(0,0,0,.32);color:#fff}
+/* ══ dokunma alanları 44×44 px: görünen boyut aynı, kenarı saydam ══ */
+.ck,.adt .ck{width:44px;height:44px;margin:-13px;border:13px solid transparent;border-radius:50%;background-clip:padding-box}
+.ck::before{display:none}
+.ck svg{width:11px;height:11px}
+@media (pointer:coarse),(max-width:860px){
+  .ck{margin:-11px;border-width:11px}
+  /* takvim tüm gün satırı: 44 px yükseklik, daire 20 px */
+  .adt{min-height:44px;padding:0 8px 0 0;gap:6px}
+  .adt .ck{margin:0 -8px 0 -12px;border-width:12px;flex:none}
+  .adt .gci{margin-left:8px}
+  /* hızlı ekle çipleri: görünen 34 px, dokunma alanı 44 px */
+  .qa-chips{row-gap:0;column-gap:2px;padding-top:0}
+  .qa-chips .chip{height:44px;padding:0 12px;border:5px solid transparent;border-radius:22px;background-clip:padding-box;font-size:15px}
+  .qa-chips .btn-chip.ghost{box-shadow:inset 0 0 0 1px var(--fill2)}
+  .qa-chips .btn-chip.open{box-shadow:inset 0 0 0 1.5px var(--acc)}
+  .qa-chips .btn.pri.qa-add{height:44px;min-height:44px;border:5px solid transparent;border-radius:22px;background-clip:padding-box;padding:0 16px}
+}

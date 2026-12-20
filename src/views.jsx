@@ -706,13 +706,19 @@ function TodayPage({ tasks, lists, act, gev, go, counts, openDay, prefs, habits,
   const t = today(), d = pd(t);
   // haftalık rapor yalnızca Pazar günü çıkar (o haftanın Pazartesi–Pazar özeti)
   const lastWs = weekStart(t);
-  const repDue = dow(t) === 6;
+  // boş rapor/özet ana sayfada hiç gösterilmez
+  const wr = dow(t) === 6 ? weekReport({ tasks, habits, notes, lists, counts, ws: lastWs }) : null;
+  const wrEmpty = !wr || (!wr.done && !wr.planned && !wr.hab.length && !wr.left.length && !wr.next.length);
+  const repDue = dow(t) === 6 && !wrEmpty;
   // günün özeti her akşam 19:00–00:00 arası bir kez kendiliğinden açılır
   const [, tick] = useState(0);
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(i); }, []);
-  const sumDue = new Date().getHours() >= 19;
+  const dsEmpty = !daySummary({ tasks, habits, notes, lists }).some((l) => l.k !== "hi" && l.k !== "note");
+  const sumDue = new Date().getHours() >= 19 && !dsEmpty;
   const [rep, setRep] = useState(() => repDue && !store.get("wrSeen:" + lastWs, false));
+  useEffect(() => { if (!repDue && rep) setRep(false); }, [repDue]);
   const [sum, setSum] = useState(false);
+  useEffect(() => { if (!sumDue && sum) setSum(false); }, [sumDue]);
   useEffect(() => {
     if (!sumDue || rep || sum || store.get("dsSeen:" + t, false)) return;
     const k = setTimeout(() => setSum(true), 700); return () => clearTimeout(k);
