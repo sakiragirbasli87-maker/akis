@@ -13,7 +13,7 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
   const measure = useCallback(() => {
     const el = box.current?.querySelector(".row.on");
     if (!el || el.closest(".tree.closed")) { setAct(null); return; }
-    setAct({ top: el.offsetTop, h: el.offsetHeight });
+    setAct({ top: el.offsetTop, h: el.offsetHeight, c: el.style.getPropertyValue("--ic") || "" });
   }, []);
   // ölçüm çizimden sonra: düzen hazırken okumak ucuz; geçişte tüm sayfanın düzenini zorla hesaplatmaz
   useEffect(() => { const f = requestAnimationFrame(() => requestAnimationFrame(measure)); return () => cancelAnimationFrame(f); }, [route, openLists, lists, adding, measure]);
@@ -44,7 +44,7 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
       {lights}
       <div className="side-in" ref={box} onMouseOver={over} onMouseLeave={() => setHov(null)}>
         {hov && <div className="pill hov" style={{ top: hov.top, height: hov.h }} />}
-        {act && <div className="pill act" style={{ top: act.top, height: act.h }} />}
+        {act && <div className="pill act" style={{ top: act.top, height: act.h, ...(act.c ? { "--pc": act.c } : {}) }} />}
         <div className="sec rise" style={dly(0.3)}>Akış</div>
         {row("bugun", 0.35, <span className="badge">{late > 0 && <span className="bdg warn" title="Geciken"><Num v={late} /></span>}<Num v={todayLeft} /></span>)}
         {row("takvim", 0.4, null)}
@@ -501,7 +501,7 @@ function App() {
   const subtitle = view === "bugun" ? `${pd(today()).getDate()} ${AY_L[pd(today()).getMonth()]} ${GUN_L[dow(today())]}` : view === "takvim" ? (calMode === "ay" ? "Ay görünümü" : "Hafta görünümü") : "Akış";
 
   return (
-    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-${prefs.glass || "cam"} ${prefs.sideGlass === "classic" ? "" : "side-glass"} ${prefs.tabGlass === "classic" ? "" : "tab-lg"}`} style={{ "--acc": "#0A84FF", "--sg": (prefs.sideGlassLvl ?? 45) / 100 }}>
+    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-${prefs.glass || "cam"} ${prefs.sideGlass === "classic" ? "" : "side-glass"}`} style={{ "--acc": "#0A84FF" }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
         <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habits} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} />
