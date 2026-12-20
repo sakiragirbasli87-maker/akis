@@ -505,8 +505,8 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   const days = [[t, "Bugün"], [addDays(t, 1), "Yarın"], [addDays(t, 2), "Öbür gün"], ...[3, 4, 5, 6].map((n) => [addDays(t, n), dayLabel(addDays(t, n), true)]), [addDays(t, 7), "Haftaya"]];
   return (
     <div className="qa box" ref={box} key={shake} data-shake={shake ? 1 : 0}>
-      <LuSparkles size={17} className="qa-i" />
-      <input ref={inp} value={v} onChange={(e) => setV(e.target.value)} placeholder={rec ? "Dinliyorum… konuş" : "Yaz, Akış halletsin"} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") { if (menu) setMenu(null); else setV(""); } }} aria-label="Hızlı görev ekle" />
+      <LuPlus size={16} className="qa-i" />
+      <input ref={inp} value={v} onChange={(e) => setV(e.target.value)} placeholder={rec ? "Dinliyorum… konuş" : SR ? "Yaz ya da konuş…" : placeholder} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") { if (menu) setMenu(null); else setV(""); } }} aria-label="Hızlı görev ekle" />
       {SR && !ai?.busy && <button className={`qa-mic ${rec ? "on" : ""} ${!v.trim() && !rec ? "wide" : ""}`} onClick={listen} aria-label={rec ? "Dinlemeyi durdur" : "Konuşarak ekle"} title={rec ? "Dinliyorum… durdurmak için dokun" : "Konuşarak ekle"}><LuMic size={17} strokeWidth={2.3} />{rec ? <span>Dinliyor</span> : !v.trim() && <span>Söyle</span>}</button>}
       {act.aiOn && !rec && v.trim().length > 2 && <button className={`qa-ai ${ai?.busy ? "busy" : ""}`} onClick={runAi} disabled={ai?.busy} aria-label="Gemini ile düzenle" title="Gemini ile düzenle: görev ve notlara ayır"><LuSparkles size={15} /><span>{ai?.busy ? "Düzenleniyor…" : "Düzenle"}</span></button>}
       {p && (
