@@ -126,8 +126,8 @@ function seedTasks() {
 }
 // örnek alışkanlıkların adları: "seed" işareti olmadan kaydedilmiş eski kayıtları da tanımak için
 const SEED_HABITS = ["8 bardak su", "Kitap oku", "Yürüyüş", "Meditasyon"];
-// Örnek verileri temizle: örnek alışkanlıkların işaretleri, pas hakları ve dolayısıyla madalyaları sıfırlanır
-const clearSeedHabits = (hs) => hs.map((h) => (h.seed || SEED_HABITS.includes(h.name)) ? { ...h, log: {}, pas: {}, since: today(), seed: undefined } : h);
+// Örnek verileri temizle: örnek alışkanlıklar (kayıtları, pas hakları ve rozetleriyle birlikte) tamamen kaldırılır
+const clearSeedHabits = (hs) => hs.filter((h) => !(h.seed || SEED_HABITS.includes(h.name)));
 function seedHabits() {
   const t = today();
   const mk = (name, color, rate, k) => {
