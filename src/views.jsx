@@ -452,6 +452,19 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   const hinted = !!p0 && (!!p0.date || !!p0.time || p0.prio !== 0 || p0.repeat !== "none" || /(^|\s)#\S/.test(v));
   const k = kind ?? (noteFirst && !hinted ? "not" : null);
   const isNote = k === "not";
+  // görev ↔ not geçişinde boy sıçramasın: çip alanı yumuşakça büyür/küçülür
+  const chipsRef = useRef(null), chipsH = useRef(0), prevNote = useRef(isNote);
+  useLayoutEffect(() => {
+    const el = chipsRef.current; if (!el) { chipsH.current = 0; return; }
+    const h = el.offsetHeight, from = chipsH.current;
+    if (prevNote.current !== isNote && from && from !== h && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.style.overflow = "hidden"; el.style.height = from + "px"; el.offsetHeight;
+      el.style.transition = "height .26s cubic-bezier(.2,.8,.2,1)"; el.style.height = h + "px";
+      const done = () => { el.style.height = el.style.transition = el.style.overflow = ""; el.removeEventListener("transitionend", done); };
+      el.addEventListener("transitionend", done); setTimeout(done, 400);
+    }
+    prevNote.current = isNote; chipsH.current = h;
+  });
   const p = p0 && { ...p0, date: p0.date || date || null, ...ov, ...(k && !isNote ? { list: k } : {}) };
   const NOTE = { id: "not", name: "Not", color: "var(--red)" };
   const kinds = noteFirst ? [NOTE, ...lists] : [...lists, NOTE];
@@ -510,16 +523,15 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
       {SR && !ai?.busy && <button className={`qa-mic ${rec ? "on" : ""} ${!v.trim() && !rec ? "wide" : ""}`} onClick={listen} aria-label={rec ? "Dinlemeyi durdur" : "Konuşarak ekle"} title={rec ? "Dinliyorum… durdurmak için dokun" : "Konuşarak ekle"}><LuMic size={17} strokeWidth={2.3} />{rec ? <span>Dinliyor</span> : !v.trim() && <span>Söyle</span>}</button>}
       {act.aiOn && !rec && v.trim().length > 2 && <button className={`qa-ai ${ai?.busy ? "busy" : ""}`} onClick={runAi} disabled={ai?.busy} aria-label="Gemini ile düzenle" title="Gemini ile düzenle: görev ve notlara ayır"><LuSparkles size={15} /><span>{ai?.busy ? "Düzenleniyor…" : "Düzenle"}</span></button>}
       {p && (
-        <div className={`qa-chips ${isNote ? "is-note" : ""}`}>
+        <div className="qa-chips" ref={chipsRef}>
           <button className={`chip btn-chip ${menu?.k === "list" ? "open" : ""}`} onClick={open("list")}><span className="dot" style={{ background: L[curK]?.color }} />{L[curK]?.name}<LuChevronDown size={10} className="cv" /></button>
-          {/* görev ↔ not geçişinde kutu boyu değişmesin: not modunda görev çipleri yer tutar ama görünmez */}
-          <span className="qa-tchips" aria-hidden={isNote || undefined} style={{ display: "contents", visibility: isNote ? "hidden" : undefined }}>
+          {!isNote && <>
             <button className={`chip btn-chip ${menu?.k === "date" ? "open" : ""}`} onClick={open("date")}><LuCalendar size={11} />{p.date ? dayLabel(p.date, true) + (p.end ? " – " + dayLabel(p.end, true) : "") : "Tarih yok"}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${p.time ? "" : "ghost"} ${menu?.k === "time" ? "open" : ""}`} onClick={open("time")}><LuClock size={11} />{p.time ? `${p.time} · ${relMin(p.dur || act.defDur || 30)}` : "Saat"}<LuChevronDown size={10} className="cv" /></button>
             <button className="chip btn-chip qa-adv" onClick={() => { act.create({ ...p, title: p.title || v.trim(), dur: p.time ? p.dur || act.defDur || 30 : act.defDur || 30 }); setV(""); setOv({}); setMenu(null); setKind(null); }} title="Tüm ayarlar: ikon, süre, liste, öncelik, tekrar, not" aria-label="Gelişmiş seçenekler"><LuSlidersHorizontal size={11} />Gelişmiş</button>
             <button className={`chip btn-chip ${menu?.k === "prio" ? "open" : ""}`} onClick={open("prio")}><PrioIcon n={p.prio} size={11} />{prioOf(p.prio)[1]}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${p.repeat !== "none" ? "" : "ghost"} ${menu?.k === "repeat" ? "open" : ""}`} onClick={open("repeat")}><LuRepeat size={11} />{p.repeat !== "none" ? REPEAT_L[p.repeat] : "Tekrar"}<LuChevronDown size={10} className="cv" /></button>
-          </span>
+          </>}
           <button className="btn pri qa-add" onClick={submit}>{isNote ? "Nota Ekle" : "Ekle"}</button>
         </div>
       )}

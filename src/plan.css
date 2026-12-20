@@ -2042,4 +2042,3 @@ html{-webkit-tap-highlight-color:transparent}
 .theme-dark .qa.box::after{display:block}
 .theme-dark .qa.box:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 70%,transparent),0 0 22px -4px color-mix(in srgb,var(--acc) 55%,transparent),0 12px 34px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.22)}
 .theme-dark .qa.box>.qa-menu{position:absolute;z-index:40}
-.qa-chips.is-note .qa-tchips>*{order:2}
