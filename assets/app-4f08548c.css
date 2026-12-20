@@ -1931,3 +1931,6 @@ html{-webkit-tap-highlight-color:transparent}
   .drawer-drag .scrim{display:block;position:fixed;inset:0;z-index:65;background:rgba(0,0,0,calc(var(--dp,0) * .3));animation:none}
   .drawer-drag .side{box-shadow:0 24px 70px rgba(0,0,0,.5)}
 }
+/* hızlı ekle satırı %30 daha yüksek (42 → 55 px), düğmeler ortada kalır */
+.qa{min-height:55px}
+.qa input{height:52px}
