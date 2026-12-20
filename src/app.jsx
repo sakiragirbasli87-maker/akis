@@ -1,4 +1,6 @@
 /* ═════════ SIDEBAR ═════════ */
+// Liquid Glass kenar çubuğunda her bölümün simgesi kendi renginde (iOS/macOS 27 yaklaşımı)
+const SIDE_IC = { bugun: "#FF9F0A", takvim: "#8E8CFF", gorevler: "#409CFF", aliskanliklar: "#FF6482", verimlilik: "#64D2FF", notlar: "#30D158", ipuclari: "#FFD60A", ayarlar: "#98989D" };
 function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists, setOpenLists, lights, notify, acct }) {
   const [view, sub] = route.split(":");
   const t = today();
@@ -35,7 +37,7 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
   const hDone = habits.filter((h) => h.log[t]).length;
   const row = (k, delay, badge, on = view === k && !sub) => {
     const V = VIEWS[k], I = V.icon;
-    return <button key={k} className={`row rise ${on ? "on" : ""}`} style={dly(delay)} onClick={() => go(k)}><I size={16} strokeWidth={1.8} /><span>{V.label}</span>{badge}</button>;
+    return <button key={k} className={`row rise ${on ? "on" : ""}`} style={{ ...dly(delay), "--ic": SIDE_IC[k] }} onClick={() => go(k)}><I size={16} strokeWidth={1.8} /><span>{V.label}</span>{badge}</button>;
   };
   return (
     <aside className="side">
@@ -464,7 +466,7 @@ function App() {
   const subtitle = view === "bugun" ? `${pd(today()).getDate()} ${AY_L[pd(today()).getMonth()]} ${GUN_L[dow(today())]}` : view === "takvim" ? (calMode === "ay" ? "Ay görünümü" : "Hafta görünümü") : "Akış";
 
   return (
-    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-${prefs.glass || "cam"}`} style={{ "--acc": "#0A84FF" }}>
+    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-${prefs.glass || "cam"} ${prefs.sideGlass === "classic" ? "" : "side-glass"}`} style={{ "--acc": "#0A84FF", "--sg": (prefs.sideGlassLvl ?? 45) / 100 }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
         <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habits} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} />
