@@ -731,7 +731,7 @@ function TodayPage({ tasks, lists, act, gev, go, counts, openDay, prefs, habits,
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
       <div className="row1">
         <DayFlow tasks={gev?.tasks || tasks} lists={gev?.lists || lists} act={gev?.act || act} go={go} />
-        <UpNext tasks={gev?.tasks || tasks} lists={gev?.lists || lists} act={gev?.act || act} planCard={!!prefs?.planCard} />
+        <UpNext tasks={gev?.tasks || tasks} lists={gev?.lists || lists} act={gev?.act || act} planCard={!!prefs?.planCard2} />
       </div>
       <TaskTable tasks={tasks} lists={lists} act={act} />
     </>
@@ -1468,7 +1468,7 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, exportD
         <div className="fr"><div className="l">Kenar çubuğu<small>Liquid Glass: alt menüyle aynı camdan yüzen panel; simgeler kendi renginde</small></div><div className="seg">{[["glass", "Liquid Glass"], ["classic", "Klasik"]].map(([k, l]) => <button key={k} className={(prefs.sideGlass === "classic" ? "classic" : "glass") === k ? "on" : ""} onClick={() => set("sideGlass", k)}>{l}</button>)}</div></div>
 <div className="fr"><div className="l">Menü saydamlığı<small>Alt menü ve kenar çubuğunun cam görünümü</small></div><div className="seg">{[["cam", "Cam"], ["yari", "Yarı"], ["opak", "Opak"]].map(([k, l]) => <button key={k} className={(prefs.glass || "cam") === k ? "on" : ""} onClick={() => set("glass", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Açılış animasyonu<small>Pencere açılırken bloklar sırayla gelir</small></div><button className={`sw ${prefs.motion ? "on" : ""}`} aria-label="Açılış animasyonu" aria-pressed={prefs.motion} onClick={() => set("motion", !prefs.motion)} /></div>
-        <div className="fr"><div className="l">“Plan Ekle” kartı<small>Bugün sayfasında yaklaşan plan kalmayınca “Sırada bir şey yok · Plan Ekle” kartını göster</small></div><button className={`sw ${prefs.planCard ? "on" : ""}`} aria-label="Plan Ekle kartı" aria-pressed={!!prefs.planCard} onClick={() => set("planCard", !prefs.planCard)} /></div>
+        <div className="fr"><div className="l">“Plan Ekle” kartı<small>Bugün sayfasında yaklaşan plan kalmayınca “Sırada bir şey yok · Plan Ekle” kartını göster</small></div><button className={`sw ${prefs.planCard2 ? "on" : ""}`} aria-label="Plan Ekle kartı" aria-pressed={!!prefs.planCard2} onClick={() => set("planCard2", !prefs.planCard2)} /></div>
       </div>
       <h2 className="rise" style={dly(0.12)}>Hatırlatmalar</h2>
       <div className="box form rise" style={dly(0.14)}>
