@@ -399,7 +399,8 @@ function App() {
   });
 
   /* ── data tools ── */
-  const clearSample = () => { const prev = tasks, prevH = habits; setTasks((ts) => ts.filter((x) => !x.seed)); setHabits((hs) => clearSeedHabits(hs)); setSample({}); pushUndo("örnek verileri temizleme", prev); notify("Örnek veriler temizlendi", { label: "Geri Al", run: () => { setTasks(prev); setHabits(prevH); setSample(sampleHistory()); } }); };
+  const [sampleDone, setSampleDone] = useState(() => store.get("sampleDone", false));
+  const clearSample = () => { const prev = tasks, prevH = habits; store.set("sampleDone", true); setSampleDone(true); setTasks((ts) => ts.filter((x) => !x.seed)); setHabits((hs) => clearSeedHabits(hs)); setSample({}); pushUndo("örnek verileri temizleme", prev); notify("Örnek veriler temizlendi", { label: "Geri Al", run: () => { setTasks(prev); setHabits(prevH); setSample(sampleHistory()); } }); };
   /* ── arşiv: belli bir tarihten önce tamamlanan görevleri sıkıştırıp kenara kaldır ── */
   const archiveApi = {
     list: archive,
@@ -492,7 +493,7 @@ function App() {
   const lights = <Lights onClose={() => setMin(true)} onMin={() => setMin(true)} onZoom={() => setZoom((z) => !z)} />;
   const openDay = (d) => { setFocus(d); setCalMode("hafta"); go("takvim"); };
   const page = {
-    bugun: <TodayPage tasks={tasks} lists={lists} act={act} gev={{ tasks: tasksG, lists: listsG, act: actG }} go={go} counts={counts} openDay={openDay} prefs={prefs} habits={habits} notes={notes} />,
+    bugun: <TodayPage onClearSample={!sampleDone && (tasks.some((x) => x.seed) || habits.some((h) => h.seed || SEED_HABITS.includes(h.name) && Object.keys(h.log || {}).length > 3)) ? clearSample : null} tasks={tasks} lists={lists} act={act} gev={{ tasks: tasksG, lists: listsG, act: actG }} go={go} counts={counts} openDay={openDay} prefs={prefs} habits={habits} notes={notes} />,
     takvim: <LZ.CalendarPage tasks={tasksG} lists={listsG} act={actG} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
     gorevler: <LZ.TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
     aliskanliklar: <LZ.HabitsRing habits={habits} setHabits={setHabits} notify={notify} />,

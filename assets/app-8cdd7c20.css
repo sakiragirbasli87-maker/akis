@@ -1946,3 +1946,7 @@ html{-webkit-tap-highlight-color:transparent}
 }
 @keyframes tipIn{from{opacity:0;transform:translateY(-6px) scale(.96)}}
 @media (prefers-reduced-motion:reduce){.menu-tip{animation:none}}
+/* ilk kullanımda: Bugün başlığının altında örnek verileri temizleme satırı (bir kez temizlenince gizlenir) */
+.sample-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 14px;font-size:14px;color:var(--tx2)}
+.sample-row .sum-btn{margin-left:0}
+.sum-btn.clr{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}
