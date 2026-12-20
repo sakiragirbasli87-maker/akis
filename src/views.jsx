@@ -510,15 +510,16 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
       {SR && !ai?.busy && <button className={`qa-mic ${rec ? "on" : ""} ${!v.trim() && !rec ? "wide" : ""}`} onClick={listen} aria-label={rec ? "Dinlemeyi durdur" : "Konuşarak ekle"} title={rec ? "Dinliyorum… durdurmak için dokun" : "Konuşarak ekle"}><LuMic size={17} strokeWidth={2.3} />{rec ? <span>Dinliyor</span> : !v.trim() && <span>Söyle</span>}</button>}
       {act.aiOn && !rec && v.trim().length > 2 && <button className={`qa-ai ${ai?.busy ? "busy" : ""}`} onClick={runAi} disabled={ai?.busy} aria-label="Gemini ile düzenle" title="Gemini ile düzenle: görev ve notlara ayır"><LuSparkles size={15} /><span>{ai?.busy ? "Düzenleniyor…" : "Düzenle"}</span></button>}
       {p && (
-        <div className="qa-chips">
+        <div className={`qa-chips ${isNote ? "is-note" : ""}`}>
           <button className={`chip btn-chip ${menu?.k === "list" ? "open" : ""}`} onClick={open("list")}><span className="dot" style={{ background: L[curK]?.color }} />{L[curK]?.name}<LuChevronDown size={10} className="cv" /></button>
-          {!isNote && <>
+          {/* görev ↔ not geçişinde kutu boyu değişmesin: not modunda görev çipleri yer tutar ama görünmez */}
+          <span className="qa-tchips" aria-hidden={isNote || undefined} style={{ display: "contents", visibility: isNote ? "hidden" : undefined }}>
             <button className={`chip btn-chip ${menu?.k === "date" ? "open" : ""}`} onClick={open("date")}><LuCalendar size={11} />{p.date ? dayLabel(p.date, true) + (p.end ? " – " + dayLabel(p.end, true) : "") : "Tarih yok"}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${p.time ? "" : "ghost"} ${menu?.k === "time" ? "open" : ""}`} onClick={open("time")}><LuClock size={11} />{p.time ? `${p.time} · ${relMin(p.dur || act.defDur || 30)}` : "Saat"}<LuChevronDown size={10} className="cv" /></button>
             <button className="chip btn-chip qa-adv" onClick={() => { act.create({ ...p, title: p.title || v.trim(), dur: p.time ? p.dur || act.defDur || 30 : act.defDur || 30 }); setV(""); setOv({}); setMenu(null); setKind(null); }} title="Tüm ayarlar: ikon, süre, liste, öncelik, tekrar, not" aria-label="Gelişmiş seçenekler"><LuSlidersHorizontal size={11} />Gelişmiş</button>
             <button className={`chip btn-chip ${menu?.k === "prio" ? "open" : ""}`} onClick={open("prio")}><PrioIcon n={p.prio} size={11} />{prioOf(p.prio)[1]}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${p.repeat !== "none" ? "" : "ghost"} ${menu?.k === "repeat" ? "open" : ""}`} onClick={open("repeat")}><LuRepeat size={11} />{p.repeat !== "none" ? REPEAT_L[p.repeat] : "Tekrar"}<LuChevronDown size={10} className="cv" /></button>
-          </>}
+          </span>
           <button className="btn pri qa-add" onClick={submit}>{isNote ? "Nota Ekle" : "Ekle"}</button>
         </div>
       )}
