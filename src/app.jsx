@@ -153,6 +153,11 @@ function App() {
   const [noteDay, setNoteDay] = useState(null);
   const [min, setMin] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  // ilk açılışta bir kez: menünün yerini gösteren baloncuk (telefonda); menü açılınca, dokununca ya da 9 sn sonra kaybolur
+  const [menuTip, setMenuTip] = useState(false);
+  const hideTip = () => { setMenuTip(false); try { localStorage.setItem("akis:menuTip", "1"); } catch {} };
+  useEffect(() => { let a, b; try { if (localStorage.getItem("akis:menuTip") || innerWidth > 860) return; } catch { return; } a = setTimeout(() => setMenuTip(true), 1800); b = setTimeout(hideTip, 1800 + 9000); return () => { clearTimeout(a); clearTimeout(b); }; }, []);
+  useEffect(() => { if (drawer && menuTip) hideTip(); }, [drawer]);
   // telefonda kenar çubuğu: ekranın sol kenarından sağa çekince açılır (parmağı izler), açıkken sola itince kapanır
   const drawerRef = useRef(false); drawerRef.current = drawer;
   useEffect(() => {
@@ -509,7 +514,8 @@ function App() {
         <DrawerCtx.Provider value={openDrawer}><main className="main">
           <div className="toolbar">
             {!side && <div className="hide-narrow" style={{ marginRight: 6 }}>{lights}</div>}
-            <button className="tb menu-btn" onClick={() => setDrawer(true)} aria-label="Menü"><LuMenu size={17} /></button>
+            <button className="tb menu-btn" onClick={() => { setDrawer(true); hideTip(); }} aria-label="Menü"><LuMenu size={17} /></button>
+            {menuTip && <div className="menu-tip" role="note" onClick={hideTip}><b>Listeler ve Ayarlar burada</b><span>Dokun ya da ekranın solundan çek · Ayarlar sağ üstteki profilde de var</span></div>}
             <button className="tb hide-narrow" onClick={() => setSide((s) => !s)} aria-label="Kenar çubuğu"><LuPanelLeft size={16} /></button>
             <button className={`tb ${hist.i === 0 ? "hide-narrow" : ""}`} onClick={back} disabled={hist.i === 0} aria-label="Geri"><LuChevronLeft size={18} /></button>
             <button className="tb hide-narrow" onClick={fwd} disabled={hist.i >= hist.list.length - 1} aria-label="İleri"><LuChevronRight size={18} /></button>
@@ -530,7 +536,7 @@ function App() {
                   <LuChevronDown className="acct-chev hide-narrow" size={13} strokeWidth={2.4} />
                 </button></>
               ) : (
-                <button className="acct-btn guest" onClick={acct.open} aria-label="Giriş yap"><span className="av-ring"><span className="av pro"><LuUser size={14} strokeWidth={2.2} /></span></span><span className="acct-n">{acct.user === undefined ? "…" : "Giriş yap"}</span></button>
+                <button className="acct-btn guest" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMeMenu({ left: Math.max(8, r.right - 240), top: r.bottom + 6 }); }} aria-label="Giriş yap ve ayarlar"><span className="av-ring"><span className="av pro"><LuUser size={14} strokeWidth={2.2} /></span></span><span className="acct-n">{acct.user === undefined ? "…" : "Giriş yap"}</span></button>
               )}
             </div>
           </div>
@@ -543,14 +549,22 @@ function App() {
       {acctOpen && <AccountSheet close={() => setAcctOpen(false)} avail={sync.avail} notify={notify} />}
       {pushAsk && <PushAskSheet close={() => setPushAsk(false)} enable={async () => { setPushAsk(false); await setPush(true); }} />}
       {acctSet && sync.user && <AccountSettingsSheet user={sync.user} close={() => setAcctSet(false)} notify={notify} signOut={acct.signOut} />}
-      {meMenu && acct.user && (
+      {meMenu && (
         <>
           <div className="spot-scrim" style={{ zIndex: 119 }} onMouseDown={() => setMeMenu(null)} />
-          <MenuList cls="ctx mectx" style={meMenu} close={() => setMeMenu(null)} items={[
+          <MenuList cls="ctx mectx" style={meMenu} close={() => setMeMenu(null)} items={acct.user ? [
             { label: acct.user.email || acct.user.name, disabled: true },
+            { sep: true },
+            { label: "Ayarlar", run: () => go("ayarlar") },
+            { label: "İpuçları", run: () => go("ipuclari") },
             { sep: true },
             { label: "Hesap Ayarları…", run: acct.settings },
             { label: "Çıkış Yap", danger: true, run: acct.signOut },
+          ] : [
+            { label: "Giriş Yap…", run: acct.open },
+            { sep: true },
+            { label: "Ayarlar", run: () => go("ayarlar") },
+            { label: "İpuçları", run: () => go("ipuclari") },
           ]} />
         </>
       )}
