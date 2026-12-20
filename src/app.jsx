@@ -153,6 +153,41 @@ function App() {
   const [noteDay, setNoteDay] = useState(null);
   const [min, setMin] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  // telefonda kenar çubuğu: ekranın sol kenarından sağa çekince açılır (parmağı izler), açıkken sola itince kapanır
+  const drawerRef = useRef(false); drawerRef.current = drawer;
+  useEffect(() => {
+    const narrow = () => innerWidth <= 860;
+    let g = null; // { x0, y0, open, dir, w, side, scrim }
+    const start = (e) => {
+      if (!narrow() || e.touches.length !== 1) return;
+      const t = e.touches[0], open = drawerRef.current;
+      if (!open && t.clientX > 28) return;                     // kapalıyken yalnız sol kenardan
+      if (open && e.target.closest?.("input,textarea,[contenteditable]")) return;
+      const side = document.querySelector(".side"); if (!side) return;
+      g = { x0: t.clientX, y0: t.clientY, open, dir: 0, w: side.getBoundingClientRect().width + 16, side };
+    };
+    const move = (e) => {
+      if (!g) return;
+      const t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+      if (!g.dir) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; g.dir = Math.abs(dx) > Math.abs(dy) * 1.2 ? 1 : -1; if (g.dir < 0) { g = null; return; } }
+      if (g.open && dx > 0) return;
+      e.preventDefault();
+      const p = Math.max(0, Math.min(1, g.open ? 1 + dx / g.w : dx / g.w)); const now = performance.now(); g.p = p; if (g.lt) g.v = (dx - g.lx) / Math.max(1, now - g.lt); g.lx = dx; g.lt = now; // hız: px/ms
+      g.side.style.transition = "none"; g.side.style.transform = `translateX(${(p - 1) * g.w}px)`;
+      document.querySelector(".desk")?.style.setProperty("--dp", p);
+      if (!drawerRef.current) { document.querySelector(".desk")?.classList.add("drawer-drag"); }
+    };
+    const end = () => {
+      if (!g) return; const p = g.p, v = g.v || 0, was = g.open, side = g.side; g = null;
+      if (p == null) return;
+      const open = v > 0.45 ? true : v < -0.45 ? false : p > 0.4; // hızlı fiske ya da yarıdan fazla
+      side.style.transition = ""; side.style.transform = "";
+      document.querySelector(".desk")?.classList.remove("drawer-drag");
+      if (open !== was) setDrawer(open);
+    };
+    addEventListener("touchstart", start, { passive: true }); addEventListener("touchmove", move, { passive: false }); addEventListener("touchend", end); addEventListener("touchcancel", end);
+    return () => { removeEventListener("touchstart", start); removeEventListener("touchmove", move); removeEventListener("touchend", end); removeEventListener("touchcancel", end); };
+  }, []);
   const openDrawer = useCallback(() => setDrawer(true), []);
   const [spot, setSpot] = useState(false);
   const [meMenu, setMeMenu] = useState(null);
