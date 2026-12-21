@@ -1699,8 +1699,9 @@ function Tips() {
   );
 }
 
-function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, exportData, importData, downloadBackup, applyBackup, resetAll, archive, cloudSize = 0 }) {
+function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, loadSample, exportData, importData, downloadBackup, applyBackup, resetAll, archive, cloudSize = 0 }) {
   const [bk, setBk] = useState(null); // { b, sum } | { err }
+  const [confirmReset, setConfirmReset] = useState(false);
   const fileIn = useRef(null);
   const readFile = (f) => { if (!f) return; const r = new FileReader(); r.onload = () => { try { const b = parseBackup(String(r.result)); setBk({ b, sum: backupSummary(b), name: f.name }); } catch (e) { setBk({ err: e.message, name: f.name }); } }; r.onerror = () => setBk({ err: "Dosya okunamadı.", name: f.name }); r.readAsText(f); };
   const set = (k, v) => setPrefs({ ...prefs, [k]: v });
@@ -1784,6 +1785,7 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, exportD
       </GlassPop>}
       <h2 className="rise" style={dly(0.16)}>Veriler</h2>
       <div className="box form rise" style={dly(0.18)}>
+        {loadSample && <div className="fr"><div className="l">Örnek verileri yükle<small>Uygulamayı denemek için örnek görevler, alışkanlıklar, bir not ve Verimlilik geçmişi ekler; seninkilere dokunmaz</small></div><button className="btn" onClick={loadSample}>Yükle</button></div>}
         <div className="fr"><div className="l">Örnek verileri temizle<small>Örnek görevleri, örnek alışkanlıkları ve Verimlilik'teki örnek geçmişi kaldırır. Seninkiler kalır.</small></div><button className="btn" onClick={clearSample}>Temizle</button></div>
         {downloadBackup && <div className="fr"><div className="l">Dosya olarak indir<small>Tüm görevler, alışkanlıklar ve notlar tek bir .json dosyasında</small></div><button className="btn" onClick={downloadBackup}><LuDownload size={12} />İndir</button></div>}
         {applyBackup && <div className="fr"><div className="l">Dosyadan yükle<small>Önce içindekileri gösterir; birleştirmeyi ya da değiştirmeyi sen seçersin</small></div><button className="btn" onClick={() => fileIn.current?.click()}><LuUpload size={12} />Dosya seç</button>
@@ -1798,7 +1800,7 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, exportD
             <div className="gu-bar"><span style={{ width: Math.min(100, Math.max(1, cloudSize / 1e4)) + "%", background: cloudSize > 850000 ? "var(--red)" : cloudSize > 600000 ? "var(--orange)" : "linear-gradient(90deg,#30D158,#64D2FF)" }} /></div></div></div>
         <GeminiUsage />
         </>}
-        <div className="fr"><div className="l" style={{ color: "var(--red)" }}>Her şeyi sıfırla<small>Örnek verilerle baştan başlar</small></div><button className="btn" onClick={resetAll}>Sıfırla</button></div>
+        <div className="fr"><div className="l" style={{ color: "var(--red)" }}>Her şeyi sil<small>Bütün görevler, alışkanlıklar ve notlar silinir; örnek veri yüklenmez</small></div><button className="btn" onClick={() => (confirmReset ? (setConfirmReset(false), resetAll()) : setConfirmReset(true))}>{confirmReset ? "Emin misin? Sil" : "Sil"}</button></div>
         <div className="fr"><div className="l">Sürüm<small>Yeni sürüm uygulama açılınca kendiliğinden yüklenir</small></div><span className="ver-tag">{APP_VER}</span></div>
       </div>
     </>
@@ -1861,11 +1863,43 @@ function ArchiveBox({ archive }) {
 
 /* ═════════ SHEETS & SPOTLIGHT ═════════ */
 // @lazy}
-function TaskSheet({ init, lists, close, onSave, onDelete }) {
+function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
   useBackClose(close);
   const editing = !!init.id;
   const [f, setF] = useState({ title: "", date: today(), time: null, dur: 60, list: "kisisel", prio: 0, repeat: "none", note: "", ...init });
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  // yapay zekâ düzenlemesi: başlığa yazılan "yarın 9'da diş hekimi 45 dk #iş" gibi metinden alanları doldurur
+  const [aiSt, setAiSt] = useState(null); // null | { busy } | { done, prev, what, src } | { err, prev? }
+  const aiFix = async () => {
+    const text = f.title.trim(); if (!text || aiSt?.busy) return;
+    const prev = f, RP = { gunluk: "daily", haftaici: "weekdays", haftasonu: "weekend", haftalik: "weekly", aylik: "monthly", yillik: "yearly" };
+    const cap = (t) => (t ? t[0].toLocaleUpperCase("tr") + t.slice(1) : t);
+    const p = parseQuick(text, lists, f.list), patch = { title: cap(p.title) || text };
+    if (p.date) patch.date = p.date; if (p.time) { patch.time = p.time; patch.dur = p.dur || f.dur || 30; } else if (p.dur) patch.dur = p.dur;
+    if (p.list !== f.list) patch.list = p.list; if (p.prio) patch.prio = p.prio; if (p.repeat !== "none") patch.repeat = p.repeat;
+    let src = "yerel";
+    if (ai?.on) {
+      setAiSt({ busy: true });
+      try {
+        const { raw } = await ai.organize(spokenTime(text));
+        const g = (raw || []).find((r) => r.tur === "gorev") || (raw || [])[0];
+        if (g) {
+          src = "Gemini";
+          if (g.baslik) patch.title = cap(String(g.baslik).trim().slice(0, 140));
+          if (/^\d{4}-\d{2}-\d{2}$/.test(g.tarih || "")) patch.date = g.tarih;
+          if (/^\d{2}:\d{2}$/.test(g.saat || "")) { patch.time = g.saat; patch.dur = +g.sure > 0 ? Math.min(600, +g.sure) : patch.dur || f.dur || 30; }
+          if (lists.some((l) => l.id === g.liste)) patch.list = g.liste;
+          if (g.oncelik !== undefined && g.oncelik !== "") patch.prio = Math.max(-1, Math.min(2, Math.round(+g.oncelik) || 0));
+          if (RP[g.tekrar]) patch.repeat = RP[g.tekrar];
+          if (g.ikon && ICONS[g.ikon]) { autoIc.current = false; patch.icon = g.ikon; }
+        }
+      } catch (e) { src = "yerel"; setAiSt({ err: e.user ? e.message : "Gemini yanıt vermedi; yerel düzenleme uygulandı." }); }
+    }
+    const L = { date: "tarih", time: "saat", dur: "süre", list: "liste", prio: "öncelik", repeat: "tekrar", icon: "ikon" };
+    const what = Object.keys(patch).filter((k) => k !== "title" && JSON.stringify(patch[k]) !== JSON.stringify(f[k])).map((k) => L[k]).filter(Boolean);
+    setF((x) => ({ ...x, ...patch }));
+    setAiSt((s) => (s?.err ? { ...s, prev } : { done: true, prev, what, src }));
+  };
   const ok = f.title.trim().length > 0;
   const save = () => ok && onSave({ ...f, title: f.title.trim() });
   const lc = lists.find((l) => l.id === f.list)?.color;
@@ -1885,8 +1919,13 @@ function TaskSheet({ init, lists, close, onSave, onDelete }) {
               <button className={`ts-ic ${ipOpen ? "open" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-expanded={ipOpen} aria-label={hasIcon(f.icon) ? `İkon: ${iconLabel(f.icon)}, değiştir` : "İkon seç"} title="İkon seç">
                 {hasIcon(f.icon) ? <IconTile k={f.icon} size={40} /> : <span className="inone"><LuPlus size={16} /></span>}
               </button>
-              <input autoFocus value={f.title} onChange={(e) => set("title", e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Ne yapılacak?" aria-label="Başlık" />
+              <input autoFocus value={f.title} onChange={(e) => { set("title", e.target.value); if (aiSt && !aiSt.busy) setAiSt(null); }} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Ne yapılacak? örn. “yarın 9'da diş hekimi 45 dk”" aria-label="Başlık" />
+              <button className={`ts-ai ${aiSt?.busy ? "busy" : ""}`} onClick={aiFix} disabled={!f.title.trim() || aiSt?.busy} aria-label="Yapay zekâyla düzenle" title="Yazdığından tarih, saat, süre, liste ve tekrarı doldur"><LuSparkles size={16} />{aiSt?.busy ? "Düzenleniyor…" : "Düzenle"}</button>
             </div>
+            {aiSt && !aiSt.busy && <div className={`ts-aimsg ${aiSt.err ? "err" : ""}`} role="status">
+              {aiSt.err ? aiSt.err : aiSt.what.length ? `${aiSt.src === "Gemini" ? "Yapay zekâ" : "Akış"} doldurdu: ${aiSt.what.join(", ")}` : "Değiştirilecek bir şey bulunamadı"}
+              {aiSt.prev && <button onClick={() => { setF(aiSt.prev); setAiSt(null); }}>Geri al</button>}
+            </div>}
             <div className="ts-cap">{hasIcon(f.icon) ? <>{iconLabel(f.icon)}{autoIc.current ? " · başlıktan seçildi" : ""} · <button onClick={() => setIpOpen((o) => !o)}>{ipOpen ? "kapat" : "değiştir"}</button></> : <button onClick={() => setIpOpen(true)}>İkon seç</button>}</div>
             {ipOpen && <IconPicker value={f.icon} hint={f.title} onPick={(k) => { autoIc.current = false; set("icon", k); setIpOpen(false); }} />}
           </section>

@@ -314,19 +314,19 @@ function App() {
       const prev = st.current.tasks, x = prev.find((y) => y.id === srcId); if (!x) return;
       const nid = uid();
       if (how === "rest") {
-        const n = { ...x, id: nid, date, done: false, doneAt: null, seed: false, skip: (x.skip || []).filter((d) => d > date) };
-        setTasks((ts) => [...ts.map((y) => (y.id === srcId ? { ...y, until: addDays(date, -1), seed: false } : y)), n]);
+        const n = { ...x, id: nid, date, done: false, doneAt: null, skip: (x.skip || []).filter((d) => d > date) };
+        setTasks((ts) => [...ts.map((y) => (y.id === srcId ? { ...y, until: addDays(date, -1) } : y)), n]);
         setSheet({ ...n });
       } else {
-        const n = { ...x, id: nid, date, repeat: "none", done: how === "done", doneAt: how === "done" ? Date.now() : null, seed: false }; delete n.skip; delete n.until;
-        setTasks((ts) => [...ts.map((y) => (y.id === srcId ? { ...y, skip: [...(y.skip || []), date], seed: false } : y)), n]);
+        const n = { ...x, id: nid, date, repeat: "none", done: how === "done", doneAt: how === "done" ? Date.now() : null }; delete n.skip; delete n.until;
+        setTasks((ts) => [...ts.map((y) => (y.id === srcId ? { ...y, skip: [...(y.skip || []), date] } : y)), n]);
         if (how === "done") { navigator.vibrate?.(10); notify(`Tamamlandı · ${dayLabel(date, true)}`, { label: "Geri Al", run: () => setTasks(prev) }, "ok", x.title); }
         else setSheet({ ...n });
       }
     },
     update: (id, patch, msg) => {
       const prev = st.current.tasks;
-      setTasks((ts) => ts.map((x) => (x.id === id ? { ...x, ...patch, seed: false } : x)));
+      setTasks((ts) => ts.map((x) => (x.id === id ? { ...x, ...patch } : x)));
       const o = prev.find((x) => x.id === id), cf = o && ("time" in patch || "date" in patch || "dur" in patch) ? clashWith({ ...o, ...patch }, prev) : null;
       if (msg || cf) { if (msg) pushUndo("taşıma", prev); notify((msg || "Kaydedildi") + (cf ? ` · aynı saatte “${cf.title}” var` : ""), msg ? { label: "Geri Al", run: restore } : null); }
     },
@@ -334,20 +334,20 @@ function App() {
       const prev = st.current.tasks;
       const x = prev.find((y) => y.id === id); if (!x) return;
       const done = !x.done;
-      let next = prev.map((y) => (y.id === id ? { ...y, done, doneAt: done ? Date.now() : null, seed: false } : y));
+      let next = prev.map((y) => (y.id === id ? { ...y, done, doneAt: done ? Date.now() : null } : y));
       const nd = done && nextRepeat(x);
-      if (nd && !prev.some((y) => y.title === x.title && y.date === nd && y.list === x.list)) next = [...next, { ...x, id: uid(), date: nd, done: false, doneAt: null, seed: false }];
+      if (nd && !prev.some((y) => y.title === x.title && y.date === nd && y.list === x.list)) next = [...next, { ...x, id: uid(), date: nd, done: false, doneAt: null, seed: !!x.seed }];
       setTasks(next);
       if (done) { navigator.vibrate?.(10); notify(nd ? `Tamamlandı · sonraki: ${dayLabel(nd, true)}` : "Tamamlandı", { label: "Geri Al", run: () => { setTasks(prev); } }, "ok", x.title); }
     },
     postpone: (list) => {
       const prev = st.current.tasks, ids = new Set(list.map((x) => x.id));
-      setTasks((ts) => ts.map((x) => (ids.has(x.id) ? { ...x, date: addDays(x.date && x.date > today() ? x.date : today(), 1), seed: false } : x)));
+      setTasks((ts) => ts.map((x) => (ids.has(x.id) ? { ...x, date: addDays(x.date && x.date > today() ? x.date : today(), 1) } : x)));
       pushUndo("erteleme", prev);
       notify(list.length > 1 ? `${list.length} görev yarına ertelendi` : `“${list[0].title}” yarına ertelendi`, { label: "Geri Al", run: restore });
     },
     dup: (list) => {
-      const copies = list.map((x) => ({ ...x, id: uid(), title: x.title + " (kopya)", done: false, doneAt: null, seed: false }));
+      const copies = list.map((x) => ({ ...x, id: uid(), title: x.title + " (kopya)", done: false, doneAt: null }));
       setTasks((ts) => [...ts, ...copies]);
       notify(list.length > 1 ? `${list.length} görev çoğaltıldı` : `“${list[0].title}” çoğaltıldı`, null, "ok");
     },
@@ -355,8 +355,8 @@ function App() {
     // akşam kapanışı: { id: { done: true } | { date } } — hepsi tek Geri Al ile döner
     closeDay: (map) => {
       const prev = st.current.tasks, ids = Object.keys(map); if (!ids.length) return;
-      let next = prev.map((x) => { const m = map[x.id]; if (!m) return x; return m.done ? { ...x, done: true, doneAt: Date.now(), seed: false } : { ...x, date: m.date, seed: false }; });
-      prev.filter((x) => map[x.id]?.done && !x.done).forEach((x) => { const nd = nextRepeat(x); if (nd && !next.some((y) => y.title === x.title && y.date === nd && y.list === x.list)) next = [...next, { ...x, id: uid(), date: nd, done: false, doneAt: null, seed: false }]; });
+      let next = prev.map((x) => { const m = map[x.id]; if (!m) return x; return m.done ? { ...x, done: true, doneAt: Date.now() } : { ...x, date: m.date }; });
+      prev.filter((x) => map[x.id]?.done && !x.done).forEach((x) => { const nd = nextRepeat(x); if (nd && !next.some((y) => y.title === x.title && y.date === nd && y.list === x.list)) next = [...next, { ...x, id: uid(), date: nd, done: false, doneAt: null, seed: !!x.seed }]; });
       setTasks(next); pushUndo("günü kapatma", prev);
       const d = ids.filter((k) => map[k].done).length, m = ids.length - d;
       notify(`Gün kapandı · ${d ? d + " tamamlandı" : ""}${d && m ? ", " : ""}${m ? m + " taşındı" : ""}`, { label: "Geri Al", run: restore }, "ok");
@@ -372,12 +372,12 @@ function App() {
     actions: (ids) => setActSheet([].concat(ids)),
     bulkPatch: (ids, patch, msg) => {
       const set = new Set(ids), prev = st.current.tasks;
-      setTasks((ts) => ts.map((x) => (set.has(x.id) ? { ...x, ...(typeof patch === "function" ? patch(x) : patch), seed: false } : x)));
+      setTasks((ts) => ts.map((x) => (set.has(x.id) ? { ...x, ...(typeof patch === "function" ? patch(x) : patch) } : x)));
       pushUndo("toplu değişiklik", prev); notify(msg, { label: "Geri Al", run: restore }, "ok");
     },
     bulkDone: (ids) => {
-      const prev = st.current.tasks, set = new Set(ids); let next = prev.map((y) => (set.has(y.id) && !y.done ? { ...y, done: true, doneAt: Date.now(), seed: false } : y));
-      prev.filter((x) => set.has(x.id) && !x.done).forEach((x) => { const nd = nextRepeat(x); if (nd && !next.some((y) => y.title === x.title && y.date === nd && y.list === x.list)) next = [...next, { ...x, id: uid(), date: nd, done: false, doneAt: null, seed: false }]; });
+      const prev = st.current.tasks, set = new Set(ids); let next = prev.map((y) => (set.has(y.id) && !y.done ? { ...y, done: true, doneAt: Date.now() } : y));
+      prev.filter((x) => set.has(x.id) && !x.done).forEach((x) => { const nd = nextRepeat(x); if (nd && !next.some((y) => y.title === x.title && y.date === nd && y.list === x.list)) next = [...next, { ...x, id: uid(), date: nd, done: false, doneAt: null, seed: !!x.seed }]; });
       setTasks(next); navigator.vibrate?.(10); pushUndo("tamamlama", prev);
       notify(`${ids.length} görev tamamlandı`, { label: "Geri Al", run: restore }, "ok");
     },
@@ -388,7 +388,7 @@ function App() {
       const prev = st.current.tasks, t = today(), nm = nowMin();
       setTasks((ts) => ts.map((x) => {
         if (!(x.id in map)) return x;
-        const d = map[x.id], n = { ...x, date: d, seed: false };
+        const d = map[x.id], n = { ...x, date: d };
         if (!d || (d === t && x.time && hm(x.time) <= nm)) { n.time = null; n.dur = 0; } // saati geçmişse/ tarihsizse saatsiz olsun
         return n;
       }));
@@ -423,7 +423,7 @@ function App() {
   const saveSheet = (f) => {
     if (f.id) {
       const prev = st.current.tasks;
-      setTasks((ts) => ts.map((x) => (x.id === f.id ? { ...x, ...f, dur: f.time ? f.dur || st.current.prefs.dur || 30 : 0, seed: false } : x)));
+      setTasks((ts) => ts.map((x) => (x.id === f.id ? { ...x, ...f, dur: f.time ? f.dur || st.current.prefs.dur || 30 : 0 } : x)));
       pushUndo("düzenleme", prev);
       notify("Değişiklikler kaydedildi", { label: "Geri Al", run: restore }, "ok", f.title);
     } else act.add({ ...f, dur: f.time ? f.dur : 0 });
@@ -602,7 +602,22 @@ function App() {
     store.set("sampleDone", true); setSampleDone(true);
     notify(mode === "merge" ? "Yedek birleştirildi" : "Veriler yedekle değiştirildi", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); setArchive(prev.archive); } }, "ok");
   };
-  const resetAll = () => { const prev = { tasks, lists, habits, notes, archive }; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setNotes({}); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); setArchive(prev.archive); } }); };
+  // her şeyi sıfırla: bütün veriler silinir, örnek veriler yüklenmez (tek Geri Al ile döner)
+  const resetAll = () => {
+    const prev = { tasks, lists, habits, notes, archive, sample, sampleDone };
+    setArchive([]); setTasks([]); setLists(LISTS0); setHabits([]); setNotes({}); setSample({}); store.set("sampleDone", true); setSampleDone(true); undo.current = [];
+    notify("Her şey silindi", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); setArchive(prev.archive); setSample(prev.sample); store.set("sampleDone", prev.sampleDone); setSampleDone(prev.sampleDone); } }, "ok");
+  };
+  // örnek verileri yükle: mevcut verilere dokunmadan örnek görevler, alışkanlıklar, not ve Verimlilik geçmişi eklenir
+  const loadSample = () => {
+    const prev = { tasks, habits, notes, sample }, t = today();
+    const st = seedTasks().map((x) => ({ ...x, id: uid(), seed: true }));
+    const sh = seedHabits().filter((h) => !habits.some((y) => y.name === h.name)).map((h) => ({ ...h, id: uid(), seed: true }));
+    setTasks((ts) => [...ts.filter((x) => !x.seed), ...st]); setHabits((hs) => [...hs, ...sh]);
+    setNotes((n) => (String(n[t] || "").includes(SAMPLE_NOTE) ? n : { ...n, [t]: n[t] ? SAMPLE_NOTE + "\n" + n[t] : SAMPLE_NOTE }));
+    setSample(sampleHistory()); store.set("sampleDone", false); setSampleDone(false);
+    notify("Örnek veriler yüklendi · Bugün sayfasından tek dokunuşla temizleyebilirsin", { label: "Geri Al", run: () => { setTasks(prev.tasks); setHabits(prev.habits); setNotes(prev.notes); setSample(prev.sample); store.set("sampleDone", true); setSampleDone(true); } }, "ok");
+  };
   const refresh = () => { setFocus(today()); notify("Güncellendi", null, "ok"); };
 
   useEffect(() => { try { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#000000" : "#ffffff"); document.documentElement.style.background = document.body.style.background = dark ? "#000" : "#fff"; } catch {} }, [dark]);
@@ -655,7 +670,7 @@ function App() {
     verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} habits={habitsA} notes={notes} />,
     notlar: <LZ.NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} act={act} />,
     ipuclari: <LZ.Tips />,
-    ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} gcal={gcal} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} downloadBackup={downloadBackup} applyBackup={applyBackup} resetAll={resetAll} archive={archiveApi} cloudSize={cloudSize} />,
+    ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} gcal={gcal} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} loadSample={loadSample} exportData={exportData} importData={importData} downloadBackup={downloadBackup} applyBackup={applyBackup} resetAll={resetAll} archive={archiveApi} cloudSize={cloudSize} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;
@@ -701,7 +716,7 @@ function App() {
           </div>
           <Scroller key={view === "takvim" ? "takvim" : route} dir={hist.dir} onRefresh={refresh}><Suspense fallback={<div className="lz-wait" aria-busy="true" />}>{page}</Suspense></Scroller>
           <TabBar view={view} go={go} badge={tasks.filter((x) => x.date === today() && !x.done).length} />
-          {sheet && <TaskSheet init={sheet} lists={lists} close={() => setSheet(null)} onSave={saveSheet} onDelete={(id) => { act.remove(tasks.filter((x) => x.id === id)); setSheet(null); }} />}
+          {sheet && <TaskSheet ai={{ on: act.aiOn, organize: act.aiOrganize }} init={sheet} lists={lists} close={() => setSheet(null)} onSave={saveSheet} onDelete={(id) => { act.remove(tasks.filter((x) => x.id === id)); setSheet(null); }} />}
         </main></DrawerCtx.Provider>
       </div>
       {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon logo"><AppLogo size={48} /></div><span className="run" /></button></div>}

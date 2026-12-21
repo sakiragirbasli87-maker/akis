@@ -2234,3 +2234,15 @@ html,body{overflow-x:hidden;overscroll-behavior-x:none}
 .desk,.content.page{overflow-x:hidden;overscroll-behavior-x:none}
 .lbox,.tbl-wrap,.box.nlist{overflow-x:hidden}
 .strip,.heat-scroll,.hstrip,.runs,.cal-body,.cal,.qa-chips,.rs-o,.ta-c{overscroll-behavior-x:contain}
+/* Plan Ekle · yapay zekâ ile düzenle */
+.ts-ai{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:var(--tx);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s,opacity .15s}
+.ts-ai svg{color:#9ec5ff}
+.ts-ai:hover:not(:disabled){background:rgba(255,255,255,.12)}
+.ts-ai:disabled{opacity:.45;cursor:default}
+.ts-ai.busy{opacity:1}.ts-ai.busy svg{animation:tsAiP 1s ease-in-out infinite}
+@keyframes tsAiP{50%{opacity:.35;transform:scale(.85)}}
+.ts-aimsg{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-2px 12px 8px;font-size:13px;color:#b8bcc6}
+.ts-aimsg.err{color:#ff8a80}
+.ts-aimsg button{min-height:32px;padding:0 4px;border:0;background:none;color:#7fb2ff;font:inherit;font-weight:600;cursor:pointer}
+@media (max-width:520px){.ts-ai{padding:0 12px}.ts-ai span{display:none}}
+@media (prefers-reduced-motion:reduce){.ts-ai.busy svg{animation:none}}
