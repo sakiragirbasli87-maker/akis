@@ -2440,3 +2440,21 @@ html.sheet-up .tabbar,html.sheet-up .tedge{transform:translateY(calc(100% + 24px
 .ts-bs .ts-v .seg.sm button{padding:0 4px}
 .ts-bs .ts-v .ts-date{flex:none;width:128px;max-width:128px}
 @media (max-width:380px){.ts-bs .ts-v .ts-date{width:116px}}
+/* Plan Ekle: bölümler sıkışıp üst üste binmesin (kaydırılan alanda küçülmezler) */
+.ts-bs .sheet-b.ts > *{flex-shrink:0}
+.ts-bs .ts-g{overflow:visible}
+.ts-bs .ts-time{padding:8px 12px 12px;gap:10px}
+.ts-bs .ts-dur{flex-direction:row;align-items:center;gap:8px}
+.ts-bs .ts-dur .ts-k{width:44px}
+.ts-bs .ts-dur .ts-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;padding:2px 0}
+.ts-bs .ts-dur .ts-chips::-webkit-scrollbar{display:none}
+.ts-bs .ts-dur .ts-chips > button{width:auto;flex:none;height:36px;padding:0 12px}
+.ts-bs .ts-v .seg.sm button{font-size:14px}
+/* masaüstü: pencere ekrana sığar, içerik kayar, Kaydet her zaman görünür */
+@media (min-width:861px){
+  .sheet.wide.ts-bs{display:flex;flex-direction:column;max-height:calc(100% - 70px);overflow:hidden;animation:tsDrop .24s cubic-bezier(.2,.8,.2,1) both}
+  .ts-bs .sheet-b.ts{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .ts-bs .sheet-f{flex:none}
+  .ts-bs .ts-v .seg.sm button{font-size:13px}
+}
+@keyframes tsDrop{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
