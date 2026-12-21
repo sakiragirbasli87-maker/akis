@@ -310,7 +310,8 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
       <div className="tbar rise" style={dly(base - 0.2)}>
         <div className="seg">{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}{counts[k] > 0 && k !== "bitti" && <span className={`cnt-b ${k === "gecikmis" ? "warn" : ""}`}>{counts[k]}</span>}</button>)}</div>
         <label className="filter"><LuSearch size={12} /><input placeholder="Süz" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} />{q && <button onClick={() => setQ("")} aria-label="Temizle"><LuX size={10} strokeWidth={3} /></button>}</label>
-        <span className="cnt">{sel.length > 1 ? <><Num v={sel.length} /> / </> : null}<Num v={rows.length} /> görev</span>
+{counts.gecikmis > 0 && act.reschedule && <button className="chip rs-btn" onClick={act.reschedule}><LuCalendarClock size={13} />Yeniden planla ({counts.gecikmis})</button>}
+                <span className="cnt">{sel.length > 1 ? <><Num v={sel.length} /> / </> : null}<Num v={rows.length} /> görev</span>
       </div>
       <div className="box tbl-wrap rise" style={{ ...dly(base - 0.1), padding: "0 6px 6px" }} ref={wrap} tabIndex={0} onKeyDown={key}
         onClick={(e) => { if (e.target === e.currentTarget || e.target.tagName === "TABLE") setSel([]); }}>
@@ -631,6 +632,49 @@ function useSwipeClose(close) {
   return [ref, h];
 }
 /* Günün özeti / haftalık rapor: Liquid Glass açılır pencere */
+/* Gecikmişleri yeniden planla: her satır için hızlı tarih seçimi, tek Geri Al */
+function Reschedule({ tasks, lists, act, close }) {
+  const t = today(), nm = nowMin();
+  const L = Object.fromEntries(lists.map((l) => [l.id, l]));
+  const [rows] = useState(() => tasks.filter((x) => !x.done && x.date && status(x, t, nm) === "m").sort(sortTasks));
+  const [pick, setPick] = useState({});
+  const wk = dow(t), weekend = wk < 5 ? addDays(t, 5 - wk) : wk === 5 ? addDays(t, 1) : addDays(t, 6), nextMon = addDays(t, 7 - wk);
+  const OPTS = [["Bugün", t], ["Yarın", addDays(t, 1)], ["Hafta sonu", weekend], ["Gelecek hafta", nextMon], ["Tarihsiz", null]];
+  const n = Object.keys(pick).length;
+  const apply = (m) => { act.bulkDates(m); close(); };
+  if (!rows.length) return <GlassPop label="Yeniden planla" close={close}><div className="rs-empty">Geciken görev yok, harika!</div></GlassPop>;
+  return (
+    <GlassPop label="Gecikmişleri yeniden planla" close={close}>
+      <div className="rs">
+        <div className="rs-h">
+          <div><b>Yeniden planla</b><span>{rows.length} geciken görev</span></div>
+          <button className="btn pri" onClick={() => apply(Object.fromEntries(rows.map((x) => [x.id, t])))}>Hepsini bugüne</button>
+        </div>
+        <ul className="rs-l">
+          {rows.map((x) => {
+            const v = x.id in pick ? pick[x.id] : undefined;
+            return (
+              <li key={x.id}>
+                <div className="rs-t"><span className="dot" style={{ background: L[x.list]?.color }} /><b>{x.title}</b><em>{dayLabel(x.date, true)}{x.time ? ` · ${x.time}` : ""}</em></div>
+                <div className="rs-o" role="group" aria-label={`${x.title} için yeni tarih`}>
+                  {OPTS.map(([l, d]) => <button key={l} className={`chip ${v !== undefined && v === d ? "on" : ""}`} aria-pressed={v !== undefined && v === d} onClick={() => setPick((p) => ({ ...p, [x.id]: d }))}>{l}</button>)}
+                  <label className={`chip rs-d ${v && !OPTS.some(([, d]) => d === v) ? "on" : ""}`}>
+                    {v && !OPTS.some(([, d]) => d === v) ? dayLabel(v, true) : "Tarih seç"}
+                    <input type="date" min={t} aria-label="Tarih seç" onChange={(e) => e.target.value && setPick((p) => ({ ...p, [x.id]: e.target.value }))} />
+                  </label>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="rs-f">
+          <button className="btn" onClick={close}>Vazgeç</button>
+          <button className="btn pri" disabled={!n} onClick={() => apply(pick)}>{n ? `${n} görevi planla` : "Seçim yap"}</button>
+        </div>
+      </div>
+    </GlassPop>
+  );
+}
 function GlassPop({ label, close, children }) {
   const [swRef, swH] = useSwipeClose(close);
   useEffect(() => { const k = (e) => e.key === "Escape" && close(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [close]);
@@ -1091,7 +1135,7 @@ function TasksPage({ tasks, lists, act, listId }) {
         if (!items.length) return null;
         return (
           <section key={g} className="grp rise" style={dly(0.08 + gi * 0.04)}>
-            <h2 className={g === "gecikmis" ? "warn" : ""}>{label} <span><Num v={items.length} /></span></h2>
+            <h2 className={g === "gecikmis" ? "warn" : ""}>{label} <span><Num v={items.length} /></span>{g === "gecikmis" && act.reschedule && <button className="chip rs-btn" onClick={act.reschedule}><LuCalendarClock size={13} />Yeniden planla</button>}</h2>
             <div className="box lbox">{items.slice(0, lim[g] || 40).map((x) => <ListRow key={x.id} x={x} L={L} act={act} />)}</div>
             {items.length > (lim[g] || 40) && <button className="more-btn" onClick={() => more(g, 40)}>Daha fazla göster <span>{items.length - (lim[g] || 40)} görev daha</span></button>}
           </section>

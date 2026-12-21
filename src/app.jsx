@@ -210,6 +210,7 @@ function App() {
   }, []);
   const openDrawer = useCallback(() => setDrawer(true), []);
   const [spot, setSpot] = useState(false);
+  const [resched, setResched] = useState(false); // gecikmişleri yeniden planlama penceresi
   const [meMenu, setMeMenu] = useState(null);
   const [sq, setSq] = useState(""), [sInline, setSInline] = useState(false);
   const sRef = useRef(null);
@@ -322,6 +323,20 @@ function App() {
       const copies = list.map((x) => ({ ...x, id: uid(), title: x.title + " (kopya)", done: false, doneAt: null, seed: false }));
       setTasks((ts) => [...ts, ...copies]);
       notify(list.length > 1 ? `${list.length} görev çoğaltıldı` : `“${list[0].title}” çoğaltıldı`, null, "ok");
+    },
+    // toplu yeniden planlama: { id: "YYYY-MM-DD" | null } — tek Geri Al hepsini geri alır
+    reschedule: () => setResched(true),
+    bulkDates: (map) => {
+      const ids = Object.keys(map); if (!ids.length) return;
+      const prev = st.current.tasks, t = today(), nm = nowMin();
+      setTasks((ts) => ts.map((x) => {
+        if (!(x.id in map)) return x;
+        const d = map[x.id], n = { ...x, date: d, seed: false };
+        if (!d || (d === t && x.time && hm(x.time) <= nm)) { n.time = null; n.dur = 0; } // saati geçmişse/ tarihsizse saatsiz olsun
+        return n;
+      }));
+      pushUndo("yeniden planlama", prev);
+      notify(`${ids.length} görev yeniden planlandı`, { label: "Geri Al", run: restore }, "ok");
     },
     remove: (list) => {
       if (!list.length) return;
@@ -620,6 +635,7 @@ function App() {
           ]} />
         </>
       )}
+      {resched && <Reschedule tasks={tasks} lists={lists} act={act} close={() => setResched(false)} />}
       {spot && <Spotlight close={() => { setSpot(false); if (sInline) { setSInline(false); setSq(""); document.activeElement?.blur?.(); } }} tasks={tasks} lists={lists} go={go} act={act} inline={sInline} q={sq} />}
       {note && (
         <div className="notif" role="status" key={note.id}>

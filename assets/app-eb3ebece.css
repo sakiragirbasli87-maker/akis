@@ -2063,3 +2063,27 @@ html{-webkit-tap-highlight-color:transparent}
 .vc-t{display:flex;align-items:center;gap:8px;font-size:17px}
 .vc-s{color:var(--tx2);font-size:14px;margin-bottom:6px}
 .vc-b .btn{min-height:48px;justify-content:center;font-size:16px;border-radius:14px}
+/* gecikmişleri yeniden planla */
+.rs-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:18px;background:color-mix(in srgb,var(--orange) 18%,transparent);color:#FFB340;font-size:14px;font-weight:600;border:0;cursor:pointer;white-space:nowrap}
+.rs-btn:hover{background:color-mix(in srgb,var(--orange) 26%,transparent)}
+h2 .rs-btn{margin-left:auto;font-size:13px}
+.grp h2:has(.rs-btn){display:flex;align-items:center;gap:8px}
+.rs{display:flex;flex-direction:column;padding:16px 16px calc(14px + var(--sab,0px));gap:12px}
+.rs-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rs-h b{display:block;font-size:19px}
+.rs-h span{color:var(--tx2);font-size:14px}
+.rs-h .btn{min-height:44px;border-radius:22px;padding:0 16px}
+.rs-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.rs-l li{padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}
+.rs-t{display:flex;align-items:center;gap:8px;margin-bottom:8px;min-width:0}
+.rs-t .dot{width:8px;height:8px;border-radius:4px;flex:none}
+.rs-t b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px}
+.rs-t em{font-style:normal;color:#FFB340;font-size:13px;white-space:nowrap}
+.rs-o{display:flex;flex-wrap:wrap;gap:6px}
+.rs-o .chip{min-height:38px;padding:0 12px;border-radius:19px;background:rgba(255,255,255,.08);color:var(--tx);border:0;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;position:relative}
+.rs-o .chip.on{background:var(--acc);color:#fff}
+.rs-d input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.rs-f{display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;padding-top:8px}
+.rs-f .btn{min-height:44px;border-radius:22px;padding:0 18px}
+.rs-empty{padding:28px;text-align:center;color:var(--tx2)}
+.rs-f{background:linear-gradient(to bottom,transparent,rgba(28,28,32,.96) 45%);margin:0 -16px;padding:18px 16px 0}
