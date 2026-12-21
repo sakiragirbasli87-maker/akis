@@ -211,6 +211,41 @@ function parseQuick(text, lists, defList) {
   take(/\s(önemli|yüksek)(?=\s)/i, () => (out.prio = Math.max(out.prio, 1)));
   take(/\s(düşük|önemsiz)(?=\s)/i, () => (out.prio = -1));
   take(/\s#(\S+)/, (m) => { const l = lists.find((x) => lower(x.name).startsWith(lower(m[1])) || x.id.startsWith(lower(m[1]))); if (l) out.list = l.id; });
+  const GUN = GUN_TOK.join("|"), gi = (w) => GUN_TOK.indexOf(lower(w));
+  const nextMon = addDays(t, 7 - dow(t)); // gelecek haftanın pazartesisi
+  const monthDay = (k, d) => { const [y0, m0] = t.split("-").map(Number); const mi = m0 - 1 + k, y = y0 + Math.floor(mi / 12), m = (mi % 12) + 1; return `${y}-${pad(m)}-${pad(Math.min(d, new Date(y, m, 0).getDate()))}`; };
+  // ── göreli zaman: "2 saat sonra", "10 dakika sonra", "3 gün sonra", "yarım saat sonra" ──
+  take(new RegExp(`\\s(\\d{1,3}(?:[.,]5)?|yarım|bir\\s+buçuk|${TNW})\\s*(dk|dakika|sa|saat|gün|hafta|ay|yıl)\\s+(?:sonra|içinde)(?=\\s)`, "i"), (m) => {
+    const w = lower(m[1]), n = w === "yarım" ? 0.5 : /buçuk/.test(w) ? 1.5 : /^\d/.test(w) ? parseFloat(w.replace(",", ".")) : tNum(w), u = lower(m[2]);
+    if (/^(dk|dakika|sa|saat)$/.test(u)) { const at = new Date(Date.now() + Math.round(n * (/^(dk|dakika)$/.test(u) ? 1 : 60)) * 6e4); out.date = ymd(at); out.time = `${pad(at.getHours())}:${pad(at.getMinutes())}`; }
+    else if (u === "gün") out.date = addDays(t, Math.round(n));
+    else if (u === "hafta") out.date = addDays(t, Math.round(n * 7));
+    else if (u === "ay") out.date = monthDay(Math.round(n), +t.slice(8));
+    else out.date = `${+t.slice(0, 4) + Math.round(n)}${t.slice(4)}`;
+  });
+  // ── "9-11 arası", "9 ile 11 arası", "14:30-16:00 arası": başlangıç saati + süre ──
+  take(/\s([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\s*(?:-|–|ile)\s*([01]?\d|2[0-3])(?:[:.]([0-5]\d))?(?:['’]?(?:e|a|ye|ya))?\s+(?:arası|arasında)(?=\s)/i, (m) => {
+    let h1 = +m[1], h2 = +m[3]; const m1 = +(m[2] || 0), m2 = +(m[4] || 0);
+    if (h1 >= 1 && h1 <= 6) h1 += 12; if (h2 * 60 + m2 <= h1 * 60 + m1 && h2 < 12) h2 += 12;
+    const d = h2 * 60 + m2 - (h1 * 60 + m1); if (d <= 0 || h1 > 23) return;
+    out.time = `${pad(h1)}:${pad(m1)}`; out.dur = d;
+  });
+  // ── "haftaya salı", "gelecek cuma", "önümüzdeki pazartesi" → gelecek haftanın o günü ──
+  take(new RegExp(`\\s(?:haftaya|gelecek|önümüzdeki)\\s+(${GUN})(?:\\s*günü)?(?=\\s)`, "i"), (m) => (out.date = addDays(nextMon, gi(m[1]))));
+  take(/\s(?:gelecek|önümüzdeki)\s+hafta(?=\s)/i, () => (out.date = nextMon)) ||
+    take(/\s(?:gelecek|önümüzdeki)\s+ay(?=\s)/i, () => (out.date = monthDay(1, 1)));
+  // ── "ayın 15'inde", "her ayın 1'i", "ayın son günü" ──
+  take(/\s(her\s+)?ayın\s+son\s+günü(?:nde)?(?=\s)/i, (m) => { if (m[1]) out.repeat = "monthly"; out.date = monthDay(0, 31); }) ||
+    take(/\s(her\s+)?ayın\s+(\d{1,2})(?:['’]?(?:si|sı|i|ı|u|ü|inde|ında|unda|ünde|sinde|sında|nde|nda|de|da|te|ta))?(?=\s)/i, (m) => {
+      const d = +m[2]; if (d < 1 || d > 31) return; if (m[1]) out.repeat = "monthly";
+      const a = monthDay(0, d); out.date = a >= t ? a : monthDay(1, d);
+    });
+  // ── birden çok gün: "pazartesi ve çarşamba yüzme", "her salı ve perşembe" ──
+  take(new RegExp(`\\s(her\\s+)?(${GUN})(?:\\s*,\\s*|\\s+ve\\s+)(${GUN})(?:(?:\\s*,\\s*|\\s+ve\\s+)(${GUN}))?(?:\\s*günleri)?(?=\\s)`, "i"), (m) => {
+    const ds = [m[2], m[3], m[4]].filter(Boolean).map((w) => addDays(t, (gi(w) - dow(t) + 7) % 7));
+    if (m[1]) out.repeat = "weekly";
+    out.date = ds[0]; out.alsoDates = ds.slice(1);
+  });
   let dflt = null; // "her sabah" gibi saatsiz tekrarlar için varsayılan saat
   take(/\s(?:her\s+yıl|yılda\s+bir|yıllık)(?=\s)/i, () => (out.repeat = "yearly"));
   if (/\sdoğum\s*günü/i.test(s) && out.repeat === "none") { out.repeat = "yearly"; out.icon = "pasta"; }
@@ -227,7 +262,7 @@ function parseQuick(text, lists, defList) {
   take(/\s(\d+(?:[.,]\d)?)\s*(dk|dakika|saat|sa)(?=\s)(?!\s*\d)/i, (m) => { const v = parseFloat(m[1].replace(",", ".")); out.dur = /^(dk|dakika)$/i.test(m[2]) ? Math.round(v) : Math.round(v * 60); });
   take(/\s(?:saat\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)(?:['’]?(?:de|da|te|ta)|\s+(?:de|da|te|ta))?(?=\s)/i, (m) => (out.time = `${pad(+m[1])}:${m[2]}`)) ||
     take(/\ssaat\s*([01]?\d|2[0-3])(?:'?(?:de|da|te|ta))?(?=\s)/i, (m) => (out.time = `${pad(+m[1])}:00`));
-  take(/\s(bugün|bu\s+akşam|akşam)(?=\s)/i, (m) => { out.date = t; if (/akşam/i.test(m[1]) && !out.time) out.time = "19:00"; }) ||
+  take(/\s(bugün|bu\s+akşam)(?=\s)/i, (m) => { out.date = t; if (/akşam/i.test(m[1]) && !out.time) out.time = "19:00"; }) ||
     take(/\s(yarın)(?=\s)/i, () => (out.date = addDays(t, 1))) ||
     take(/\s(öbür\s+gün|ertesi\s+gün)(?=\s)/i, () => (out.date = addDays(t, 2))) ||
     take(/\shaftaya(?=\s)/i, () => (out.date = addDays(t, 7))) ||
@@ -249,6 +284,12 @@ function parseQuick(text, lists, defList) {
     take(new RegExp(`\\s(${GUN_TOK.join("|")})(?:\\s*günü)?(?=\\s)`, "i"), (m) => {
       const i = GUN_TOK.indexOf(lower(m[1])); let n = (i - dow(t) + 7) % 7; out.date = addDays(t, n);
     });
+  // gün bölümü: "yarın sabah", "cuma akşam", "akşam annemi ara" (tek başına akşam → bugün)
+  const PART = /\s(sabah|öğleden\s+sonra|akşam|gece)(?=\s)/i, pm = !out.time && !dflt && s.match(PART);
+  if (pm && (out.date || lower(pm[1]) === "akşam")) take(PART, (m) => { // tarihsiz "sabah koşusu iyi geçti" not olarak kalır
+    const P = lower(m[1]);
+    out.time = /sabah/.test(P) ? "09:00" : /öğle/.test(P) ? "15:00" : /akşam/.test(P) ? "19:00" : "22:00"; out.date ??= t;
+  });
   if (!out.time && dflt) out.time = dflt;
   if (out.repeat !== "none" && !out.date) out.date = out.repeat === "weekend" ? (dow(t) >= 5 ? t : addDays(t, 5 - dow(t))) : t;
   if (out.time && !out.date) out.date = t;

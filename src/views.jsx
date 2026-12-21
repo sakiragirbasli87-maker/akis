@@ -505,7 +505,12 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
   const submit = () => {
     if (!p || !p.title) { setShake((s) => s + 1); return; }
     if (isNote) act.addNote(v.trim(), date || today());
-    else act.add({ ...p, dur: p.time ? p.dur || act.defDur || 30 : 0 });
+    else {
+      const { alsoDates, ...one } = p;
+      act.add({ ...one, dur: p.time ? p.dur || act.defDur || 30 : 0 });
+      // "pazartesi ve çarşamba yüzme": her gün için ayrı görev (aynı saat ve tekrar)
+      if (alsoDates?.length && p.date === p0?.date) alsoDates.forEach((d) => act.add({ ...one, date: d, dur: p.time ? p.dur || act.defDur || 30 : 0 }));
+    }
     setV(""); setOv({}); setMenu(null); setKind(null);
   };
   const t = today();
@@ -526,7 +531,7 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
         <div className="qa-chips" ref={chipsRef}>
           <button className={`chip btn-chip ${menu?.k === "list" ? "open" : ""}`} onClick={open("list")}><span className="dot" style={{ background: L[curK]?.color }} />{L[curK]?.name}<LuChevronDown size={10} className="cv" /></button>
           {!isNote && <>
-            <button className={`chip btn-chip ${menu?.k === "date" ? "open" : ""}`} onClick={open("date")}><LuCalendar size={11} />{p.date ? dayLabel(p.date, true) + (p.end ? " – " + dayLabel(p.end, true) : "") : "Tarih yok"}<LuChevronDown size={10} className="cv" /></button>
+            <button className={`chip btn-chip ${menu?.k === "date" ? "open" : ""}`} onClick={open("date")}><LuCalendar size={11} />{p.date ? dayLabel(p.date, true) + (p.end ? " – " + dayLabel(p.end, true) : "") + (p.alsoDates?.length && p.date === p0?.date ? " + " + p.alsoDates.map((d) => GUN[dow(d)]).join(", ") : "") : "Tarih yok"}<LuChevronDown size={10} className="cv" /></button>
             <button className={`chip btn-chip ${p.time ? "" : "ghost"} ${menu?.k === "time" ? "open" : ""}`} onClick={open("time")}><LuClock size={11} />{p.time ? `${p.time} · ${relMin(p.dur || act.defDur || 30)}` : "Saat"}<LuChevronDown size={10} className="cv" /></button>
             <button className="chip btn-chip qa-adv" onClick={() => { act.create({ ...p, title: p.title || v.trim(), dur: p.time ? p.dur || act.defDur || 30 : act.defDur || 30 }); setV(""); setOv({}); setMenu(null); setKind(null); }} title="Tüm ayarlar: ikon, süre, liste, öncelik, tekrar, not" aria-label="Gelişmiş seçenekler"><LuSlidersHorizontal size={11} />Gelişmiş</button>
             <button className={`chip btn-chip ${menu?.k === "prio" ? "open" : ""}`} onClick={open("prio")}><PrioIcon n={p.prio} size={11} />{prioOf(p.prio)[1]}<LuChevronDown size={10} className="cv" /></button>
