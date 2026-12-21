@@ -2389,3 +2389,4 @@ html.sheet-up .tabbar,html.sheet-up .tedge{transform:translateY(calc(100% + 24px
 .qa-mic.on,.vx-mic.on{background:#FF3B30!important;box-shadow:0 2px 12px rgba(255,59,48,.45)!important}
 .vx-ai:disabled,.qa-ai:disabled{box-shadow:none!important}
 .qa-ai svg,.vx-ai svg,.ts-ai svg,.ne-fix svg{color:#fff}
+.hb2-ict{font-size:12px;font-weight:700;letter-spacing:.01em;color:#fff}

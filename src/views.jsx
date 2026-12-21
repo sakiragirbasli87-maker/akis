@@ -1619,7 +1619,7 @@ function HbEditor({ h, habits, close, save }) {
           <div className="ts-head hb2-cmph" {...swH}><b>{h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"}</b></div>
           <section className="ts-g hb2-cmp" style={{ "--c": f.color }}>
             <div className="hb2-r1">
-              <button className={`hb2-icb ${ip ? "open" : ""}`} onClick={() => setIp((o) => !o)} aria-expanded={ip} aria-label={`Simge: ${iconLabel(icon) || "seç"}, değiştir`} title="Simge seç"><IconGlyph k={icon} size={22} /></button>
+              <button className={`hb2-icb ${ip ? "open" : ""}`} onClick={() => setIp((o) => !o)} aria-expanded={ip} aria-label={`Simge: ${iconLabel(icon) || "seç"}, değiştir`} title="Simge seç">{f.icon || iconGuess(f.name) ? <IconGlyph k={icon} size={22} /> : <span className="hb2-ict">Simge</span>}</button>
               <input ref={nameRef} className="hb2-name" maxLength={28} value={f.name} placeholder="Örn. Erken kalk" aria-label="Ad" onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && ok && save({ name: f.name.trim(), color: f.color, icon })} />
             </div>
             <div className="hb2-cols cmp" role="radiogroup" aria-label="Renk">{HB_COLORS.map((c) => <button key={c} role="radio" className={c === f.color ? "on" : ""} style={{ "--c": c }} aria-label={`Renk ${c}`} aria-checked={c === f.color} onClick={() => setF({ ...f, color: c })} />)}</div>
