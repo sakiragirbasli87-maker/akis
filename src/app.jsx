@@ -406,6 +406,8 @@ function App() {
   };
   /* ── Google Takvim: salt okunur etkinlikler yalnızca Takvim ve Bugün akışına eklenir (görevlere, eşitlemeye, istatistiğe girmez) ── */
   const gcal = useGcal(notify);
+  const bkRef = useRef(null); // Drive yedeği için o anki verinin metni (aşağıda doldurulur)
+  const drive = useDrive(notify, () => bkRef.current?.() || "{}", sync.user?.email || gcal.email || "");
   const gLists = useMemo(() => gcal.cals.map((c) => ({ id: "gcal:" + c.i, name: c.name, color: c.color, gcal: true })), [gcal.cals]);
   const tasksG = useMemo(() => (gcal.events.length ? tasks.concat(gcal.events) : tasks), [tasks, gcal.events]);
   const listsG = useMemo(() => (gLists.length ? lists.concat(gLists) : lists), [lists, gLists]);
@@ -580,6 +582,7 @@ function App() {
   const exportData = async () => { const json = JSON.stringify({ v: 1, tasks, lists, habits, notes, archive }); try { await navigator.clipboard.writeText(json); notify("Yedek panoya kopyalandı", null, "ok"); } catch { notify("Panoya kopyalanamadı"); } };
   const importData = (txt) => { try { const d = JSON.parse(txt); if (!Array.isArray(d.tasks)) throw 0; setTasks(d.tasks); d.lists && setLists(d.lists); d.habits && setHabits(d.habits); d.notes && setNotes(d.notes); Array.isArray(d.archive) && setArchive(d.archive); setSample({}); notify("Yedek geri yüklendi", null, "ok"); return true; } catch { notify("Bu metin geçerli bir yedek değil", null, "err"); return false; } };
   // dosya ile yedek: indir / dosyadan yükle (önce özet, sonra Birleştir ya da Değiştir; tek Geri Al)
+  bkRef.current = () => JSON.stringify(backupOf({ tasks, lists, habits, notes, archive }), null, 1);
   const downloadBackup = () => {
     try {
       const blob = new Blob([JSON.stringify(backupOf({ tasks, lists, habits, notes, archive }), null, 1)], { type: "application/json" });
@@ -671,7 +674,7 @@ function App() {
     verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} habits={habitsA} notes={notes} />,
     notlar: <LZ.NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} act={act} />,
     ipuclari: <LZ.Tips />,
-    ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} gcal={gcal} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} loadSample={loadSample} exportData={exportData} importData={importData} downloadBackup={downloadBackup} applyBackup={applyBackup} resetAll={resetAll} archive={archiveApi} cloudSize={cloudSize} />,
+    ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} gcal={gcal} drive={drive} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} loadSample={loadSample} exportData={exportData} importData={importData} downloadBackup={downloadBackup} applyBackup={applyBackup} resetAll={resetAll} archive={archiveApi} cloudSize={cloudSize} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;

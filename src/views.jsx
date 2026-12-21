@@ -1757,9 +1757,16 @@ function Tips() {
   );
 }
 
-function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, loadSample, exportData, importData, downloadBackup, applyBackup, resetAll, archive, cloudSize = 0 }) {
+function Settings({ pwa, push, acct, gcal, drive, prefs, setPrefs, clearSample, loadSample, exportData, importData, downloadBackup, applyBackup, resetAll, archive, cloudSize = 0 }) {
   const [bk, setBk] = useState(null); // { b, sum } | { err }
   const [confirmReset, setConfirmReset] = useState(false);
+  // Google Drive'dan indirilen yedek → aynı "Birleştir / Değiştir" penceresi
+  useEffect(() => {
+    if (!drive?.loaded) return;
+    const nm = "Google Drive · " + new Date(drive.loaded.at).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    try { const b = parseBackup(drive.loaded.text); setBk({ b, sum: backupSummary(b), name: nm }); } catch (e) { setBk({ err: e.message, name: nm }); }
+    drive.clearLoaded();
+  }, [drive?.loaded]);
   const fileIn = useRef(null);
   const readFile = (f) => { if (!f) return; const r = new FileReader(); r.onload = () => { try { const b = parseBackup(String(r.result)); setBk({ b, sum: backupSummary(b), name: f.name }); } catch (e) { setBk({ err: e.message, name: f.name }); } }; r.onerror = () => setBk({ err: "Dosya okunamadı.", name: f.name }); r.readAsText(f); };
   const set = (k, v) => setPrefs({ ...prefs, [k]: v });
@@ -1859,6 +1866,9 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, loadSam
       {tab === "veriler" && <>
       <h2 className="rise" style={dly(0.08)}>Yedekleme</h2>
       <div className="box form rise" style={dly(0.1)}>
+        {drive && <div className="fr fr-drive"><div className="appi gd" aria-hidden="true"><LuHardDrive size={16} strokeWidth={2.2} /></div>
+          <div className="l">Google Drive<small>{drive.busy === "backup" ? "Yedekleniyor…" : drive.busy === "restore" ? "Yedek indiriliyor…" : drive.meta ? `Son yedek: ${new Date(drive.meta.at).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Drive'ında “Akış yedeği.json” olarak saklanır"}</small></div>
+          <div className="fr-btns"><button className="btn" disabled={!!drive.busy} onClick={drive.backup}><LuUpload size={12} />Yedekle</button><button className="btn" disabled={!!drive.busy} onClick={drive.restore}><LuDownload size={12} />Geri yükle</button></div></div>}
         {(downloadBackup || applyBackup) && <div className="fr"><div className="l">Dosya ile yedek<small>Tüm veriler tek .json dosyasında</small></div>
           <div className="fr-btns">{downloadBackup && <button className="btn" onClick={downloadBackup}><LuDownload size={12} />İndir</button>}{applyBackup && <button className="btn" onClick={() => fileIn.current?.click()}><LuUpload size={12} />Yükle</button>}</div>
           {applyBackup && <input ref={fileIn} type="file" accept=".json,application/json" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} />}</div>}

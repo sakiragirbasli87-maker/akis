@@ -587,6 +587,7 @@ const gcalReturn = (() => {
     const h = location.hash;
     if (!/[#&](access_token|error)=/.test(h)) return null;
     const q = new URLSearchParams(h.slice(1)), want = sessionStorage.getItem("akis:gcalState") || localStorage.getItem("akis:gcalState");
+    if (q.get("state") && q.get("state") === (localStorage.getItem("akis:driveState") || "")) return null; // Google Drive dönüşü: driveReturn işler
     localStorage.removeItem("akis:gcalState"); sessionStorage.removeItem("akis:gcalState");
     history.replaceState(null, "", location.pathname + location.search + "#ayarlar");
     if (!want || q.get("state") !== want) return { err: "Google Takvim bağlantısı doğrulanamadı; tekrar dene." };
@@ -667,6 +668,119 @@ async function gcalFetch(tok) {
     }
   }
   return { cals: cals.map(({ id, ...c }) => c), events, at: Date.now(), primary: cals.find((c) => c.primary)?.id || "" };
+}
+/* ═════════ GOOGLE DRIVE YEDEĞİ ═════════
+   drive.file izni: uygulama yalnızca kendi oluşturduğu dosyayı görür ("Akış yedeği.json", Drive'ın ana klasöründe).
+   Yedekle → dosya yoksa oluşturulur, varsa üzerine yazılır (Drive eski sürümleri 30 gün saklar).
+   Geri yükle → dosya indirilir, Ayarlar'daki "Birleştir / Değiştir" penceresi açılır. Erişim anahtarı ~1 saat geçerlidir. */
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const DRIVE_NAME = "Akış yedeği.json";
+const driveStore = {
+  tok: () => { try { const t = JSON.parse(localStorage.getItem("akis:driveTok") || "null"); return t && t.exp > Date.now() ? t : null; } catch { return null; } },
+  setTok: (t) => { try { t ? localStorage.setItem("akis:driveTok", JSON.stringify(t)) : localStorage.removeItem("akis:driveTok"); } catch {} },
+  meta: () => { try { return JSON.parse(localStorage.getItem("akis:drive") || "null"); } catch { return null; } },
+  setMeta: (v) => { try { v ? localStorage.setItem("akis:drive", JSON.stringify(v)) : localStorage.removeItem("akis:drive"); } catch {} },
+};
+const driveReturn = (() => {
+  try {
+    const h = location.hash, want = localStorage.getItem("akis:driveState");
+    if (!want || !/[#&](access_token|error)=/.test(h)) return null;
+    const q = new URLSearchParams(h.slice(1));
+    if (q.get("state") !== want) return null;
+    const pend = localStorage.getItem("akis:drivePend") || "";
+    localStorage.removeItem("akis:driveState"); localStorage.removeItem("akis:drivePend");
+    history.replaceState(null, "", location.pathname + location.search + "#ayarlar");
+    if (q.get("error")) return { err: q.get("error") === "access_denied" ? "Google Drive izni verilmedi." : "Google Drive'a bağlanılamadı (" + q.get("error") + ").", pend };
+    const t = q.get("access_token"); if (!t) return null;
+    if (!(q.get("scope") || DRIVE_SCOPE).includes("drive")) return { err: "Drive izni kutusu işaretlenmedi; tekrar dene ve izni onayla.", pend };
+    driveStore.setTok({ t, exp: Date.now() + Math.max(60, (+q.get("expires_in") || 3600) - 300) * 1000 });
+    return { ok: true, pend };
+  } catch { return null; }
+})();
+function driveRedirect(pend, hint) {
+  const st = "d" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try { localStorage.setItem("akis:driveState", st); localStorage.setItem("akis:drivePend", pend); } catch {}
+  const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  Object.entries({ client_id: GCAL_CLIENT, redirect_uri: GCAL_BACK(), response_type: "token", scope: DRIVE_SCOPE, include_granted_scopes: "true", state: st, ...(hint ? { login_hint: hint } : { prompt: "consent" }) })
+    .forEach(([k, v]) => v && u.searchParams.set(k, v));
+  location.assign(u.toString());
+}
+async function dFetch(url, tok, opt = {}) {
+  let r; try { r = await fetch(url, { ...opt, headers: { authorization: "Bearer " + tok, ...(opt.headers || {}) } }); } catch { throw gErr("Google Drive'a ulaşılamadı. İnternet bağlantını kontrol et.", "net"); }
+  if (r.status === 401) throw gErr("Google oturumunun süresi doldu.", "expired");
+  if (r.status === 403) { let m = ""; try { m = (await r.json()).error?.message || ""; } catch {} throw gErr(/not been used|disabled/i.test(m) ? "Google Drive API bu projede açık değil (Google Cloud → API'ler → Google Drive API → Etkinleştir)." : /quota|storage/i.test(m) ? "Google Drive alanın dolu." : "Google Drive erişim izni verilmedi.", "denied"); }
+  if (!r.ok) throw gErr("Google Drive isteği başarısız (" + r.status + ").", "http");
+  return r;
+}
+async function driveFind(tok) {
+  const q = encodeURIComponent(`name='${DRIVE_NAME}' and trashed=false`);
+  const j = await (await dFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&orderBy=modifiedTime desc&pageSize=1&fields=files(id,modifiedTime,size)`, tok)).json();
+  return j.files?.[0] || null;
+}
+async function driveUpload(tok, text) {
+  const f = await driveFind(tok);
+  if (f) {
+    const j = await (await dFetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media&fields=id,modifiedTime,size`, tok, { method: "PATCH", headers: { "content-type": "application/json" }, body: text })).json();
+    return j;
+  }
+  const b = "akis" + Math.random().toString(36).slice(2);
+  const body = `--${b}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: DRIVE_NAME, mimeType: "application/json", description: "Akış planlayıcı yedeği (görevler, listeler, alışkanlıklar, notlar)" })}\r\n--${b}\r\ncontent-type: application/json\r\n\r\n${text}\r\n--${b}--`;
+  return (await dFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime,size", tok, { method: "POST", headers: { "content-type": "multipart/related; boundary=" + b }, body })).json();
+}
+async function driveDownload(tok) {
+  const f = await driveFind(tok);
+  if (!f) throw gErr("Google Drive'da Akış yedeği bulunamadı. Önce bir yedek al.", "none");
+  const text = await (await dFetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, tok)).text();
+  return { text, at: Date.parse(f.modifiedTime) || Date.now() };
+}
+// getText: o anki verinin yedek metni; dönüş: { st, meta, backup(), restore(), loaded, clearLoaded() }
+function useDrive(notify, getText, hint) {
+  const [meta, setMeta] = useState(() => driveStore.meta()); // { at, size } son yedek
+  const [busy, setBusy] = useState(""); // "" | "backup" | "restore"
+  const [loaded, setLoaded] = useState(null); // { text, at } geri yükleme için indirilen yedek
+  const getRef = useRef(getText); getRef.current = getText;
+  const token = async (pend) => {
+    const t = driveStore.tok(); if (t) return t.t;
+    if (GCAL_CLIENT) { driveRedirect(pend, hint); return null; }
+    const { auth, a } = await gcalAuth();
+    const p = new auth.GoogleAuthProvider(); p.addScope(DRIVE_SCOPE); if (hint) p.setCustomParameters({ login_hint: hint });
+    const res = await auth.signInWithPopup(a, p);
+    const cred = auth.GoogleAuthProvider.credentialFromResult(res);
+    if (!cred?.accessToken) throw gErr("Google Drive izni alınamadı.", "denied");
+    driveStore.setTok({ t: cred.accessToken, exp: Date.now() + 55 * 60 * 1000 }); auth.signOut(a).catch(() => {});
+    return cred.accessToken;
+  };
+  const fail = (e) => {
+    if (e?.code === "expired") driveStore.setTok(null);
+    if (e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request") return;
+    notify?.(FB_MSG?.[e?.code] || e?.message || "Google Drive'a ulaşılamadı.", null, "err", "Google Drive");
+  };
+  const run = async (kind, retried) => {
+    if (busy) return; setBusy(kind);
+    try {
+      const t = await token(kind); if (!t) return; // yönlendirmeye gitti
+      if (kind === "backup") {
+        const text = getRef.current();
+        const j = await driveUpload(t, text);
+        const m = { at: Date.parse(j.modifiedTime) || Date.now(), size: +j.size || text.length };
+        driveStore.setMeta(m); setMeta(m); store.set("lastBackup", Date.now());
+        notify?.(`${DRIVE_NAME} güncellendi`, null, "ok", "Google Drive'a yedeklendi");
+      } else {
+        const d = await driveDownload(t); setLoaded(d);
+      }
+    } catch (e) {
+      if (e?.code === "expired" && !retried) { driveStore.setTok(null); setBusy(""); return run(kind, true); }
+      fail(e);
+    } finally { setBusy(""); }
+  };
+  // Google'dan yönlendirmeyle dönüldüyse bekleyen işi tamamla
+  useEffect(() => {
+    if (!driveReturn) return;
+    if (driveReturn.err) { notify?.(driveReturn.err, null, "err", "Google Drive"); return; }
+    if (driveReturn.pend === "backup" || driveReturn.pend === "restore") setTimeout(() => run(driveReturn.pend), 400);
+  }, []);
+  return { on: true, busy, meta, backup: () => run("backup"), restore: () => run("restore"), loaded, clearLoaded: () => setLoaded(null),
+    forget: () => { const t = driveStore.tok(); if (t) fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(t.t), { method: "POST" }).catch(() => {}); driveStore.setTok(null); driveStore.setMeta(null); setMeta(null); notify?.("Google Drive bağlantısı kaldırıldı; Drive'daki yedek dosyası yerinde duruyor", null, "ok"); } };
 }
 function useGcal(notify) {
   const [d, setD] = useState(() => gcalStore.get()); // { email, cals, events, at }

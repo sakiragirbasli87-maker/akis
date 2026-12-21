@@ -2493,3 +2493,6 @@ html.sheet-up .tabbar,html.sheet-up .tedge{transform:translateY(calc(100% + 24px
 .heat .grid{animation:heatIn .7s cubic-bezier(.2,.8,.2,1) .15s both;will-change:clip-path,opacity}
 @keyframes heatIn{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
 @media (prefers-reduced-motion:reduce){.heat .grid{animation:none}}
+/* Ayarlar › Google Drive yedeği */
+.fr-drive .appi.gd{flex:none;width:30px;height:30px;border-radius:8px;background:#0A84FF;color:#fff;display:grid;place-items:center}
+@media (max-width:720px){.box.form .fr.fr-drive{flex-wrap:wrap}.box.form .fr.fr-drive>.l{flex:1 1 calc(100% - 44px)}.box.form .fr.fr-drive>.fr-btns{flex:1 1 100%;margin-left:0}.fr-drive .fr-btns .btn{flex:1}}
