@@ -1835,8 +1835,7 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, loadSam
       </GlassPop>}
       <h2 className="rise" style={dly(0.16)}>Veriler</h2>
       <div className="box form rise" style={dly(0.18)}>
-        {loadSample && <div className="fr"><div className="l">Örnek verileri yükle<small>Uygulamayı denemek için örnek görevler, alışkanlıklar, bir not ve Verimlilik geçmişi ekler; seninkilere dokunmaz</small></div><button className="btn" onClick={loadSample}>Yükle</button></div>}
-        <div className="fr"><div className="l">Örnek verileri temizle<small>Örnek görevleri, örnek alışkanlıkları ve Verimlilik'teki örnek geçmişi kaldırır. Seninkiler kalır.</small></div><button className="btn" onClick={clearSample}>Temizle</button></div>
+        <div className="fr fr-sample"><div className="l">Örnek veriler<small>Denemek için ekle ya da kaldır; senin verilerin kalır</small></div><div className="fr-btns">{loadSample && <button className="btn" onClick={loadSample}>Yükle</button>}<button className="btn" onClick={clearSample}>Sil</button></div></div>
         {downloadBackup && <div className="fr"><div className="l">Dosya olarak indir<small>Tüm görevler, alışkanlıklar ve notlar tek bir .json dosyasında</small></div><button className="btn" onClick={downloadBackup}><LuDownload size={12} />İndir</button></div>}
         {applyBackup && <div className="fr"><div className="l">Dosyadan yükle<small>Önce içindekileri gösterir; birleştirmeyi ya da değiştirmeyi sen seçersin</small></div><button className="btn" onClick={() => fileIn.current?.click()}><LuUpload size={12} />Dosya seç</button>
           <input ref={fileIn} type="file" accept=".json,application/json" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} /></div>}

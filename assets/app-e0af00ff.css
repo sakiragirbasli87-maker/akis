@@ -2272,3 +2272,7 @@ html,body{overflow-x:hidden;overscroll-behavior-x:none}
 .vx-ai.busy{opacity:.85}.vx-ai.busy svg{animation:spin 1.2s linear infinite}
 .vx-mic:active,.vx-ai:active:not(:disabled){transform:scale(.95)}
 @media (prefers-reduced-motion:reduce){.vx-mic.on::after{animation:none;opacity:.5}.vx-ai.busy svg{animation:none}}
+/* Ayarlar › Örnek veriler: Yükle ve Sil tek satırda */
+.fr-btns{flex:none;display:flex;gap:8px;align-items:center}
+.fr-btns .btn{min-width:72px;justify-content:center}
+@media (max-width:520px){.fr-sample{flex-wrap:nowrap}.fr-sample .l{min-width:0}}
