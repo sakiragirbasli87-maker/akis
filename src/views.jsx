@@ -2003,6 +2003,9 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
   const lc = lists.find((l) => l.id === f.list)?.color;
   const [ipOpen, setIpOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  // gelişmiş seçenekler: varsayılandan farklı bir şey seçiliyse açık gelir
+  const [adv, setAdv] = useState(() => !!(init.end || (init.prio || 0) !== 0 || (init.repeat && init.repeat !== "none") || init.note));
+  const advSum = [lists.find((l) => l.id === f.list)?.name, (PRIOS.find(([n]) => n === (f.prio || 0)) || [])[1], f.repeat && f.repeat !== "none" ? REPEAT_L[f.repeat] : null, f.end ? "Çok günlü" : null, f.note ? "Not var" : null].filter(Boolean).join(" · ");
   // ikon seçilmemişse başlığa göre konuyla ilgili ikonu kendisi seçer; elle seçilince durur
   const autoIc = useRef(!hasIcon(init.icon));
   useEffect(() => { if (!autoIc.current) return; const g = iconGuess(f.title); setF((x) => (x.icon === (g || null) ? x : { ...x, icon: g || null })); }, [f.title]);
@@ -2044,14 +2047,20 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
               <TimeWheel value={f.time} onChange={(v) => set("time", v)} />
               <div className="ts-dur"><span className="ts-k">Süre</span><div className="ts-chips">{[15, 30, 45, 60, 90, 120, 180].map((m) => <button key={m} className={f.dur === m ? "on" : ""} onClick={() => set("dur", m)}>{relMin(m)}</button>)}</div></div>
             </div>}
-            {!f.time && <div className="ts-row"><span className="ts-k">Bitiş</span>
+          </section>
+          {/* liste, öncelik, tekrar */}
+          <button className={`ts-adv ${adv ? "open" : ""}`} onClick={() => setAdv((o) => !o)} aria-expanded={adv}>
+            <span className="l">Gelişmiş seçenekler<small>{advSum}</small></span><LuChevronDown size={16} className="ch" />
+          </button>
+          {adv && <div className="ts-advb">
+          {!f.time && <section className="ts-g">
+            <div className="ts-row"><span className="ts-k">Bitiş</span>
               <div className="ts-v end-pick">
                 {f.end ? <><span className="end-n">{Math.round((pd(f.end) - pd(f.date)) / 864e5) + 1} gün</span><button className="end-x" onClick={() => set("end", undefined)} aria-label="Bitişi kaldır"><LuX size={13} /></button></> : <small>Çok günlüyse</small>}
                 <input type="date" className="ts-date" aria-label="Bitiş günü" min={f.date || undefined} value={f.end || ""} onChange={(e) => set("end", e.target.value && e.target.value > f.date ? e.target.value : undefined)} />
               </div>
-            </div>}
-          </section>
-          {/* liste, öncelik, tekrar */}
+            </div>
+          </section>}
           <section className="ts-g ts-opts">
             <div className="ts-orow"><span className="ts-k">Liste</span><div className="ts-chips lists">{lists.map((l) => <button key={l.id} className={f.list === l.id ? "on" : ""} style={{ "--lc": l.color }} onClick={() => set("list", l.id)}><span className="dot" style={{ background: l.color }} />{l.name}</button>)}</div></div>
             <div className="ts-orow"><span className="ts-k">Öncelik</span><div className="ts-chips prio">{PRIOS.map(([n, l, , c]) => <button key={n} className={(f.prio || 0) === n ? "on" : ""} style={{ "--pc": c }} onClick={() => set("prio", n)}><PrioIcon n={n} size={13} />{l}</button>)}</div></div>
@@ -2059,6 +2068,7 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
           </section>
           {noteOpen || f.note ? <section className="ts-g"><textarea className="ts-note" autoFocus={noteOpen && !f.note} value={f.note} onChange={(e) => set("note", e.target.value)} rows={2} placeholder="Not" aria-label="Not" /></section>
             : <button className="ts-addnote" onClick={() => setNoteOpen(true)}><LuPlus size={15} />Not ekle</button>}
+          </div>}
         </div>
         <div className="sheet-f">
           {editing && <button className="btn danger-t ts-del" onClick={() => onDelete(init.id)} aria-label="Sil" title="Sil"><LuTrash2 size={19} strokeWidth={2.2} /></button>}

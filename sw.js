@@ -1,8 +1,8 @@
 // Akış service worker: uygulama kabuğunu önbelleğe alır, çevrimdışı açılır.
-const VERSION = "akis-2026-12-21-43";
+const VERSION = "akis-2026-12-21-44";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png", "./icons/favicon.png"];
 
-const ASSETS = ["./assets/app-e5ae69c6.css", "./assets/c-IBOJC547.js", "./assets/c-X4J63G2R.js", "./assets/main-KU44NMYH.js", "./fonts/inter-400.woff", "./fonts/inter-500.woff", "./fonts/inter-600.woff", "./fonts/plexmono-400.woff"]; // derleme sırasında doldurulur: JS parçaları, stil, fontlar (adları içerik özetli)
+const ASSETS = ["./assets/app-f3be2db9.css", "./assets/c-6BVYUYSL.js", "./assets/c-NYW2SOPE.js", "./assets/main-M7SFT4M5.js", "./fonts/inter-400.woff", "./fonts/inter-500.woff", "./fonts/inter-600.woff", "./fonts/plexmono-400.woff"]; // derleme sırasında doldurulur: JS parçaları, stil, fontlar (adları içerik özetli)
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE.concat(ASSETS))));
 });
