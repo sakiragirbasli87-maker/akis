@@ -188,6 +188,28 @@ const withRepeats = (tasks, from, to) => {
   for (const x of tasks) if (!x.done || !open.has(key(x))) for (const d of repeatOcc(x, from, to)) if (!real.has(key(x) + "|" + d)) real.add(key(x) + "|" + d), v.push({ ...x, id: `${x.id}@${d}`, date: d, virt: true, src: x.id, done: false, doneAt: null, end: undefined });
   return v.length ? tasks.concat(v) : tasks;
 };
+/* ── yedek dosyası: oluştur, doğrula, birleştir ── */
+const backupOf = (d) => ({ app: "akis", v: 2, at: new Date().toISOString(), tasks: d.tasks || [], lists: d.lists || [], habits: d.habits || [], notes: d.notes || {}, archive: d.archive || [] });
+function parseBackup(txt) {
+  let d; try { d = JSON.parse(txt); } catch { throw new Error("Dosya okunamadı: geçerli bir JSON değil."); }
+  if (!d || typeof d !== "object" || !Array.isArray(d.tasks)) throw new Error("Bu dosya bir Akış yedeği değil (görev listesi bulunamadı).");
+  if (d.app && d.app !== "akis") throw new Error("Bu dosya başka bir uygulamaya ait.");
+  const bad = d.tasks.find((x) => !x || typeof x.id !== "string" || typeof x.title !== "string"); if (bad) throw new Error("Yedekte bozuk bir görev kaydı var.");
+  return { tasks: d.tasks, lists: Array.isArray(d.lists) ? d.lists : null, habits: Array.isArray(d.habits) ? d.habits : null, notes: d.notes && typeof d.notes === "object" ? d.notes : null, archive: Array.isArray(d.archive) ? d.archive : null, at: d.at };
+}
+const backupSummary = (b) => { const nd = Object.keys(b.notes || {}).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).length; return `${b.tasks.length} görev, ${(b.habits || []).length} alışkanlık, ${nd} günlük not`; };
+// birleştir: kimliği aynı olan kayıtta yedekteki sürüm kazanır, yinelenen kayıt oluşmaz; notlarda satırlar birleşir
+function mergeBackup(cur, inc) {
+  const byId = (a = [], b = []) => { const m = new Map(a.map((x) => [x.id, x])); (b || []).forEach((x) => x && x.id != null && m.set(x.id, { ...m.get(x.id), ...x })); return [...m.values()]; };
+  const notes = { ...(cur.notes || {}) };
+  for (const [k, v] of Object.entries(inc.notes || {})) {
+    if (!notes[k] || !/^\d{4}-\d{2}-\d{2}$/.test(k)) { notes[k] = v; continue; }
+    if (notes[k] === v) continue;
+    const have = new Set(String(notes[k]).split("\n")); const add = String(v).split("\n").filter((l) => l.trim() && !have.has(l));
+    if (add.length) notes[k] = notes[k].replace(/\s+$/, "") + "\n" + add.join("\n");
+  }
+  return { tasks: byId(cur.tasks, inc.tasks), lists: inc.lists ? byId(cur.lists, inc.lists) : cur.lists, habits: inc.habits ? byId(cur.habits, inc.habits) : cur.habits, notes, archive: inc.archive ? byId(cur.archive, inc.archive) : cur.archive };
+}
 // çoklu seçim modu ve uzun basma (app sağlar, satırlar okur)
 const SelCtx = React.createContext({ on: false, ids: null, toggle() {}, long() {} });
 // açılır pencereler için: geri tuşu/hareketi önce pencereyi kapatır; sayfa değişince pencere kapanır

@@ -1691,7 +1691,10 @@ function Tips() {
   );
 }
 
-function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, exportData, importData, resetAll, archive, cloudSize = 0 }) {
+function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, exportData, importData, downloadBackup, applyBackup, resetAll, archive, cloudSize = 0 }) {
+  const [bk, setBk] = useState(null); // { b, sum } | { err }
+  const fileIn = useRef(null);
+  const readFile = (f) => { if (!f) return; const r = new FileReader(); r.onload = () => { try { const b = parseBackup(String(r.result)); setBk({ b, sum: backupSummary(b), name: f.name }); } catch (e) { setBk({ err: e.message, name: f.name }); } }; r.onerror = () => setBk({ err: "Dosya okunamadı.", name: f.name }); r.readAsText(f); };
   const set = (k, v) => setPrefs({ ...prefs, [k]: v });
   const [imp, setImp] = useState(null);
   return (
@@ -1761,9 +1764,25 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, exportD
       </div>
       <h2 className="rise" style={dly(0.15)}>Arşiv</h2>
       <ArchiveBox archive={archive} />
+      {bk && <GlassPop label="Yedekten yükle" close={() => setBk(null)}>
+        <div className="bk">
+          <b className="bk-t">{bk.err ? "Bu dosya yüklenemedi" : "Yedekten yükle"}</b>
+          <span className="bk-f">{bk.name}</span>
+          {bk.err ? <p className="bk-e">{bk.err}</p> : <>
+            <p className="bk-s">{bk.sum}{bk.b.at ? ` · ${new Date(bk.b.at).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })}` : ""}</p>
+            <button className="btn pri" onClick={() => { applyBackup(bk.b, "merge"); setBk(null); }}>Birleştir<small>Mevcut verilerin kalır, yedektekiler eklenir</small></button>
+            <button className="btn" onClick={() => { applyBackup(bk.b, "replace"); setBk(null); }}>Değiştir<small>Bu cihazdaki veriler yedektekilerle değişir</small></button>
+          </>}
+          <button className="btn ghost" onClick={() => setBk(null)}>{bk.err ? "Tamam" : "Vazgeç"}</button>
+        </div>
+      </GlassPop>}
       <h2 className="rise" style={dly(0.16)}>Veriler</h2>
       <div className="box form rise" style={dly(0.18)}>
         <div className="fr"><div className="l">Örnek verileri temizle<small>Örnek görevleri, örnek alışkanlıkları ve Verimlilik'teki örnek geçmişi kaldırır. Seninkiler kalır.</small></div><button className="btn" onClick={clearSample}>Temizle</button></div>
+        {downloadBackup && <div className="fr"><div className="l">Dosya olarak indir<small>Tüm görevler, alışkanlıklar ve notlar tek bir .json dosyasında</small></div><button className="btn" onClick={downloadBackup}><LuDownload size={12} />İndir</button></div>}
+        {applyBackup && <div className="fr"><div className="l">Dosyadan yükle<small>Önce içindekileri gösterir; birleştirmeyi ya da değiştirmeyi sen seçersin</small></div><button className="btn" onClick={() => fileIn.current?.click()}><LuUpload size={12} />Dosya seç</button>
+          <input ref={fileIn} type="file" accept=".json,application/json" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} /></div>}
+        <div className="fr"><div className="l">Haftalık yedek hatırlatması<small>Giriş yapmadıysan verilerin yalnızca bu cihazda; haftada bir yedek almanı hatırlatır</small></div><button className={`sw ${prefs.backupNag !== false ? "on" : ""}`} aria-pressed={prefs.backupNag !== false} aria-label="Haftalık yedek hatırlatması" onClick={() => set("backupNag", prefs.backupNag === false)} /></div>
         <div className="fr"><div className="l">Yedeği kopyala<small>Tüm verileri panoya JSON olarak kopyalar</small></div><button className="btn" onClick={exportData}><LuCopy size={11} />Kopyala</button></div>
         <div className="fr"><div className="l">Yedekten geri yükle<small>Kopyaladığın yedeği yapıştır</small></div><button className="btn" onClick={() => setImp("")}><LuUpload size={11} />Yükle</button></div>
         {imp != null && <div className="fr imp"><textarea autoFocus value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Yedek JSON'unu buraya yapıştır" /><div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={() => setImp(null)}>Vazgeç</button><button className="btn pri" disabled={!imp.trim()} onClick={() => { if (importData(imp)) setImp(null); }}>Geri Yükle</button></div></div>}

@@ -565,6 +565,30 @@ function App() {
   }, [cloudSize]);
   const exportData = async () => { const json = JSON.stringify({ v: 1, tasks, lists, habits, notes, archive }); try { await navigator.clipboard.writeText(json); notify("Yedek panoya kopyalandı", null, "ok"); } catch { notify("Panoya kopyalanamadı"); } };
   const importData = (txt) => { try { const d = JSON.parse(txt); if (!Array.isArray(d.tasks)) throw 0; setTasks(d.tasks); d.lists && setLists(d.lists); d.habits && setHabits(d.habits); d.notes && setNotes(d.notes); Array.isArray(d.archive) && setArchive(d.archive); setSample({}); notify("Yedek geri yüklendi", null, "ok"); return true; } catch { notify("Bu metin geçerli bir yedek değil", null, "err"); return false; } };
+  // dosya ile yedek: indir / dosyadan yükle (önce özet, sonra Birleştir ya da Değiştir; tek Geri Al)
+  const downloadBackup = () => {
+    try {
+      const blob = new Blob([JSON.stringify(backupOf({ tasks, lists, habits, notes, archive }), null, 1)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `akis-yedek-${today()}.json`;
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      store.set("lastBackup", Date.now()); notify(`Yedek indirildi · akis-yedek-${today()}.json`, null, "ok");
+    } catch { notify("Yedek dosyası oluşturulamadı", null, "err"); }
+  };
+  // giriş yapmamış kullanıcıya haftada bir yedek hatırlatması (Ayarlar'dan kapatılabilir)
+  useEffect(() => {
+    if (acct?.user || prefs.backupNag === false || !sampleDone) return;
+    const last = store.get("lastBackup", 0), seen = store.get("backupNagAt", 0), wk = 7 * 864e5;
+    if (Date.now() - Math.max(last, seen) < wk) return;
+    const k = setTimeout(() => { store.set("backupNagAt", Date.now()); notify("Verilerin yalnızca bu cihazda. Haftalık yedeğini almak ister misin?", { label: "Yedek al", run: downloadBackup }, "app", "Yedek zamanı"); }, 8000);
+    return () => clearTimeout(k);
+  }, [acct?.user, prefs.backupNag, sampleDone]);
+  const applyBackup = (b, mode) => {
+    const prev = { tasks, lists, habits, notes, archive };
+    const n = mode === "merge" ? mergeBackup(prev, b) : { tasks: b.tasks, lists: b.lists || lists, habits: b.habits || [], notes: b.notes || {}, archive: b.archive || [] };
+    setTasks(n.tasks); setLists(n.lists?.length ? n.lists : LISTS0); setHabits(n.habits || []); setNotes(n.notes || {}); setArchive(n.archive || []); setSample({});
+    store.set("sampleDone", true); setSampleDone(true);
+    notify(mode === "merge" ? "Yedek birleştirildi" : "Veriler yedekle değiştirildi", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); setArchive(prev.archive); } }, "ok");
+  };
   const resetAll = () => { const prev = { tasks, lists, habits, notes, archive }; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setNotes({}); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); setArchive(prev.archive); } }); };
   const refresh = () => { setFocus(today()); notify("Güncellendi", null, "ok"); };
 
@@ -618,7 +642,7 @@ function App() {
     verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} habits={habitsA} notes={notes} />,
     notlar: <LZ.NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} act={act} />,
     ipuclari: <LZ.Tips />,
-    ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} gcal={gcal} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} archive={archiveApi} cloudSize={cloudSize} />,
+    ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} gcal={gcal} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} downloadBackup={downloadBackup} applyBackup={applyBackup} resetAll={resetAll} archive={archiveApi} cloudSize={cloudSize} />,
   }[view];
   const V = VIEWS[view];
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;
