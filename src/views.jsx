@@ -1730,8 +1730,9 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay, act }) 
             {SR && <button className={`vx-mic ${rec ? "on" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={dictate} aria-pressed={rec} aria-label={rec ? "Dikteyi durdur" : "Sesle yaz"} title={rec ? "Dinliyorum… durdurmak için dokun" : "Sesle yaz"}><LuMic size={20} strokeWidth={2.3} />{rec && <span>Dinliyor</span>}</button>}
             <button className={`vx-ai ${fx?.busy ? "busy" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => fix()} disabled={!val.trim() || rec || fx?.busy} title={act?.aiOn ? "Seçili metnin ya da notun yazım yanlışlarını yapay zekâyla düzeltir" : "Büyük harf, noktalama ve boşlukları düzeltir; yapay zekâ için giriş yap"}><LuSparkles size={19} /><span>{fx?.busy ? "Düzenleniyor…" : "Düzenle"}</span></button>
             {fx && !fx.busy && (fx.msg || fx.err) && <span className={`ne-fxmsg ${fx.err ? "err" : ""}`} role="status">{fx.err || fx.msg}{fx.prev != null && <button onClick={() => { change(fx.prev); setFx(null); }}>Geri al</button>}</span>}
+            {act && val.trim() && <button className="ne-totask" onMouseDown={(e) => e.preventDefault()} onClick={toTask} title="İmleçteki satırı ya da seçili metni göreve çevirir"><LuListTodo size={15} /><span className="tt-l">Satırı göreve çevir</span><span className="tt-s">Göreve çevir</span></button>}
           </div>
-          <div className="ne-f"><span>{words} kelime</span>{act && val.trim() && <button className="ne-totask" onMouseDown={(e) => e.preventDefault()} onClick={toTask} title="İmleçteki satırı ya da seçili metni göreve çevirir"><LuListTodo size={14} />Satırı göreve çevir</button>}</div>
+          <div className="ne-f"><span>{words} kelime</span></div>
         </div>
       </div>
     </>
@@ -1943,7 +1944,10 @@ function ArchiveBox({ archive }) {
 /* ═════════ SHEETS & SPOTLIGHT ═════════ */
 // @lazy}
 function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
-  useBackClose(close);
+  const [swRef, swH] = useSwipeClose(close);
+  const titleRef = useRef(null), t0 = useRef(performance.now());
+  // dokunmatik ekranda klavye kendiliğinden açılmaz (iOS'ta açılırken zıplamasın); masaüstünde açılış bitince imleç başlığa gelir
+  useEffect(() => { if (matchMedia("(pointer:coarse)").matches) return; const id = setTimeout(() => titleRef.current?.focus({ preventScroll: true }), 260); return () => clearTimeout(id); }, []);
   const editing = !!init.id;
   const [f, setF] = useState({ title: "", date: today(), time: null, dur: 60, list: "kisisel", prio: 0, repeat: "none", note: "", ...init });
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -1998,37 +2002,35 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
   const save = () => ok && onSave({ ...f, title: f.title.trim() });
   const lc = lists.find((l) => l.id === f.list)?.color;
   const [ipOpen, setIpOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   // ikon seçilmemişse başlığa göre konuyla ilgili ikonu kendisi seçer; elle seçilince durur
   const autoIc = useRef(!hasIcon(init.icon));
   useEffect(() => { if (!autoIc.current) return; const g = iconGuess(f.title); setF((x) => (x.icon === (g || null) ? x : { ...x, icon: g || null })); }, [f.title]);
   return (
     <>
-      <div className="sheet-scrim" onMouseDown={close} />
-      <div className="sheet wide" role="dialog" onKeyDown={(e) => { if (e.key === "Escape") close(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save(); }}>
+      <div className="sheet-scrim" style={{ zIndex: 61 }} onMouseDown={() => { if (performance.now() - t0.current > 350) close(); }} />
+      <div ref={swRef} className="sheet wide ts-bs" style={{ zIndex: 62 }} role="dialog" aria-label={editing ? "Planı düzenle" : "Yeni plan"} onKeyDown={(e) => { if (e.key === "Escape") close(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save(); }}>
+        <div className="hb2-grab ts-grab" {...swH}><span /></div>
         <div className="sheet-b ts">
-          <div className="ts-head"><b>{editing ? "Planı düzenle" : "Yeni plan"}</b><small>{editing ? "Değişiklikler kaydedince uygulanır" : "Görev ya da saatli etkinlik"}</small></div>
+          <div className="ts-head" {...swH}><b>{editing ? "Planı düzenle" : "Yeni plan"}</b></div>
           {/* başlık + ikon */}
           <section className="ts-g">
             <div className="ts-title">
               <button className={`ts-ic ${ipOpen ? "open" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-expanded={ipOpen} aria-label={hasIcon(f.icon) ? `İkon: ${iconLabel(f.icon)}, değiştir` : "İkon seç"} title="İkon seç">
                 {hasIcon(f.icon) ? <IconTile k={f.icon} size={40} /> : <span className="inone"><LuPlus size={16} /></span>}
               </button>
-              <input autoFocus value={f.title} onChange={(e) => { set("title", e.target.value); if (aiSt && !aiSt.busy) setAiSt(null); }} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Ne yapılacak? örn. “yarın 9'da diş hekimi 45 dk”" aria-label="Başlık" />
+              <input ref={titleRef} value={f.title} onChange={(e) => { set("title", e.target.value); if (aiSt && !aiSt.busy) setAiSt(null); }} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Ne yapılacak?" aria-label="Başlık" />
+              {SR && <button className={`vx-mic sm ${rec ? "on" : ""}`} onClick={listen} aria-pressed={rec} aria-label={rec ? "Dinlemeyi durdur" : "Sesle yaz"} title={rec ? "Dinliyorum… durdurmak için dokun" : "Sesle yaz"}><LuMic size={19} strokeWidth={2.3} /></button>}
+              <button className={`vx-ai sm ${aiSt?.busy ? "busy" : ""}`} onClick={() => aiFix()} disabled={!f.title.trim() || aiSt?.busy || rec} aria-label="Yapay zekâyla düzenle" title="Yazdığından tarih, saat, süre, liste ve tekrarı doldur (örn. “yarın 9'da diş hekimi 45 dk”)"><LuSparkles size={18} /><span>{aiSt?.busy ? "…" : "Düzenle"}</span></button>
 
-            </div>
-            <div className="vx-row">
-              {SR && <button className={`vx-mic ${rec ? "on" : ""}`} onClick={listen} aria-pressed={rec} aria-label={rec ? "Dinlemeyi durdur" : "Sesle yaz"} title={rec ? "Dinliyorum… durdurmak için dokun" : "Sesle yaz"}><LuMic size={20} strokeWidth={2.3} />{rec && <span>Dinliyor</span>}</button>}
-              <button className={`vx-ai ${aiSt?.busy ? "busy" : ""}`} onClick={() => aiFix()} disabled={!f.title.trim() || aiSt?.busy || rec} aria-label="Yapay zekâyla düzenle" title="Yazdığından tarih, saat, süre, liste ve tekrarı doldur"><LuSparkles size={19} /><span>{aiSt?.busy ? "Düzenleniyor…" : "Düzenle"}</span></button>
             </div>
             {aiSt && !aiSt.busy && <div className={`ts-aimsg ${aiSt.err ? "err" : ""}`} role="status">
               {aiSt.err ? aiSt.err : aiSt.what.length ? `${aiSt.src === "Gemini" ? "Yapay zekâ" : "Akış"} doldurdu: ${aiSt.what.join(", ")}` : "Değiştirilecek bir şey bulunamadı"}
               {aiSt.prev && <button onClick={() => { setF(aiSt.prev); setAiSt(null); }}>Geri al</button>}
             </div>}
-            <div className="ts-cap">{hasIcon(f.icon) ? <>{iconLabel(f.icon)}{autoIc.current ? " · başlıktan seçildi" : ""} · <button onClick={() => setIpOpen((o) => !o)}>{ipOpen ? "kapat" : "değiştir"}</button></> : <button onClick={() => setIpOpen(true)}>İkon seç</button>}</div>
             {ipOpen && <IconPicker value={f.icon} hint={f.title} onPick={(k) => { autoIc.current = false; set("icon", k); setIpOpen(false); }} />}
           </section>
           {/* zaman */}
-          <div className="ts-lbl">Zaman</div>
           <section className="ts-g">
             <div className="ts-row"><span className="ts-k">Tarih</span>
               <div className="ts-v"><div className="seg sm">{[[today(), "Bugün"], [addDays(today(), 1), "Yarın"], [null, "Yok"]].map(([v, l]) => <button key={l} className={f.date === v ? "on" : ""} onClick={() => set("date", v)}>{l}</button>)}</div>
@@ -2044,20 +2046,19 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
             </div>}
             {!f.time && <div className="ts-row"><span className="ts-k">Bitiş</span>
               <div className="ts-v end-pick">
-                {f.end ? <><span className="end-n">{Math.round((pd(f.end) - pd(f.date)) / 864e5) + 1} gün</span><button className="end-x" onClick={() => set("end", undefined)} aria-label="Bitişi kaldır"><LuX size={13} /></button></> : <small>Birkaç gün sürüyorsa</small>}
+                {f.end ? <><span className="end-n">{Math.round((pd(f.end) - pd(f.date)) / 864e5) + 1} gün</span><button className="end-x" onClick={() => set("end", undefined)} aria-label="Bitişi kaldır"><LuX size={13} /></button></> : <small>Çok günlüyse</small>}
                 <input type="date" className="ts-date" aria-label="Bitiş günü" min={f.date || undefined} value={f.end || ""} onChange={(e) => set("end", e.target.value && e.target.value > f.date ? e.target.value : undefined)} />
               </div>
             </div>}
           </section>
           {/* liste, öncelik, tekrar */}
-          <div className="ts-lbl">Liste</div>
-          <section className="ts-g pad"><div className="ts-chips lists">{lists.map((l) => <button key={l.id} className={f.list === l.id ? "on" : ""} style={{ "--lc": l.color }} onClick={() => set("list", l.id)}><span className="dot" style={{ background: l.color }} />{l.name}</button>)}</div></section>
-          <div className="ts-lbl">Öncelik</div>
-          <section className="ts-g pad"><div className="ts-chips prio">{PRIOS.map(([n, l, , c]) => <button key={n} className={(f.prio || 0) === n ? "on" : ""} style={{ "--pc": c }} onClick={() => set("prio", n)}><PrioIcon n={n} size={13} />{l}</button>)}</div></section>
-          <div className="ts-lbl">Tekrar</div>
-          <section className="ts-g pad"><div className="ts-chips rep" role="radiogroup" aria-label="Tekrar">{Object.entries(REPEAT_L).map(([k, l]) => <button key={k} role="radio" aria-checked={f.repeat === k} className={f.repeat === k ? "on" : ""} onClick={() => set("repeat", k)}>{l}</button>)}</div></section>
-          <div className="ts-lbl">Not</div>
-          <section className="ts-g"><textarea className="ts-note" value={f.note} onChange={(e) => set("note", e.target.value)} rows={3} placeholder="İsteğe bağlı" aria-label="Not" /></section>
+          <section className="ts-g ts-opts">
+            <div className="ts-orow"><span className="ts-k">Liste</span><div className="ts-chips lists">{lists.map((l) => <button key={l.id} className={f.list === l.id ? "on" : ""} style={{ "--lc": l.color }} onClick={() => set("list", l.id)}><span className="dot" style={{ background: l.color }} />{l.name}</button>)}</div></div>
+            <div className="ts-orow"><span className="ts-k">Öncelik</span><div className="ts-chips prio">{PRIOS.map(([n, l, , c]) => <button key={n} className={(f.prio || 0) === n ? "on" : ""} style={{ "--pc": c }} onClick={() => set("prio", n)}><PrioIcon n={n} size={13} />{l}</button>)}</div></div>
+            <div className="ts-orow"><span className="ts-k">Tekrar</span><div className="ts-chips rep" role="radiogroup" aria-label="Tekrar">{Object.entries(REPEAT_L).map(([k, l]) => <button key={k} role="radio" aria-checked={f.repeat === k} className={f.repeat === k ? "on" : ""} onClick={() => set("repeat", k)}>{l}</button>)}</div></div>
+          </section>
+          {noteOpen || f.note ? <section className="ts-g"><textarea className="ts-note" autoFocus={noteOpen && !f.note} value={f.note} onChange={(e) => set("note", e.target.value)} rows={2} placeholder="Not" aria-label="Not" /></section>
+            : <button className="ts-addnote" onClick={() => setNoteOpen(true)}><LuPlus size={15} />Not ekle</button>}
         </div>
         <div className="sheet-f">
           {editing && <button className="btn danger-t ts-del" onClick={() => onDelete(init.id)} aria-label="Sil" title="Sil"><LuTrash2 size={19} strokeWidth={2.2} /></button>}

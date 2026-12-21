@@ -2389,3 +2389,53 @@ html.sheet-up .tabbar,html.sheet-up .tedge{transform:translateY(calc(100% + 24px
 .vx-ai:disabled,.qa-ai:disabled{box-shadow:none!important}
 .qa-ai svg,.vx-ai svg,.ts-ai svg,.ne-fix svg{color:#fff}
 .hb2-ict{font-size:12px;font-weight:700;letter-spacing:.01em;color:#fff}
+/* ── Plan Ekle: kompakt + alttan yumuşak açılan pencere ── */
+.ts-bs .ts-grab{display:none}
+.ts-bs .ts-head{margin-bottom:10px}
+.ts-bs .ts-title{padding:8px 8px 8px 10px;gap:8px}
+.ts-bs .ts-title input{font-size:18px}
+.vx-mic.sm,.vx-ai.sm{height:44px;flex:none}
+.vx-mic.sm{min-width:44px;width:44px}
+.vx-ai.sm{padding:0 14px 0 12px;font-size:15px;gap:6px}
+.ts-bs .ts-aimsg{margin:0 12px 10px}
+.ts-bs .ts-g + .ts-g{margin-top:10px}
+.ts-bs .ts-row{min-height:46px;padding:5px 12px}
+.ts-bs .ts-v{flex-wrap:nowrap}
+.ts-bs .ts-v .seg.sm button{padding:0 10px}
+.ts-opts{padding:4px 0}
+.ts-orow{display:flex;align-items:center;gap:8px;padding:6px 12px}
+.ts-orow + .ts-orow{border-top:.5px solid var(--sep,rgba(84,84,88,.5))}
+.ts-orow .ts-k{width:58px;font-size:14px}
+.ts-orow .ts-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding:2px 0}
+.ts-orow .ts-chips::-webkit-scrollbar{display:none}
+.ts-orow .ts-chips > button{width:auto;flex:none;height:36px;padding:0 12px}
+.ts-addnote{display:flex;align-items:center;gap:6px;min-height:44px;margin-top:6px;padding:0 6px;border:0;background:none;color:var(--acc);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.ts-bs .ts-note{min-height:56px}
+@media (max-width:860px){
+  .sheet.wide.ts-bs{top:auto;bottom:var(--kb,0px);left:0;right:0;width:100%;max-width:none;transform:none;border-radius:16px 16px 0 0;max-height:calc(100% - var(--sat) - 24px);
+    display:flex;flex-direction:column;overflow:hidden;animation:sheetUpS .34s cubic-bezier(.22,.9,.25,1) both;will-change:transform;backface-visibility:hidden;box-shadow:0 -10px 40px rgba(0,0,0,.5);transition:bottom .25s cubic-bezier(.2,.8,.2,1)}
+  .ts-bs .ts-grab{display:flex;justify-content:center;padding:7px 0 0;touch-action:none;cursor:grab;flex:none}
+  .ts-bs .ts-grab span{width:36px;height:5px;border-radius:3px;background:var(--tx3)}
+  .ts-bs .ts-head{touch-action:none}
+  .ts-bs .sheet-b.ts{padding-top:6px;overflow-y:auto;flex:1;min-height:0;overscroll-behavior:contain}
+  .ts-bs .sheet-f{flex:none;padding-bottom:calc(12px + var(--sab))}
+  .vx-ai.sm span{display:none}.vx-ai.sm{width:44px;padding:0}
+}
+@media (prefers-reduced-motion:reduce){.sheet.wide.ts-bs{animation:none}}
+.ts-bs .ts-v .seg.sm{flex:none;display:flex}
+.ts-bs .ts-v .seg.sm button{padding:0 11px;min-width:0;white-space:nowrap}
+.ts-bs .ts-date{max-width:128px;min-width:0;flex:0 1 128px;font-size:14px}
+@media (max-width:380px){.ts-bs .ts-k{width:44px}.ts-bs .ts-v .seg.sm button{padding:0 8px}}
+/* Notlar: "Satırı göreve çevir" Düzenle ile aynı satırda, sağda */
+.ne-tools{flex-wrap:nowrap}
+.ne-tools .ne-totask{margin-left:auto;flex:none}
+.ne-tools .ne-fxmsg{min-width:0}
+@media (max-width:520px){.ne-tools{flex-wrap:wrap}.ne-tools .ne-fxmsg{order:5;flex-basis:100%}}
+.ne-tools .ne-totask{min-height:46px;border-radius:23px;padding:0 14px}
+@media (max-width:520px){.ne-tools .tt-l{display:none}.ne-tools .ne-totask{padding:0 12px}}
+.ne-tools .tt-s{display:none}
+@media (max-width:520px){.ne-tools .tt-s{display:inline}}
+.ts-bs .ts-v .seg.sm{flex:1 1 auto;min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.ts-bs .ts-v .seg.sm button{padding:0 4px}
+.ts-bs .ts-v .ts-date{flex:none;width:128px;max-width:128px}
+@media (max-width:380px){.ts-bs .ts-v .ts-date{width:116px}}
