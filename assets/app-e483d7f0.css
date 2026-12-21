@@ -2383,3 +2383,9 @@ html.sheet-up .tabbar,html.sheet-up .tedge{transform:translateY(calc(100% + 24px
   .sheet-scrim{animation:scrimIn .25s ease-out both}
 }
 @media (prefers-reduced-motion:reduce){.sheet.wide.hb2-bs,.sheet-scrim{animation:none}.tabbar,.tedge{transition:none}}
+/* mikrofon ve Düzenle (yapay zekâ) butonları: uygulamanın mavisi (#0A84FF), geçişsiz */
+.qa-mic,.vx-mic,.qa-ai,.vx-ai{background:#0A84FF!important;box-shadow:0 2px 10px rgba(10,132,255,.35)!important}
+.qa-mic:hover,.vx-mic:hover,.qa-ai:hover:not(:disabled),.vx-ai:hover:not(:disabled){background:#2a95ff!important}
+.qa-mic.on,.vx-mic.on{background:#FF3B30!important;box-shadow:0 2px 12px rgba(255,59,48,.45)!important}
+.vx-ai:disabled,.qa-ai:disabled{box-shadow:none!important}
+.qa-ai svg,.vx-ai svg,.ts-ai svg,.ne-fix svg{color:#fff}
