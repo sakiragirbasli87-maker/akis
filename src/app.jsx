@@ -258,6 +258,7 @@ function App() {
       return { list, i: list.length - 1, dir: b >= a ? 1 : -1 };
     });
     setDrawer(false);
+    dispatchEvent(new Event("akis:nav")); // açık pencereler kapanır
     try { history.replaceState(null, "", key === "bugun" ? location.pathname + location.search : "#" + key.split(":")[0]); } catch {}
   }, []);
   const go = (v) => nav(v);

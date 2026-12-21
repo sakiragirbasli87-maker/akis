@@ -181,6 +181,18 @@ const withRepeats = (tasks, from, to) => {
   for (const x of tasks) if (!x.done || !open.has(key(x))) for (const d of repeatOcc(x, from, to)) if (!real.has(key(x) + "|" + d)) real.add(key(x) + "|" + d), v.push({ ...x, id: `${x.id}@${d}`, date: d, virt: true, src: x.id, done: false, doneAt: null, end: undefined });
   return v.length ? tasks.concat(v) : tasks;
 };
+// açılır pencereler için: geri tuşu/hareketi önce pencereyi kapatır; sayfa değişince pencere kapanır
+function useBackClose(close) {
+  const cRef = useRef(close); cRef.current = close;
+  useEffect(() => {
+    const id = Math.random().toString(36).slice(2); let gone = false;
+    try { const p = history.state || {}; history.pushState({ ...p, akisLayer: id, akisUp: [...(p.akisUp || []), ...(p.akisLayer ? [p.akisLayer] : [])] }, ""); } catch {}
+    const onPop = () => { if (!gone && history.state?.akisLayer !== id && !(history.state?.akisUp || []).includes(id)) { gone = true; cRef.current(); } };
+    const onNav = () => { if (!gone) { gone = true; cRef.current(); } };
+    addEventListener("popstate", onPop); addEventListener("akis:nav", onNav);
+    return () => { removeEventListener("popstate", onPop); removeEventListener("akis:nav", onNav); if (!gone && history.state?.akisLayer === id) { gone = true; try { history.back(); } catch {} } };
+  }, []);
+}
 const occursOn = (x, d) => {
   if (!x.date) return false;
   if (x.date === d) return true;

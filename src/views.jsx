@@ -616,6 +616,7 @@ function weekReport({ tasks, habits = [], notes = {}, lists, counts = {}, ws }) 
   return { days, done, prevDone, doneBy, planned, plannedDone, rate: planned ? Math.round((plannedDone / planned) * 100) : null, left, busiest, byList, hab, past, perfect, noteDays, next, ws, we };
 }
 function useSwipeClose(close) {
+  useBackClose(close);
   const ref = useRef(null), st = useRef(null);
   const end = (dy) => {
     const el = ref.current; st.current = null; if (!el) return;
@@ -1664,6 +1665,7 @@ function ArchiveBox({ archive }) {
 /* ═════════ SHEETS & SPOTLIGHT ═════════ */
 // @lazy}
 function TaskSheet({ init, lists, close, onSave, onDelete }) {
+  useBackClose(close);
   const editing = !!init.id;
   const [f, setF] = useState({ title: "", date: today(), time: null, dur: 60, list: "kisisel", prio: 0, repeat: "none", note: "", ...init });
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -1745,6 +1747,7 @@ const VIEWS = {
 const ORDER = ["bugun", "takvim", "gorevler", "aliskanliklar", "verimlilik", "notlar", "ipuclari", "ayarlar"];
 
 function Spotlight({ close, tasks, lists, go, act, inline, q: qIn, notes = {}, habits = [], openNote }) {
+  useBackClose(close);
   const [q1, setQ] = useState("");
   const q = inline ? qIn || "" : q1;
   const [sel, setSel] = useState(0);
