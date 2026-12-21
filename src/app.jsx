@@ -108,13 +108,21 @@ const useSystemDark = () => {
   useEffect(() => { try { const m = matchMedia("(prefers-color-scheme: dark)"); const f = () => setD(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); } catch {} }, []);
   return d;
 };
-const nextRepeat = (x) => {
+// tekrarlayan görevin sonraki örneği: kuraldan, ama her zaman bugünden SONRAKİ ilk uygun gün
+// (gecikmiş bir görev tamamlanınca yenisi geçmişte açılmasın)
+const nextRepeat = (x, now = today()) => {
   if (!x.date || x.repeat === "none") return null;
-  if (x.repeat === "yearly") { const [y, m, dd] = x.date.split("-").map(Number); return `${y + 1}-${pad(m)}-${pad(m === 2 && dd === 29 ? 28 : dd)}`; }
-  if (x.repeat === "monthly") { const [y, m, dd] = x.date.split("-").map(Number); const last = new Date(y, m + 1, 0).getDate(); return `${m === 12 ? y + 1 : y}-${pad(m === 12 ? 1 : m + 1)}-${pad(Math.min(dd, m === 12 ? 31 : last))}`; }
-  let d = addDays(x.date, x.repeat === "weekly" ? 7 : 1);
-  if (x.repeat === "weekdays") while (dow(d) >= 5) d = addDays(d, 1);
-  if (x.repeat === "weekend") while (dow(d) < 5) d = addDays(d, 1);
+  const [y0, m0, d0] = x.date.split("-").map(Number);
+  const step = (d, k) => {
+    if (x.repeat === "yearly") { const y = y0 + k; return `${y}-${pad(m0)}-${pad(m0 === 2 && d0 === 29 && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 28 : d0)}`; }
+    if (x.repeat === "monthly") { const mi = m0 - 1 + k, y = y0 + Math.floor(mi / 12), m = (mi % 12) + 1, last = new Date(y, m, 0).getDate(); return `${y}-${pad(m)}-${pad(Math.min(d0, last))}`; }
+    let n = addDays(d, x.repeat === "weekly" ? 7 : 1);
+    if (x.repeat === "weekdays") while (dow(n) >= 5) n = addDays(n, 1);
+    if (x.repeat === "weekend") while (dow(n) < 5) n = addDays(n, 1);
+    return n;
+  };
+  let d = x.date, k = 0;
+  do { k++; d = step(d, k); } while (d <= now && k < 4000);
   return d;
 };
 function sampleHistory() {
