@@ -223,6 +223,8 @@ function App() {
   const openDrawer = useCallback(() => setDrawer(true), []);
   const [spot, setSpot] = useState(false);
   const [resched, setResched] = useState(false); // gecikmişleri yeniden planlama penceresi
+  const [actSheet, setActSheet] = useState(null); // uzun basma eylem penceresi: görev id listesi
+  const [pickIds, setPickIds] = useState(null); // çoklu seçim modu: null | Set
   const [meMenu, setMeMenu] = useState(null);
   const [sq, setSq] = useState(""), [sInline, setSInline] = useState(false);
   const sRef = useRef(null);
@@ -336,6 +338,19 @@ function App() {
       const copies = list.map((x) => ({ ...x, id: uid(), title: x.title + " (kopya)", done: false, doneAt: null, seed: false }));
       setTasks((ts) => [...ts, ...copies]);
       notify(list.length > 1 ? `${list.length} görev çoğaltıldı` : `“${list[0].title}” çoğaltıldı`, null, "ok");
+    },
+    // uzun basma eylemleri ve çoklu seçim
+    actions: (ids) => setActSheet([].concat(ids)),
+    bulkPatch: (ids, patch, msg) => {
+      const set = new Set(ids), prev = st.current.tasks;
+      setTasks((ts) => ts.map((x) => (set.has(x.id) ? { ...x, ...(typeof patch === "function" ? patch(x) : patch), seed: false } : x)));
+      pushUndo("toplu değişiklik", prev); notify(msg, { label: "Geri Al", run: restore }, "ok");
+    },
+    bulkDone: (ids) => {
+      const prev = st.current.tasks, set = new Set(ids); let next = prev.map((y) => (set.has(y.id) && !y.done ? { ...y, done: true, doneAt: Date.now(), seed: false } : y));
+      prev.filter((x) => set.has(x.id) && !x.done).forEach((x) => { const nd = nextRepeat(x); if (nd && !next.some((y) => y.title === x.title && y.date === nd && y.list === x.list)) next = [...next, { ...x, id: uid(), date: nd, done: false, doneAt: null, seed: false }]; });
+      setTasks(next); navigator.vibrate?.(10); pushUndo("tamamlama", prev);
+      notify(`${ids.length} görev tamamlandı`, { label: "Geri Al", run: restore }, "ok");
     },
     // toplu yeniden planlama: { id: "YYYY-MM-DD" | null } — tek Geri Al hepsini geri alır
     reschedule: () => setResched(true),
@@ -586,7 +601,9 @@ function App() {
   const title = view === "gorevler" && sub ? lists.find((l) => l.id === sub)?.name || V.label : V.label;
   const subtitle = view === "bugun" ? `${pd(today()).getDate()} ${AY_L[pd(today()).getMonth()]} ${GUN_L[dow(today())]}` : view === "takvim" ? (calMode === "ay" ? "Ay görünümü" : "Hafta görünümü") : "Akış";
 
+  const selV = { on: !!pickIds, ids: pickIds, toggle: (id) => setPickIds((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n.size ? n : null; }), long: (id) => (pickIds ? null : setActSheet([id])) };
   return (
+    <SelCtx.Provider value={selV}>
     <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-${prefs.glass || "cam"} ${prefs.sideGlass === "classic" ? "" : "side-glass"}`} style={{ "--acc": "#0A84FF" }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
@@ -649,6 +666,8 @@ function App() {
           ]} />
         </>
       )}
+      {actSheet && <TaskActions ids={actSheet} tasks={tasks} lists={lists} act={act} close={(done) => { setActSheet(null); if (done === true) setPickIds(null); }} onPick={(id) => { setActSheet(null); setPickIds(new Set([id])); }} />}
+      {pickIds && !actSheet && <SelBar ids={pickIds} tasks={tasks} act={act} clear={() => setPickIds(null)} more={() => setActSheet([...pickIds])} />}
       {resched && <Reschedule tasks={tasks} lists={lists} act={act} close={() => setResched(false)} />}
       {spot && <Spotlight close={() => { setSpot(false); if (sInline) { setSInline(false); setSq(""); document.activeElement?.blur?.(); } }} tasks={tasks} lists={lists} go={go} act={act} inline={sInline} q={sq}  notes={notes} habits={habitsA} openNote={openNote} />}
       {note && (
@@ -667,6 +686,7 @@ function App() {
         </div>
       )}
     </div>
+    </SelCtx.Provider>
   );
 }
 

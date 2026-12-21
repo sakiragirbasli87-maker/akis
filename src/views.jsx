@@ -220,19 +220,27 @@ function Hl({ text, q }) {
   if (i < 0) return text;
   return <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
 }
-function useSwipe(onLeft, onRight) {
+function useSwipe(onLeft, onRight, onLong) {
   const [dx, setDxS] = useState(0);
-  const dxr = useRef(0), drag = useRef(null);
+  const dxr = useRef(0), drag = useRef(null), lt = useRef(null), longed = useRef(false);
   const setDx = (v) => { dxr.current = v; setDxS(v); };
+  const stopLong = () => { clearTimeout(lt.current); lt.current = null; };
   const h = {
-    onPointerDown: (e) => { if (e.pointerType === "touch") drag.current = { x: e.clientX, y: e.clientY, on: false }; },
+    onPointerDown: (e) => {
+      if (e.pointerType !== "touch") return;
+      drag.current = { x: e.clientX, y: e.clientY, on: false }; longed.current = false;
+      // 500 ms basılı tutma → eylem penceresi (iOS Safari contextmenu tetiklemediği için zamanlayıcı)
+      if (onLong) { stopLong(); lt.current = setTimeout(() => { lt.current = null; longed.current = true; drag.current = null; navigator.vibrate?.(15); onLong(); }, 500); }
+    },
     onPointerMove: (e) => {
       const d = drag.current; if (!d) return;
       const mx = e.clientX - d.x, my = e.clientY - d.y;
+      if (Math.abs(mx) > 8 || Math.abs(my) > 8) stopLong();
       if (!d.on) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.2) { d.on = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch {} } else if (Math.abs(my) > 10) { drag.current = null; return; } }
       if (d.on) { const v = Math.max(onLeft ? -140 : 0, Math.min(onRight ? 140 : 0, mx)); if (Math.abs(v) > 90 && Math.abs(dxr.current) <= 90) navigator.vibrate?.(8); setDx(v); }
     },
     onPointerUp: () => {
+      stopLong();
       const d = drag.current; drag.current = null; if (!d?.on) return;
       if (dxr.current < -90) { setDx(-600); setTimeout(() => { onLeft(); setDx(0); }, 180); }
       else if (dxr.current > 90) { setDx(0); onRight(); }
@@ -240,18 +248,23 @@ function useSwipe(onLeft, onRight) {
     },
   };
   h.onPointerCancel = h.onPointerUp;
-  return [dx, h, () => drag.current?.on];
+  h.onContextMenu = onLong ? (e) => { if (e.nativeEvent?.pointerType === "touch" || longed.current || isTouch()) { e.preventDefault(); } } : undefined;
+  // uzun basmadan sonra gelen tıklama yutulur
+  const ate = () => { if (longed.current) { longed.current = false; return true; } return false; };
+  return [dx, h, () => drag.current?.on, ate];
 }
 
 function TRow({ x, i, base, selected, q, L, st, act, onPointerSel, onCtx }) {
-  const [dx, h, dragging] = useSwipe(() => act.remove([x]), () => act.toggle(x.id));
+  const sc = React.useContext(SelCtx), picked = sc.on && sc.ids?.has(x.id);
+  const [dx, h, dragging, ate] = useSwipe(sc.on ? null : () => act.remove([x]), sc.on ? null : () => act.toggle(x.id), () => sc.long(x.id));
   // saati yaklaşan (30 dk içinde) görev yavaşça yanıp söner; şu an süren görev hafif vurgulu kalır
   const until = !x.done && x.time && x.date === today() ? hm(x.time) - nowMin() : null;
   const hot = st === "r" ? "nowrow" : until != null && until >= 0 && until <= 30 ? "soonrow" : "";
   return (
-    <tr className={`${selected ? "sel" : ""} ${x.done ? "isdone" : ""} ${hot}`} style={{ "--rc": L[x.list]?.color || "var(--acc)",  ...(i < 24 ? dly(base + Math.min(i, 8) * 0.04) : { animation: "none" }), transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }}
-      {...h} onClick={(e) => { if (dx) return; isTouch() ? act.edit(x.id) : onPointerSel(e, x.id); }} onDoubleClick={() => act.edit(x.id)}
-      onContextMenu={(e) => { e.preventDefault(); onCtx(e, x); }}>
+    <tr className={`${selected || picked ? "sel" : ""} ${sc.on ? "picking" : ""} ${picked ? "picked" : ""} ${x.done ? "isdone" : ""} ${hot}`} style={{ "--rc": L[x.list]?.color || "var(--acc)",  ...(i < 24 ? dly(base + Math.min(i, 8) * 0.04) : { animation: "none" }), transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }}
+      {...h} onClickCapture={(e) => { if (ate()) { e.stopPropagation(); e.preventDefault(); return; } if (sc.on) { e.stopPropagation(); e.preventDefault(); sc.toggle(x.id); } }}
+      onClick={(e) => { if (dx) return; isTouch() ? act.edit(x.id) : onPointerSel(e, x.id); }} onDoubleClick={() => act.edit(x.id)}
+      onContextMenu={(e) => { e.preventDefault(); if (isTouch()) return; onCtx(e, x); }}>
       <td className="firstc"><span className="swok"><LuCheck size={15} strokeWidth={3} />{x.done ? "Geri Al" : "Tamamla"}</span>
         <div className="nm"><Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} /><span className="nmt">{x.icon && <IconGlyph k={x.icon} />}<Hl text={x.title} q={q} /></span><Prio n={x.prio} />{x.repeat !== "none" && <LuRepeat size={11} className="rep" />}</div>
       </td>
@@ -634,6 +647,52 @@ function useSwipeClose(close) {
   return [ref, h];
 }
 /* Günün özeti / haftalık rapor: Liquid Glass açılır pencere */
+/* Uzun basma eylem penceresi (tek görev ya da seçili görevler) */
+function TaskActions({ ids, tasks, lists, act, close, onPick }) {
+  const xs = tasks.filter((x) => ids.includes(x.id)); if (!xs.length) return null;
+  const one = xs.length === 1 ? xs[0] : null, t = today(), nm = nowMin(), wk = dow(t);
+  const L = Object.fromEntries(lists.map((l) => [l.id, l]));
+  const run = (f) => { close(true); f(); };
+  const n = xs.length, lbl = one ? `“${one.title}”` : `${n} görev`;
+  const move = (patch, msg) => run(() => act.bulkPatch(ids, patch, msg));
+  const DATES = [...(nm < 18 * 60 + 45 ? [["Bu akşam", { date: t, time: "19:00", dur: 30 }]] : []), ["Yarın", { date: addDays(t, 1) }], ["Gelecek hafta", { date: addDays(t, 7 - wk) }]];
+  const PR = [[2, "Yüksek"], [1, "Orta"], [0, "Normal"], [-1, "Düşük"]];
+  return (
+    <GlassPop label={one ? one.title : `${n} görev`} close={close}>
+      <div className="ta">
+        <div className="ta-h">{one ? <><span className="dot" style={{ background: L[one.list]?.color }} /><b>{one.title}</b></> : <b>{n} görev seçili</b>}</div>
+        <div className="ta-row">
+          <button className="ta-b" onClick={() => run(() => (one ? act.toggle(one.id) : act.bulkDone(ids)))}><LuCheck size={18} />{one?.done ? "Geri al" : "Tamamla"}</button>
+          {one && <button className="ta-b" onClick={() => run(() => act.edit(one.id))}><LuPencil size={17} />Düzenle</button>}
+          <button className="ta-b" onClick={() => run(() => act.dup(xs))}><LuCopy size={17} />Çoğalt</button>
+          <button className="ta-b del" onClick={() => run(() => act.remove(xs))}><LuTrash2 size={17} />Sil</button>
+        </div>
+        <div className="ta-l">Ertele</div>
+        <div className="ta-c">
+          {DATES.map(([l, p]) => <button key={l} className="chip" onClick={() => move((x) => ({ ...p, ...(p.time ? {} : { time: x.time }) }), `${lbl} → ${l.toLocaleLowerCase("tr")}`)}>{l}</button>)}
+          <label className="chip rs-d">Tarih seç<input type="date" min={t} aria-label="Tarih seç" onChange={(e) => e.target.value && move({ date: e.target.value }, `${lbl} → ${dayLabel(e.target.value, true)}`)} /></label>
+        </div>
+        <div className="ta-l">Listeye taşı</div>
+        <div className="ta-c">{lists.filter((l) => !l.gcal).map((l) => <button key={l.id} className={`chip ${one?.list === l.id ? "on" : ""}`} onClick={() => move({ list: l.id }, `${lbl} → ${l.name}`)}><span className="dot" style={{ background: l.color }} />{l.name}</button>)}</div>
+        <div className="ta-l">Öncelik</div>
+        <div className="ta-c">{PR.map(([p, l]) => <button key={p} className={`chip ${one && (one.prio || 0) === p ? "on" : ""}`} onClick={() => move({ prio: p }, `${lbl} · öncelik: ${l.toLocaleLowerCase("tr")}`)}>{l}</button>)}</div>
+        {one && onPick && <button className="btn ta-sel" onClick={() => onPick(one.id)}><LuListChecks size={16} />Seç — birden çok görev için</button>}
+      </div>
+    </GlassPop>
+  );
+}
+function SelBar({ ids, tasks, act, clear, more }) {
+  const n = ids.size, xs = tasks.filter((x) => ids.has(x.id));
+  return (
+    <div className="selbar" role="toolbar" aria-label={`${n} görev seçili`}>
+      <button className="sb-x" onClick={clear} aria-label="Seçimi bitir"><LuX size={18} /></button>
+      <b>{n} seçili</b>
+      <button className="sb-b" onClick={() => { act.bulkDone([...ids]); clear(); }}><LuCheck size={17} />Tamamla</button>
+      <button className="sb-b" onClick={more}><LuEllipsis size={17} />Diğer</button>
+      <button className="sb-b del" aria-label="Sil" onClick={() => { act.remove(xs); clear(); }}><LuTrash2 size={17} /></button>
+    </div>
+  );
+}
 /* Gecikmişleri yeniden planla: her satır için hızlı tarih seçimi, tek Geri Al */
 function Reschedule({ tasks, lists, act, close }) {
   const t = today(), nm = nowMin();
@@ -679,10 +738,11 @@ function Reschedule({ tasks, lists, act, close }) {
 }
 function GlassPop({ label, close, children }) {
   const [swRef, swH] = useSwipeClose(close);
+  const downOn = useRef(false); // uzun basmayı bırakınca gelen tıklama pencereyi kapatmasın: yalnızca arka planda başlayan dokunuş kapatır
   useEffect(() => { const k = (e) => e.key === "Escape" && close(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [close]);
   return (
     <div className="gpop-wrap">
-      <div className="gpop-scrim" onClick={close} />
+      <div className="gpop-scrim" onPointerDown={() => (downOn.current = true)} onClick={() => { if (downOn.current) close(); downOn.current = false; }} />
       <div ref={swRef} className="gpop" role="dialog" aria-modal="true" aria-label={label}>
         <div className="gpop-grab" {...swH}><span /></div>
         <div className="gpop-b">{children}</div>
@@ -1092,13 +1152,16 @@ function groupOf(x, t) {
 }
 function ListRow({ x, L, act }) {
   const [leaving, setLeaving] = useState(false);
-  const [dx, h, dragging] = useSwipe(() => act.remove([x]), () => act.toggle(x.id));
+  const sc = React.useContext(SelCtx), picked = sc.on && sc.ids?.has(x.id);
+  const [dx, h, dragging, ate] = useSwipe(sc.on ? null : () => act.remove([x]), sc.on ? null : () => act.toggle(x.id), () => sc.long(x.id));
   const st = status(x);
   const until = !x.done && x.time && x.date === today() ? hm(x.time) - nowMin() : null;
   const hot = st === "r" ? "nowrow" : until != null && until >= 0 && until <= 30 ? "soonrow" : "";
   const tog = () => { if (!x.done) { setLeaving(true); setTimeout(() => { act.toggle(x.id); setLeaving(false); }, 650); } else act.toggle(x.id); };
   return (
-    <div className={`lrow ${leaving ? "leaving" : ""} ${x.done ? "isdone" : ""} ${hot}`} style={{ "--rc": L[x.list]?.color || "var(--acc)", transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }} {...h}
+    <div className={`lrow ${leaving ? "leaving" : ""} ${sc.on ? "picking" : ""} ${picked ? "picked" : ""} ${x.done ? "isdone" : ""} ${hot}`} style={{ "--rc": L[x.list]?.color || "var(--acc)", transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }} {...h}
+      onClickCapture={(e) => { if (ate()) { e.stopPropagation(); e.preventDefault(); return; } if (sc.on) { e.stopPropagation(); e.preventDefault(); sc.toggle(x.id); } }}
+      onContextMenu={(e) => { if (!isTouch()) { e.preventDefault(); act.actions?.([x.id]); } }}
       onDoubleClick={() => act.edit(x.id)} onClick={() => isTouch() && act.edit(x.id)}>
       <span className="swok"><LuCheck size={15} strokeWidth={3} /></span>
       <Check on={x.done || leaving} color={L[x.list]?.color} onClick={tog} />
