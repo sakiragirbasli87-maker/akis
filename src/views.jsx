@@ -1756,10 +1756,19 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, loadSam
   const readFile = (f) => { if (!f) return; const r = new FileReader(); r.onload = () => { try { const b = parseBackup(String(r.result)); setBk({ b, sum: backupSummary(b), name: f.name }); } catch (e) { setBk({ err: e.message, name: f.name }); } }; r.onerror = () => setBk({ err: "Dosya okunamadı.", name: f.name }); r.readAsText(f); };
   const set = (k, v) => setPrefs({ ...prefs, [k]: v });
   const [imp, setImp] = useState(null);
+  const [tab, setTabS] = useState(() => store.get("setTab", "hesap"));
+  const setTab = (k) => { setTabS(k); store.set("setTab", k); };
+  const TABS = [["hesap", "Hesap", LuUser], ["gorunum", "Görünüm", LuSunMedium], ["bildirim", "Bildirimler", LuBell], ["veriler", "Veriler", LuDatabase], ["arsiv", "Arşiv", LuArchive]];
+  const tabKey = (e) => { const i = TABS.findIndex(([k]) => k === tab), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!n) return; e.preventDefault(); const k = TABS[(i + n + TABS.length) % TABS.length][0]; setTab(k); e.currentTarget.parentElement.querySelector(`[data-k="${k}"]`)?.focus(); };
   return (
     <>
       <h1 className="rise"><PageMenu />Ayarlar</h1>
-      <p className="sub-h rise" style={dly(0.05)}>Görünüm, hatırlatmalar ve veriler</p>
+      <p className="sub-h rise" style={dly(0.05)}>Hesap, görünüm, bildirimler ve veriler</p>
+      <div className="st-tabs rise" role="tablist" aria-label="Ayar bölümleri" style={dly(0.06)}>
+        {TABS.map(([k, l, I]) => <button key={k} data-k={k} role="tab" id={`st-t-${k}`} aria-selected={tab === k} aria-controls="st-pane" tabIndex={tab === k ? 0 : -1} className={tab === k ? "on" : ""} onClick={() => setTab(k)} onKeyDown={tabKey}><I size={17} strokeWidth={2} /><span>{l}</span></button>)}
+      </div>
+      <div className="st-pane" id="st-pane" role="tabpanel" aria-labelledby={`st-t-${tab}`} key={tab}>
+      {tab === "hesap" && <>
       <h2 className="rise only-narrow" style={dly(0.04)}>Uygulama</h2>
       <div className="box form rise only-narrow" style={dly(0.05)}><InstallCard pwa={pwa} /></div>
       <h2 className="rise" style={dly(0.06)}>Hesap ve eşitleme</h2>
@@ -1807,11 +1816,14 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, loadSam
           </div>
         </div>
       </>}
-      <h2 className="rise" style={dly(0.08)}>Görünüm</h2>
+      </>}
+      {tab === "gorunum" && <>
       <div className="box form rise" style={dly(0.1)}>
 <div className="fr"><div className="l">Metin boyutu<small>Sayfa içeriğindeki yazılar ve düğmeler</small></div><div className="seg">{[["s", "Küçük"], ["m", "Varsayılan"], ["l", "Büyük"]].map(([k, l]) => <button key={k} className={(prefs.textSize || "m") === k ? "on" : ""} aria-pressed={(prefs.textSize || "m") === k} onClick={() => set("textSize", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Alışkanlıkları tek dokunuşla işaretle<small>Basılı tutmak yerine kısa dokunuş işaretler; ayrıntı için ⋯ düğmesi</small></div><button className={`sw ${prefs.hbOneTap ? "on" : ""}`} aria-pressed={!!prefs.hbOneTap} aria-label="Alışkanlıkları tek dokunuşla işaretle" onClick={() => set("hbOneTap", !prefs.hbOneTap)} /></div>
       </div>
+      </>}
+      {tab === "bildirim" && <>
       <h2 className="rise" style={dly(0.12)}>Hatırlatmalar</h2>
       <div className="box form rise" style={dly(0.14)}>
         <div className="fr"><div className="l">Uygulama içi hatırlatma<small>Sayfa açıkken, başlamadan önce ve başladığında uyarı gösterir</small></div><button className={`sw ${prefs.remind ? "on" : ""}`} aria-label="Uygulama içi hatırlatma" aria-pressed={prefs.remind} onClick={() => set("remind", !prefs.remind)} /></div>
@@ -1819,8 +1831,10 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, loadSam
         <div className="fr"><div className="l">Varsayılan görev süresi<small>Saat seçilen yeni görevler bu süreyle eklenir; görevi düzenlerken değiştirebilirsin</small></div><div className="seg">{[15, 30, 45, 60].map((m) => <button key={m} className={(prefs.dur || 30) === m ? "on" : ""} onClick={() => set("dur", m)}>{relMin(m)}</button>)}</div></div>
         <div className="fr"><div className="l">Ne kadar önce</div><div className="seg">{[5, 10, 15, 30].map((m) => <button key={m} className={prefs.lead === m ? "on" : ""} onClick={() => set("lead", m)}>{m} dk</button>)}</div></div>
       </div>
-      <h2 className="rise" style={dly(0.15)}>Arşiv</h2>
+      </>}
+      {tab === "arsiv" && <>
       <ArchiveBox archive={archive} />
+      </>}
       {bk && <GlassPop label="Yedekten yükle" close={() => setBk(null)}>
         <div className="bk">
           <b className="bk-t">{bk.err ? "Bu dosya yüklenemedi" : "Yedekten yükle"}</b>
@@ -1833,9 +1847,9 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, loadSam
           <button className="btn ghost" onClick={() => setBk(null)}>{bk.err ? "Tamam" : "Vazgeç"}</button>
         </div>
       </GlassPop>}
-      <h2 className="rise" style={dly(0.16)}>Veriler</h2>
-      <div className="box form rise" style={dly(0.18)}>
-        <div className="fr fr-sample"><div className="l">Örnek veriler<small>Denemek için ekle ya da kaldır; senin verilerin kalır</small></div><div className="fr-btns">{loadSample && <button className="btn" onClick={loadSample}>Yükle</button>}<button className="btn" onClick={clearSample}>Sil</button></div></div>
+      {tab === "veriler" && <>
+      <h2 className="rise" style={dly(0.08)}>Yedekleme</h2>
+      <div className="box form rise" style={dly(0.1)}>
         {downloadBackup && <div className="fr"><div className="l">Dosya olarak indir<small>Tüm görevler, alışkanlıklar ve notlar tek bir .json dosyasında</small></div><button className="btn" onClick={downloadBackup}><LuDownload size={12} />İndir</button></div>}
         {applyBackup && <div className="fr"><div className="l">Dosyadan yükle<small>Önce içindekileri gösterir; birleştirmeyi ya da değiştirmeyi sen seçersin</small></div><button className="btn" onClick={() => fileIn.current?.click()}><LuUpload size={12} />Dosya seç</button>
           <input ref={fileIn} type="file" accept=".json,application/json" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} /></div>}
@@ -1843,15 +1857,24 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, loadSam
         <div className="fr"><div className="l">Yedeği kopyala<small>Tüm verileri panoya JSON olarak kopyalar</small></div><button className="btn" onClick={exportData}><LuCopy size={11} />Kopyala</button></div>
         <div className="fr"><div className="l">Yedekten geri yükle<small>Kopyaladığın yedeği yapıştır</small></div><button className="btn" onClick={() => setImp("")}><LuUpload size={11} />Yükle</button></div>
         {imp != null && <div className="fr imp"><textarea autoFocus value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Yedek JSON'unu buraya yapıştır" /><div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={() => setImp(null)}>Vazgeç</button><button className="btn pri" disabled={!imp.trim()} onClick={() => { if (importData(imp)) setImp(null); }}>Geri Yükle</button></div></div>}
-        {acct?.user && <>
+      </div>
+      {acct?.user && <>
+      <h2 className="rise" style={dly(0.12)}>Kullanım</h2>
+      <div className="box form rise" style={dly(0.13)}>
         <div className="fr gem-use"><div className="l">Bulut alanı<small>Hesabının verileri tek belgede; %60'ta eski tamamlananlar kendiliğinden arşivlenir</small></div>
           <div className="gu"><div className="gu-top"><b>{cloudSize < 1e6 ? (cloudSize / 1024 < 10 ? (cloudSize / 1024).toFixed(1) : Math.round(cloudSize / 1024)) + " KB" : (cloudSize / 1048576).toFixed(2) + " MB"}</b><span>/ 1 MB</span><i>%{Math.max(cloudSize ? 1 : 0, Math.round(cloudSize / 1e4))}</i></div>
             <div className="gu-bar"><span style={{ width: Math.min(100, Math.max(1, cloudSize / 1e4)) + "%", background: cloudSize > 850000 ? "var(--red)" : cloudSize > 600000 ? "var(--orange)" : "linear-gradient(90deg,#30D158,#64D2FF)" }} /></div></div></div>
         <GeminiUsage />
-        </>}
-        <div className="fr"><div className="l" style={{ color: "var(--red)" }}>Her şeyi sil<small>Bütün görevler, alışkanlıklar ve notlar silinir; örnek veri yüklenmez</small></div><button className="btn" onClick={() => (confirmReset ? (setConfirmReset(false), resetAll()) : setConfirmReset(true))}>{confirmReset ? "Emin misin? Sil" : "Sil"}</button></div>
-        <div className="fr"><div className="l">Sürüm<small>Yeni sürüm uygulama açılınca kendiliğinden yüklenir</small></div><span className="ver-tag">{APP_VER}</span></div>
       </div>
+      </>}
+      <h2 className="rise" style={dly(0.14)}>Örnek veriler ve sıfırlama</h2>
+      <div className="box form rise" style={dly(0.15)}>
+        <div className="fr fr-sample"><div className="l">Örnek veriler<small>Denemek için ekle ya da kaldır; senin verilerin kalır</small></div><div className="fr-btns">{loadSample && <button className="btn" onClick={loadSample}>Yükle</button>}<button className="btn" onClick={clearSample}>Sil</button></div></div>
+        <div className="fr"><div className="l" style={{ color: "var(--red)" }}>Her şeyi sil<small>Bütün görevler, alışkanlıklar ve notlar silinir; örnek veri yüklenmez</small></div><button className="btn" onClick={() => (confirmReset ? (setConfirmReset(false), resetAll()) : setConfirmReset(true))}>{confirmReset ? "Emin misin? Sil" : "Sil"}</button></div>
+      </div>
+      </>}
+      </div>
+      <p className="st-ver">Akış · sürüm {APP_VER} · yeni sürüm uygulama açılınca kendiliğinden yüklenir</p>
     </>
   );
 }
