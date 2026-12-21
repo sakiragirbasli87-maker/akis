@@ -166,6 +166,18 @@ function App() {
   const [prefs, setPrefs] = usePersist("prefs", { theme: "dark", accent: "#0A84FF", motion: true, remind: true, lead: 10 });
   const [focus, setFocus] = useState(today());
   const [noteDay, setNoteDay] = useState(null);
+  // aramadan nota git: o günü aç, eşleşen satırı seç
+  const openNote = (d, line) => {
+    setNoteDay(d); go("notlar");
+    let n = 0; const tryIt = () => {
+      const ta = document.querySelector(".notes-page textarea, textarea[placeholder^='Bugün neler']");
+      if (!ta || !ta.value.includes(line)) { if (++n < 20) setTimeout(tryIt, 100); return; }
+      const a = ta.value.indexOf(line); ta.focus({ preventScroll: true }); ta.setSelectionRange(a, a + line.length);
+      const lh = parseFloat(getComputedStyle(ta).lineHeight) || 24; ta.scrollTop = Math.max(0, ta.value.slice(0, a).split("\n").length * lh - ta.clientHeight / 2);
+      ta.classList.add("hl-flash"); setTimeout(() => ta.classList.remove("hl-flash"), 1400);
+    };
+    setTimeout(tryIt, 150);
+  };
   const [min, setMin] = useState(false);
   const [drawer, setDrawer] = useState(false);
   // ilk açılışta bir kez: menünün yerini gösteren baloncuk (telefonda); menü açılınca, dokununca ya da 9 sn sonra kaybolur
@@ -636,7 +648,7 @@ function App() {
         </>
       )}
       {resched && <Reschedule tasks={tasks} lists={lists} act={act} close={() => setResched(false)} />}
-      {spot && <Spotlight close={() => { setSpot(false); if (sInline) { setSInline(false); setSq(""); document.activeElement?.blur?.(); } }} tasks={tasks} lists={lists} go={go} act={act} inline={sInline} q={sq} />}
+      {spot && <Spotlight close={() => { setSpot(false); if (sInline) { setSInline(false); setSq(""); document.activeElement?.blur?.(); } }} tasks={tasks} lists={lists} go={go} act={act} inline={sInline} q={sq}  notes={notes} habits={habits} openNote={openNote} />}
       {note && (
         <div className="notif" role="status" key={note.id}>
           <div className="nicon" data-k={note.kind}>{note.kind === "err" ? <LuTriangleAlert size={17} /> : note.kind === "ok" ? <LuCheck size={18} strokeWidth={2.6} /> : note.kind === "bell" ? <LuBell size={17} /> : <AppLogo size={34} />}</div>

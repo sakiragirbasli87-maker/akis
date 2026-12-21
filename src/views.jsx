@@ -1744,21 +1744,35 @@ const VIEWS = {
 };
 const ORDER = ["bugun", "takvim", "gorevler", "aliskanliklar", "verimlilik", "notlar", "ipuclari", "ayarlar"];
 
-function Spotlight({ close, tasks, lists, go, act, inline, q: qIn }) {
+function Spotlight({ close, tasks, lists, go, act, inline, q: qIn, notes = {}, habits = [], openNote }) {
   const [q1, setQ] = useState("");
   const q = inline ? qIn || "" : q1;
   const [sel, setSel] = useState(0);
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
   const res = useMemo(() => {
-    const m = (s) => lower(s).includes(lower(q.trim()));
+    const fq = fold(q.trim()), m = (s) => fold(s).includes(fq); // Türkçe katlama: "tedarikci" → "tedarikçi"
     const out = [];
     const p = q.trim() ? parseQuick(q, lists, "kisisel") : null;
     if (p && p.title) out.push({ g: "Ekle", label: `“${p.title}”`, sub: [p.date && dayLabel(p.date, true), p.time, L[p.list]?.name].filter(Boolean).join(" · "), icon: <LuPlus size={16} style={{ color: "var(--acc)" }} />, run: () => act.add(p) });
-    tasks.filter((x) => q.trim() && m(x.title)).sort(sortTasks).slice(0, 7).forEach((x) => out.push({ g: "Görevler", label: x.title, sub: x.date ? `${dayLabel(x.date, true)}${x.time ? " " + x.time : ""}` : "", icon: <Check on={x.done} color={L[x.list]?.color} />, run: () => act.edit(x.id) }));
-    Object.entries(VIEWS).filter(([, v]) => m(v.label)).forEach(([k, v]) => out.push({ g: "Sayfalar", label: v.label, icon: <v.icon size={16} style={{ color: "var(--acc)" }} />, run: () => go(k) }));
+    tasks.filter((x) => q.trim() && !x.gcal && (m(x.title) || (x.note && m(x.note)))).sort(sortTasks).slice(0, 7).forEach((x) => out.push({ g: "Görevler", label: x.title, sub: x.date ? `${dayLabel(x.date, true)}${x.time ? " " + x.time : ""}` : "", icon: <Check on={x.done} color={L[x.list]?.color} />, run: () => act.edit(x.id) }));
+    // notlar: gün gün, eşleşen satır önizlemesiyle (en yeni gün önce)
+    if (fq.length >= 2) {
+      let n = 0;
+      for (const d of Object.keys(notes).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().reverse()) {
+        for (const line of String(notes[d]).split("\n")) {
+          const i = fold(line).indexOf(fq); if (i < 0) continue;
+          const a = Math.max(0, i - 24), txt = (a ? "…" : "") + line.slice(a, a + 70).trim() + (line.length > a + 70 ? "…" : "");
+          out.push({ g: "Notlar", label: txt.replace(/^[•\-–]\s*/, ""), sub: dayLabel(d, true), icon: <LuNotebookPen size={16} style={{ color: "var(--green)" }} />, run: () => openNote?.(d, line) });
+          if (++n >= 8) break;
+        }
+        if (n >= 8) break;
+      }
+      habits.filter((h) => m(h.name)).slice(0, 4).forEach((h) => out.push({ g: "Alışkanlıklar", label: h.name, icon: <LuFlame size={16} style={{ color: "var(--pink, #FF6482)" }} />, run: () => go("aliskanliklar") }));
+    }
+        Object.entries(VIEWS).filter(([, v]) => m(v.label)).forEach(([k, v]) => out.push({ g: "Sayfalar", label: v.label, icon: <v.icon size={16} style={{ color: "var(--acc)" }} />, run: () => go(k) }));
     lists.filter((l) => m(l.name)).forEach((l) => out.push({ g: "Listeler", label: l.name, icon: <span className="dot" style={{ background: l.color, width: 10, height: 10 }} />, run: () => go("gorevler:" + l.id) }));
     return out;
-  }, [q, tasks, lists]);
+  }, [q, tasks, lists, notes, habits]);
   useEffect(() => setSel(0), [q]);
   const pick = (r) => { close(); setTimeout(r.run, 0); };
   // telefonda üst çubuktaki kutudan yazılırken ok tuşları ve Enter burada dinlenir
