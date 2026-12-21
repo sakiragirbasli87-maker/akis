@@ -157,7 +157,7 @@ function App() {
   useEffect(() => { if (!store.get("isRed", false) || store.get("isRedUndo", false)) return; const l = lists.find((x) => x.id === "is"); if (!l) return; store.set("isRedUndo", true); if (String(l.color).toUpperCase() === "#FF453A") setLists((ls) => ls.map((x) => (x.id === "is" ? { ...x, color: "#FF9F0A" } : x))); }, [lists]);
   const [habits, setHabits] = usePersist("habits", seedHabits);
   const [archive, setArchive] = usePersist("archive", () => []);
-  const [notes, setNotes] = usePersist("notes", () => ({ [today()]: "Sabah koşusu iyi geçti. Öğleden sonraki sunum için son slaytları gözden geçir.\n\n— Haftaya: diş hekimi, atölye." }));
+  const [notes, setNotes] = usePersist("notes", () => ({ [today()]: SAMPLE_NOTE }));
   const [sample, setSample] = usePersist("sample", sampleHistory);
   const [openLists, setOpenLists] = usePersist("openLists", true);
   const [side, setSide] = usePersist("side", true);
@@ -479,7 +479,7 @@ function App() {
 
   /* ── data tools ── */
   const [sampleDone, setSampleDone] = useState(() => store.get("sampleDone", false));
-  const clearSample = () => { const prev = tasks, prevH = habits; store.set("sampleDone", true); setSampleDone(true); setTasks((ts) => ts.filter((x) => !x.seed)); setHabits((hs) => clearSeedHabits(hs)); setSample({}); pushUndo("örnek verileri temizleme", prev); notify("Örnek veriler temizlendi", { label: "Geri Al", run: () => { setTasks(prev); setHabits(prevH); setSample(sampleHistory()); } }); };
+  const clearSample = () => { const prev = tasks, prevH = habits, prevN = notes; store.set("sampleDone", true); setSampleDone(true); setTasks((ts) => ts.filter((x) => !x.seed)); setHabits((hs) => clearSeedHabits(hs)); setSample({}); setNotes(clearSampleNote); pushUndo("örnek verileri temizleme", prev); notify("Örnek veriler temizlendi", { label: "Geri Al", run: () => { setTasks(prev); setHabits(prevH); setNotes(prevN); setSample(sampleHistory()); } }); };
   /* ── arşiv: belli bir tarihten önce tamamlanan görevleri sıkıştırıp kenara kaldır ── */
   const archiveApi = {
     list: archive,
@@ -526,7 +526,7 @@ function App() {
   }, [cloudSize]);
   const exportData = async () => { const json = JSON.stringify({ v: 1, tasks, lists, habits, notes, archive }); try { await navigator.clipboard.writeText(json); notify("Yedek panoya kopyalandı", null, "ok"); } catch { notify("Panoya kopyalanamadı"); } };
   const importData = (txt) => { try { const d = JSON.parse(txt); if (!Array.isArray(d.tasks)) throw 0; setTasks(d.tasks); d.lists && setLists(d.lists); d.habits && setHabits(d.habits); d.notes && setNotes(d.notes); Array.isArray(d.archive) && setArchive(d.archive); setSample({}); notify("Yedek geri yüklendi", null, "ok"); return true; } catch { notify("Bu metin geçerli bir yedek değil", null, "err"); return false; } };
-  const resetAll = () => { const prev = { tasks, lists, habits, notes, archive }; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); setArchive(prev.archive); } }); };
+  const resetAll = () => { const prev = { tasks, lists, habits, notes, archive }; setArchive([]); setTasks(seedTasks()); setLists(LISTS0); setHabits(seedHabits()); setNotes({}); setSample(sampleHistory()); notify("Her şey sıfırlandı", { label: "Geri Al", run: () => { setTasks(prev.tasks); setLists(prev.lists); setHabits(prev.habits); setNotes(prev.notes); setArchive(prev.archive); } }); };
   const refresh = () => { setFocus(today()); notify("Güncellendi", null, "ok"); };
 
   useEffect(() => { try { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#000000" : "#ffffff"); document.documentElement.style.background = document.body.style.background = dark ? "#000" : "#fff"; } catch {} }, [dark]);

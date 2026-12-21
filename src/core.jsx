@@ -127,6 +127,13 @@ function seedTasks() {
 // örnek alışkanlıkların adları: "seed" işareti olmadan kaydedilmiş eski kayıtları da tanımak için
 const SEED_HABITS = ["8 bardak su", "Kitap oku", "Yürüyüş", "Meditasyon"];
 // Örnek verileri temizle: örnek alışkanlıklar (kayıtları, pas hakları ve rozetleriyle birlikte) tamamen kaldırılır
+// örnek günlük not: temizlenince yalnızca bu metin çıkar, kullanıcının eklediği satırlar kalır
+const SAMPLE_NOTE = "Sabah koşusu iyi geçti. Öğleden sonraki sunum için son slaytları gözden geçir.\n\n— Haftaya: diş hekimi, atölye.";
+const clearSampleNote = (n) => {
+  const m = { ...n };
+  for (const k of Object.keys(m)) if (typeof m[k] === "string" && m[k].includes(SAMPLE_NOTE)) { const v = m[k].replace(SAMPLE_NOTE, "").replace(/^\s+/, ""); if (v.trim()) m[k] = v; else delete m[k]; }
+  return m;
+};
 const clearSeedHabits = (hs) => hs.filter((h) => !(h.seed || SEED_HABITS.includes(h.name)));
 function seedHabits() {
   const t = today();

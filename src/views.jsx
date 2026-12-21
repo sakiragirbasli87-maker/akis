@@ -600,7 +600,8 @@ function QuickAdd({ lists, defList, act, date, noteFirst, placeholder = "Yeni g�
 /* Haftalık rapor: pazartesi–pazar; yerelde hesaplanır */
 function weekReport({ tasks, habits = [], notes = {}, lists, counts = {}, ws }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i)), t = today(), we = days[6];
-  const prevWs = addDays(ws, -7), cnt = (d) => counts[d] || 0;
+  // yalnızca görevler: günlük sayılardan alışkanlık işaretleri çıkarılır (alışkanlıklar ayrı satırda)
+  const prevWs = addDays(ws, -7), cnt = (d) => Math.max(0, (counts[d] || 0) - habits.filter((h) => h.log?.[d]).length);
   const doneBy = days.map(cnt), done = doneBy.reduce((a, b) => a + b, 0);
   const prevDone = Array.from({ length: 7 }, (_, i) => cnt(addDays(prevWs, i))).reduce((a, b) => a + b, 0);
   const inWeek = tasks.filter((x) => x.date >= ws && x.date <= we), due = inWeek.filter((x) => x.date <= t);
