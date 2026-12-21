@@ -2087,3 +2087,8 @@ h2 .rs-btn{margin-left:auto;font-size:13px}
 .rs-empty{padding:28px;text-align:center;color:var(--tx2)}
 .rs-f{background:linear-gradient(to bottom,transparent,rgba(28,28,32,.96) 45%);margin:0 -16px;padding:18px 16px 0}
 textarea.hl-flash{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 60%,transparent);transition:box-shadow .3s}
+/* alışkanlık arşivi */
+.hb2-arch .hb2-row{flex-wrap:wrap}
+.arch-b{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;width:100%;margin-top:6px}
+.arch-b .btn{min-height:40px;border-radius:20px;padding:0 14px}
+.arch-q{color:var(--tx2);font-size:14px;margin-right:auto}

@@ -1227,7 +1227,11 @@ function HbDots({ h, ws, t }) {
   return <div className="hb2-dots">{GUN.map((g, k) => { const d = addDays(ws, k), fut = d > t, v = h.log?.[d]; return <span key={k} className={`${d === t ? "td" : ""} ${fut ? "fut" : ""}`}><i className={!fut && v === "p" ? "pas" : !fut && v ? "on" : ""} />{GUN2[k]}</span>; })}</div>;
 }
 
-function HabitsRing({ habits, setHabits, notify }) {
+function HabitsRing({ habits: allH, setHabits, notify }) {
+  // arşivlenen alışkanlıklar listeden kalkar ama geçmişi ve rozetleri korunur
+  const habits = useMemo(() => allH.filter((h) => !h.archived), [allH]);
+  const arch = useMemo(() => allH.filter((h) => h.archived), [allH]);
+  const setArch = (id, on) => setHabits((hs) => hs.map((x) => (x.id === id ? { ...x, archived: on || undefined, archivedAt: on ? Date.now() : undefined } : x)));
   useNow(60000);
   const t = today(), ws = weekStart(t), month = t.slice(0, 7);
   const [tab, setTab] = useState("w");
@@ -1313,18 +1317,22 @@ function HabitsRing({ habits, setHabits, notify }) {
         </>
       ) : (
         <div className="box hb2-empty rise"><b>Henüz alışkanlık yok</b><span>Her gün yapmak istediğin bir şey ekle; halkası haftanın 7 gününde dolsun.</span><button className="btn pri" onClick={() => setEdit("new")}>Alışkanlık ekle</button></div>
-      )) : <HbMedalsTab habits={habits} ws={ws} t={t} />}
+      )) : <HbMedalsTab habits={habits} arch={arch} ws={ws} t={t}
+        onRestore={(h) => { setArch(h.id, false); notify(`“${h.name}” geri yüklendi`, null, "ok"); }}
+        onPurge={(h) => { const prev = allH; setHabits((hs) => hs.filter((x) => x.id !== h.id)); notify(`“${h.name}” kalıcı olarak silindi`, { label: "Geri Al", run: () => setHabits(prev) }, "ok"); }} />}
       {cel && <HbCelebrate key={cel.k} {...cel} close={() => setCel(null)} />}
       {selH && !edit && <HbSheet h={selH} habits={habits} ws={ws} t={t} month={month} close={() => setSel(null)} toggle={toggle} upd={upd}
-        onEdit={() => setEdit(selH.id)} onDelete={() => { const nm = selH.name; setSel(null); setHabits((hs) => hs.filter((x) => x.id !== selH.id)); notify(`“${nm}” listeden çıkarıldı`, null, "ok", "Alışkanlık kaldırıldı"); }} />}
+        onEdit={() => setEdit(selH.id)} onDelete={() => { const { id, name: nm } = selH; setSel(null); setArch(id, true); notify(`“${nm}” arşivlendi · rozetleri Rozetler › Arşivdekiler'de`, { label: "Geri Al", run: () => setArch(id, false) }, "ok", "Alışkanlık arşivlendi"); }} />}
       {edit && <HbEditor h={edit === "new" ? null : habits.find((x) => x.id === edit)} habits={habits} close={() => setEdit(null)}
         save={(f) => { if (edit === "new") { setHabits((hs) => [...hs, { id: uid(), name: f.name, color: f.color, icon: f.icon, log: {}, since: t }]); notify(`“${f.name}” bugünden itibaren takip ediliyor`, null, "ok", "Alışkanlık eklendi"); } else upd(edit, (x) => ({ ...x, name: f.name, color: f.color, icon: f.icon })); setEdit(null); }} />}
     </>
   );
 }
 
-function HbMedalsTab({ habits, ws, t }) {
-  const M = habits.map((h) => hbMedals(h, ws, t)), tot = { b: 0, s: 0, g: 0, p: 0 }; M.forEach((m) => HB_TIERS.forEach(([k]) => (tot[k] += m[k])));
+function HbMedalsTab({ habits, arch = [], ws, t, onRestore, onPurge }) {
+  const M = habits.map((h) => hbMedals(h, ws, t)), MA = arch.map((h) => hbMedals(h, ws, t)), tot = { b: 0, s: 0, g: 0, p: 0 };
+  [...M, ...MA].forEach((m) => HB_TIERS.forEach(([k]) => (tot[k] += m[k]))); // arşivdekilerin rozetleri toplamda korunur
+  const [purge, setPurge] = useState(null);
   const H0 = habits[0] || { name: "", icon: "yildiz" };
   const done = habits.reduce((s, h) => s + Object.values(h.log || {}).filter((v) => v === true).length, 0);
   const longest = Math.max(0, ...habits.map((h) => { let b = 0, c = 0; for (let i = 420; i >= 0; i--) { if (hbDone(h, addDays(t, -i))) { c++; b = Math.max(b, c); } else c = 0; } return b; }));
@@ -1340,6 +1348,16 @@ function HbMedalsTab({ habits, ws, t }) {
           <div key={h.id} className="hb2-row" style={{ "--c": h.color }}>
             <div className="a"><span className="ic"><IconGlyph k={hbIcon(h)} size={16} /></span><b>{h.name}</b><span className="chips">{HB_TIERS.map(([k]) => <span key={k} className={`chip ${m[k] ? "" : "z"}`}><HbMedal t={k} h={h} lock={!m[k]} size={16} /><span className="rnum">{m[k]}</span></span>)}</span></div>
             <div className="nx"><span>Gümüşe {4 - (m.b % 4)} bronz</span><span className="pb"><i style={{ width: `${((m.b % 4) / 4) * 100}%` }} /></span><span className="rnum">{m.b % 4}/4</span></div>
+          </div>); })}</div>
+      </>}
+      {arch.length > 0 && <>
+        <div className="hb2-hd"><span>Arşivdekiler</span><span className="rnum">{arch.length}</span></div>
+        <div className="box hb2-rows hb2-arch rise" style={dly(0.15)}>{arch.map((h, i) => { const m = MA[i]; return (
+          <div key={h.id} className="hb2-row" style={{ "--c": h.color }}>
+            <div className="a"><span className="ic"><IconGlyph k={hbIcon(h)} size={16} /></span><b>{h.name}</b><span className="chips">{HB_TIERS.map(([k]) => <span key={k} className={`chip ${m[k] ? "" : "z"}`}><HbMedal t={k} h={h} lock={!m[k]} size={18} /><span className="rnum">{m[k]}</span></span>)}</span></div>
+            <div className="arch-b">{purge === h.id
+              ? <><span className="arch-q">Geçmişi ve rozetleri silinsin mi?</span><button className="btn" onClick={() => setPurge(null)}>Vazgeç</button><button className="btn danger" onClick={() => { setPurge(null); onPurge(h); }}>Kalıcı sil</button></>
+              : <><button className="btn" onClick={() => onRestore(h)}>Geri yükle</button><button className="btn danger-t" onClick={() => setPurge(h.id)}>Sil…</button></>}</div>
           </div>); })}</div>
       </>}
       <div className="hb2-hd"><span>Başarımlar</span><span className="rnum">{A.filter((a) => a.ok).length}/{A.length} açıldı</span></div>
@@ -1399,11 +1417,9 @@ function HbSheet({ h, habits = [], ws, t, month, close, toggle, upd, onEdit, onD
               <svg viewBox={`0 0 ${W} ${Hh}`} preserveAspectRatio="none">{HB_LV.slice(1).map(([n, th]) => <line key={n} x1="0" x2={W} y1={y(th)} y2={y(th)} stroke="var(--sep)" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />)}<path d={path} fill="none" stroke={h.color} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>
               <div className="xl"><span>12 hafta önce</span><span>bu hafta</span></div></div>
           </section>
-          {confirm && <p className="hb2-cf">“{h.name}” ve {m.b} rozeti kalıcı olarak silinir. Başarımlar yeniden hesaplanır.</p>}
         </div>
         <div className="sheet-f">
-          {confirm ? <><button className="btn" onClick={() => setConfirm(false)}>Vazgeç</button><button className="btn danger" onClick={onDelete}>Kaldır</button></>
-            : <><button className="btn danger-t ts-del" onClick={() => setConfirm(true)} aria-label="Alışkanlığı kaldır" title="Kaldır"><LuTrash2 size={19} strokeWidth={2.2} /></button>
+          {<><button className="btn danger-t ts-del" onClick={onDelete} aria-label="Alışkanlığı arşivle" title="Arşivle"><LuArchive size={19} strokeWidth={2.2} /></button>
               <button className="btn" onClick={close}>Kapat</button><button className="btn pri" onClick={() => toggle(h, t)}>{hbDone(h, t) ? "Bugünü geri al" : "Bugün yaptım"}</button></>}
         </div>
       </div>

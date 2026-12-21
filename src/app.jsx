@@ -387,6 +387,7 @@ function App() {
   };
 
   /* ── productivity counts: sample history + real completions + habits ── */
+  const habitsA = useMemo(() => habits.filter((h) => !h.archived), [habits]); // arşivlenmemiş alışkanlıklar
   const counts = useMemo(() => {
     const c = { ...(sample || {}) };
     tasks.forEach((x) => { if (x.done && x.doneAt) { const d = ymd(new Date(x.doneAt)); c[d] = (c[d] || 0) + 1; } });
@@ -572,11 +573,11 @@ function App() {
   const lights = <Lights onClose={() => setMin(true)} onMin={() => setMin(true)} onZoom={() => setZoom((z) => !z)} />;
   const openDay = (d) => { setFocus(d); setCalMode("hafta"); go("takvim"); };
   const page = {
-    bugun: <TodayPage onClearSample={!sampleDone && (tasks.some((x) => x.seed) || habits.some((h) => h.seed || SEED_HABITS.includes(h.name) && Object.keys(h.log || {}).length > 3)) ? clearSample : null} tasks={tasks} lists={lists} act={act} gev={{ tasks: tasksG, lists: listsG, act: actG }} go={go} counts={counts} openDay={openDay} prefs={prefs} habits={habits} notes={notes} />,
+    bugun: <TodayPage onClearSample={!sampleDone && (tasks.some((x) => x.seed) || habits.some((h) => h.seed || SEED_HABITS.includes(h.name) && Object.keys(h.log || {}).length > 3)) ? clearSample : null} tasks={tasks} lists={lists} act={act} gev={{ tasks: tasksG, lists: listsG, act: actG }} go={go} counts={counts} openDay={openDay} prefs={prefs} habits={habitsA} notes={notes} />,
     takvim: <LZ.CalendarPage tasks={tasksG} lists={listsG} act={actG} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
     gorevler: <LZ.TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
     aliskanliklar: <LZ.HabitsRing habits={habits} setHabits={setHabits} notify={notify} />,
-    verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} habits={habits} notes={notes} />,
+    verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} habits={habitsA} notes={notes} />,
     notlar: <LZ.NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} act={act} />,
     ipuclari: <LZ.Tips />,
     ayarlar: <LZ.Settings pwa={pwa} push={push} acct={acct} gcal={gcal} prefs={prefs} setPrefs={setPrefs} clearSample={clearSample} exportData={exportData} importData={importData} resetAll={resetAll} archive={archiveApi} cloudSize={cloudSize} />,
@@ -589,7 +590,7 @@ function App() {
     <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-${prefs.glass || "cam"} ${prefs.sideGlass === "classic" ? "" : "side-glass"}`} style={{ "--acc": "#0A84FF" }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
-        <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habits} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} />
+        <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habitsA} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} />
         <div className="scrim" onClick={() => setDrawer(false)} />
         <DrawerCtx.Provider value={openDrawer}><main className="main">
           <div className="toolbar">
@@ -649,7 +650,7 @@ function App() {
         </>
       )}
       {resched && <Reschedule tasks={tasks} lists={lists} act={act} close={() => setResched(false)} />}
-      {spot && <Spotlight close={() => { setSpot(false); if (sInline) { setSInline(false); setSq(""); document.activeElement?.blur?.(); } }} tasks={tasks} lists={lists} go={go} act={act} inline={sInline} q={sq}  notes={notes} habits={habits} openNote={openNote} />}
+      {spot && <Spotlight close={() => { setSpot(false); if (sInline) { setSInline(false); setSq(""); document.activeElement?.blur?.(); } }} tasks={tasks} lists={lists} go={go} act={act} inline={sInline} q={sq}  notes={notes} habits={habitsA} openNote={openNote} />}
       {note && (
         <div className="notif" role="status" key={note.id}>
           <div className="nicon" data-k={note.kind}>{note.kind === "err" ? <LuTriangleAlert size={17} /> : note.kind === "ok" ? <LuCheck size={18} strokeWidth={2.6} /> : note.kind === "bell" ? <LuBell size={17} /> : <AppLogo size={34} />}</div>
