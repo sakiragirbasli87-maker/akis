@@ -672,6 +672,7 @@ function App() {
             <button className="tsearch hide-narrow" onClick={() => { setSInline(false); setSpot(true); }} aria-label="Ara ya da ekle"><LuSearch size={14} /><span>Ara ya da ekle</span><span className="k">⌘K</span></button>
             {view !== "bugun" && <div className="ttl" key={title}><b>{title}</b></div>}
             <div className="tb-right">
+              {!online && <span className="off-ind" role="status" aria-label="Çevrimdışı" title="Çevrimdışısın — değişiklikler bu cihazda saklanıyor"><LuCloudOff size={17} /></span>}
               {acct.user ? (
                 <>{acct.user.verified && (acct.status.k === "err" || !online) && <button className="acct-alert" onClick={(e) => { const r = e.currentTarget.nextSibling.getBoundingClientRect(); setMeMenu({ left: Math.max(8, r.right - 240), top: r.bottom + 6 }); }} title={!online ? "İnternet bağlantısı yok; değişiklikler bu cihazda saklanıyor, bağlanınca eşitlenir" : acct.status.m || "Bulutla eşitlenemedi"}><LuCloudOff size={13} strokeWidth={2.4} /><span>{!online ? "Çevrimdışı" : "Eşitlenemedi"}</span></button>}
                 <button className={`acct-btn ${!acct.user.verified || acct.status.k === "err" || !online ? "warn" : ""}`} aria-label="Hesap" title={acct.user.email || acct.user.name}
@@ -706,6 +707,8 @@ function App() {
             { label: "Hesap Ayarları…", run: acct.settings },
             { label: "Çıkış Yap", danger: true, run: acct.signOut },
           ] : [
+            { label: <span className="me-local"><LuSmartphone size={14} />Veriler yalnızca bu cihazda</span>, disabled: true },
+            { label: "Yedek al (dosya)", run: downloadBackup },
             { label: "Giriş Yap…", run: acct.open },
             { sep: true },
             { label: "Ayarlar", run: () => go("ayarlar") },

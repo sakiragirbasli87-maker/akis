@@ -2176,3 +2176,6 @@ textarea.hl-flash{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 60%,transpar
 .bk-s{margin:4px 0 6px;font-size:16px}.bk-e{margin:4px 0;color:#FF6961;font-size:15px}
 .bk .btn{min-height:52px;border-radius:14px;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:16px}
 .bk .btn small{font-size:12.5px;font-weight:400;opacity:.85}
+/* çevrimdışı göstergesi ve yerel veri satırı */
+.off-ind{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:18px;color:#FFB340;background:rgba(255,159,10,.14);margin-right:6px;animation:fade .25s both}
+.me-local{display:inline-flex;align-items:center;gap:7px;color:var(--tx2);font-size:13.5px}
