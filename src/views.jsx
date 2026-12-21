@@ -630,9 +630,18 @@ function weekReport({ tasks, habits = [], notes = {}, lists, counts = {}, ws }) 
   const nextWs = addDays(ws, 7), next = tasks.filter((x) => !x.done && x.date >= nextWs && x.date <= addDays(nextWs, 6)).sort(sortTasks);
   return { span, days, done, prevDone, doneBy, planned, plannedDone, rate: planned ? Math.round((plannedDone / planned) * 100) : null, left, busiest, byList, hab, past, perfect, noteDays, next, ws, we };
 }
+// alttan açılan pencere açıkken sabit menü gizlenir; iOS'ta klavye açılınca pencere klavyenin üstüne çıkar
+let sheetsUp = 0;
 function useSwipeClose(close) {
   useBackClose(close);
   const ref = useRef(null), st = useRef(null);
+  useEffect(() => {
+    sheetsUp++; document.documentElement.classList.add("sheet-up");
+    const vv = window.visualViewport;
+    const lift = () => { const el = ref.current; if (!el || !vv) return; const kb = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)); el.style.setProperty("--kb", (kb > 60 ? kb : 0) + "px"); };
+    vv?.addEventListener("resize", lift); vv?.addEventListener("scroll", lift);
+    return () => { vv?.removeEventListener("resize", lift); vv?.removeEventListener("scroll", lift); if (--sheetsUp <= 0) { sheetsUp = 0; document.documentElement.classList.remove("sheet-up"); } };
+  }, []);
   const end = (dy) => {
     const el = ref.current; st.current = null; if (!el) return;
     el.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1)";
@@ -1591,6 +1600,8 @@ function HbEditor({ h, habits, close, save }) {
   const used = habits.map((x) => x.color);
   const [f, setF] = useState(() => ({ name: h?.name || "", color: h?.color || HB_COLORS.find((c) => !used.includes(c)) || HB_COLORS[0], icon: h ? hbIcon(h) : null }));
   const [ip, setIp] = useState(false);
+  const nameRef = useRef(null);
+  useEffect(() => { if (h || IS_IOS || matchMedia("(pointer:coarse)").matches) return; const id = setTimeout(() => nameRef.current?.focus({ preventScroll: true }), 320); return () => clearTimeout(id); }, []);
   const [ask, setAsk] = useState(false); // kaydedilmemiş değişiklikle kapatılırken sor
   const ok = f.name.trim().length > 0;
   const dirty = h ? (f.name !== h.name || f.color !== h.color || (f.icon || null) !== (hbIcon(h) || null)) : f.name.trim().length > 0;
@@ -1609,7 +1620,7 @@ function HbEditor({ h, habits, close, save }) {
           <section className="ts-g hb2-cmp" style={{ "--c": f.color }}>
             <div className="hb2-r1">
               <button className={`hb2-icb ${ip ? "open" : ""}`} onClick={() => setIp((o) => !o)} aria-expanded={ip} aria-label={`Simge: ${iconLabel(icon) || "seç"}, değiştir`} title="Simge seç"><IconGlyph k={icon} size={22} /></button>
-              <input className="hb2-name" autoFocus maxLength={28} value={f.name} placeholder="Örn. Erken kalk" aria-label="Ad" onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && ok && save({ name: f.name.trim(), color: f.color, icon })} />
+              <input ref={nameRef} className="hb2-name" maxLength={28} value={f.name} placeholder="Örn. Erken kalk" aria-label="Ad" onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && ok && save({ name: f.name.trim(), color: f.color, icon })} />
             </div>
             <div className="hb2-cols cmp" role="radiogroup" aria-label="Renk">{HB_COLORS.map((c) => <button key={c} role="radio" className={c === f.color ? "on" : ""} style={{ "--c": c }} aria-label={`Renk ${c}`} aria-checked={c === f.color} onClick={() => setF({ ...f, color: c })} />)}</div>
             {ip && <div className="hb2-ipw"><IconPicker value={f.icon} hint={f.name} onPick={(k) => { setF({ ...f, icon: k }); setIp(false); }} /></div>}
