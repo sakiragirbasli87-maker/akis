@@ -638,7 +638,7 @@ function App() {
     bugun: <TodayPage onClearSample={!sampleDone && (tasks.some((x) => x.seed) || habits.some((h) => h.seed || SEED_HABITS.includes(h.name) && Object.keys(h.log || {}).length > 3)) ? clearSample : null} tasks={tasks} lists={lists} act={act} gev={{ tasks: tasksG, lists: listsG, act: actG }} go={go} counts={counts} openDay={openDay} prefs={prefs} habits={habitsA} notes={notes} />,
     takvim: <LZ.CalendarPage tasks={tasksG} lists={listsG} act={actG} focus={focus} setFocus={setFocus} mode={calMode} setMode={setCalMode} />,
     gorevler: <LZ.TasksPage tasks={tasks} lists={lists} act={act} listId={sub} />,
-    aliskanliklar: <LZ.HabitsRing habits={habits} setHabits={setHabits} notify={notify} />,
+    aliskanliklar: <LZ.HabitsRing habits={habits} setHabits={setHabits} notify={notify} oneTap={!!prefs.hbOneTap} />,
     verimlilik: <LZ.ProductivityPage counts={counts} tasks={tasks} lists={lists} openDay={openDay} archive={archive} habits={habitsA} notes={notes} />,
     notlar: <LZ.NotesPage notes={notes} setNotes={setNotes} tasks={tasks} lists={lists} noteDay={noteDay} setNoteDay={setNoteDay} act={act} />,
     ipuclari: <LZ.Tips />,
@@ -651,7 +651,7 @@ function App() {
   const selV = { on: !!pickIds, ids: pickIds, toggle: (id) => setPickIds((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n.size ? n : null; }), long: (id) => (pickIds ? null : setActSheet([id])) };
   return (
     <SelCtx.Provider value={selV}>
-    <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-${prefs.glass || "cam"} ${prefs.sideGlass === "classic" ? "" : "side-glass"}`} style={{ "--acc": "#0A84FF" }}>
+    <div className={`desk ts-${prefs.textSize || "m"} ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-${prefs.glass || "cam"} ${prefs.sideGlass === "classic" ? "" : "side-glass"}`} style={{ "--acc": "#0A84FF" }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
         <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habitsA} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} editList={(id) => { setDrawer(false); setEditL(id); }} />

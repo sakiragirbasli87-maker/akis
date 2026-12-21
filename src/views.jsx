@@ -1328,14 +1328,14 @@ function HbGlyph({ k, size, color = "currentColor", x = 0, y = 0, opacity = 1 })
 }
 function HbMedal({ t, h, lock, size = 48 }) {
   const gid = React.useId().replace(/:/g, ""), tier = HB_TIERS.find((x) => x[0] === t), cx = size / 2, R = size / 2 - 1.5, k = hbIcon(h), isz = size * 0.32;
-  if (lock) return <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} aria-hidden="true"><circle cx={cx} cy={cx} r={R - 1} fill="none" stroke="var(--tx3)" strokeWidth="1.4" strokeDasharray="2.5 3" /><HbGlyph k={k} size={isz} color="var(--tx3)" x={cx - isz / 2} y={cx - isz / 2} /></svg>;
+  if (lock) return <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img" aria-label={`${tier?.[1] || ""} rozet: henüz kazanılmadı`}><circle cx={cx} cy={cx} r={R - 1} fill="none" stroke="var(--tx3)" strokeWidth="1.4" strokeDasharray="2.5 3" /><HbGlyph k={k} size={isz} color="var(--tx3)" x={cx - isz / 2} y={cx - isz / 2} /></svg>;
   let rim = null;
   if (t === "b") rim = <circle cx={cx} cy={cx} r={R - 3.2} fill="none" stroke="#000" strokeOpacity=".18" strokeWidth="1" />;
   if (t === "s") rim = <g fill="#000" opacity=".2">{Array.from({ length: 28 }, (_, i) => { const a = (i / 28) * 2 * Math.PI; return <circle key={i} cx={cx + (R - 2.8) * Math.cos(a)} cy={cx + (R - 2.8) * Math.sin(a)} r={size * 0.022} />; })}</g>;
   if (t === "g") { let d = ""; for (let i = 0; i < 16; i++) { const a0 = (i / 16) * 2 * Math.PI, a1 = ((i + 0.5) / 16) * 2 * Math.PI; d += `M${cx + (R - 1) * Math.cos(a0)} ${cx + (R - 1) * Math.sin(a0)} L${cx + (R - 5) * Math.cos(a1)} ${cx + (R - 5) * Math.sin(a1)} `; } rim = <path d={d} stroke="#000" strokeOpacity=".18" strokeWidth="1" fill="none" />; }
   if (t === "p") { let d = ""; for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 + Math.PI / 8 + (i * Math.PI) / 4; d += (i ? "L" : "M") + (cx + (R - 4) * Math.cos(a)) + " " + (cx + (R - 4) * Math.sin(a)); } rim = <path d={d + "Z"} stroke="#000" strokeOpacity=".22" strokeWidth="1.1" fill="none" />; }
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} aria-hidden="true">
+    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img" aria-label={`${tier?.[1] || ""} rozet`}>
       <defs><linearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={tier[3]} /><stop offset="1" stopColor={tier[4]} /></linearGradient></defs>
       <circle cx={cx} cy={cx} r={R} fill={`url(#${gid})`} /><circle cx={cx} cy={cx} r={R - 0.5} fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="1" />{rim}
       <circle cx={cx} cy={cx} r={R * 0.56} fill="#000" fillOpacity=".07" />
@@ -1380,7 +1380,7 @@ function HbDots({ h, ws, t }) {
   return <div className="hb2-dots">{GUN.map((g, k) => { const d = addDays(ws, k), fut = d > t, v = h.log?.[d]; return <span key={k} className={`${d === t ? "td" : ""} ${fut ? "fut" : ""}`}><i className={!fut && v === "p" ? "pas" : !fut && v ? "on" : ""} />{GUN2[k]}</span>; })}</div>;
 }
 
-function HabitsRing({ habits: allH, setHabits, notify }) {
+function HabitsRing({ habits: allH, setHabits, notify, oneTap }) {
   // arşivlenen alışkanlıklar listeden kalkar ama geçmişi ve rozetleri korunur
   const habits = useMemo(() => allH.filter((h) => !h.archived), [allH]);
   const arch = useMemo(() => allH.filter((h) => h.archived), [allH]);
@@ -1431,6 +1431,7 @@ function HabitsRing({ habits: allH, setHabits, notify }) {
     if (!t0.current) return;
     const dt = performance.now() - t0.current; t0.current = 0; cancelAnimationFrame(raf.current); setPress(null);
     if (moved.current || dt > 420) return;
+    if (oneTap) { const was = hbDone(h, t); toggle(h, t); notify(was ? `“${h.name}” işareti kaldırıldı` : `“${h.name}” bugün yapıldı`, { label: "Geri Al", run: () => upd(h.id, (x) => ({ ...x, log: { ...x.log, [t]: was || undefined } })) }, "ok"); return; }
     setSel(h.id);
   };
   const cancel = () => { t0.current = 0; cancelAnimationFrame(raf.current); setPress(null); };
@@ -1446,18 +1447,20 @@ function HabitsRing({ habits: allH, setHabits, notify }) {
       <div className="seg hb2-tabs rise" style={dly(0.08)} role="tablist">{[["w", "Bu hafta"], ["m", "Rozetler"]].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === "w" ? (habits.length ? (
         <>
-          {coach && <div className="hb2-coach rise" role="note"><span className="ico"><LuHand size={18} /></span><p>İşaretlemek için karta basılı tut<small>Dokunursan ayrıntılar açılır.</small></p><button onClick={hideCoach}>Anladım</button></div>}
+          {coach && !oneTap && <div className="hb2-coach rise" role="note"><span className="ico"><LuHand size={18} /></span><p>İşaretlemek için karta basılı tut<small>Dokunursan ayrıntılar açılır.</small></p><button onClick={hideCoach}>Anladım</button></div>}
           <div className="hb2-cards">
             {habits.map((h, i) => {
               const n = hbWN(h, ws, t), p = press?.id === h.id ? press : null;
               return (
                 <div key={h.id} className={`hb2-card rise ${n === 7 ? "met" : ""} ${p ? "press" : ""}`} style={{ ...dly(0.1 + i * 0.04), "--c": h.color }} role="button" tabIndex={0}
-                  aria-label={`${h.name}, bu hafta ${n} / 7, ${hbLevel(hbStrength(h, ws, t)).toLowerCase()}, bugün ${hbDone(h, t) ? "yapıldı" : "bekliyor"}. Basılı tut: işaretle. Dokun: ayrıntı.`}
+                  aria-label={`${h.name}, bu hafta ${n} / 7, ${hbLevel(hbStrength(h, ws, t)).toLowerCase()}, bugün ${hbDone(h, t) ? "yapıldı" : "bekliyor"}. ${oneTap ? "Dokun: işaretle." : "Basılı tut: işaretle. Dokun: ayrıntı."}`}
                   onPointerDown={(e) => { if (e.button === 0) down(e, h); }} onPointerUp={(e) => up(e, h)} onPointerCancel={cancel} onPointerLeave={(e) => e.pointerType === "mouse" && cancel()}
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerMove={(e) => { if (!moved.current && Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) > 10) { moved.current = true; cancel(); } }}
                   onKeyDown={(e) => { if (e.key === "Enter") setSel(h.id); if (e.key === " ") { e.preventDefault(); toggle(h, t); } }}>
                   <span className="hb2-hh"><span className="ic"><IconGlyph k={hbIcon(h)} size={18} /></span>{h.name}</span>
+                  {oneTap && <button className="hb2-more" aria-label={`${h.name} ayrıntıları`} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setSel(h.id); }}><LuEllipsis size={18} /></button>}
+                  <button className="sr-only" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); toggle(h, t); }}>{hbDone(h, t) ? `${h.name}: bugünkü işareti kaldır` : `${h.name}: bugün yapıldı olarak işaretle`}</button>
                   <span className="hb2-md"><HbMedal t="b" h={h} size={24} /></span>
                   <HbRing h={h} n={n} part={p ? (p.undo ? -p.k : hbDone(h, t) ? 0 : p.k) : 0} />
                   <HbDots h={h} ws={ws} t={t} />
@@ -1466,7 +1469,7 @@ function HabitsRing({ habits: allH, setHabits, notify }) {
               );
             })}
           </div>
-          <p className="hb2-foot">Basılı tut: işaretle · Dokun: ayrıntı · {(habits.some((h) => h.pas?.[month])) ? "Bu ayın pas hakkı kullanıldı" : "Bu ay 1 pas hakkın var"}</p>
+          <p className="hb2-foot">{oneTap ? "Dokun: işaretle · ⋯: ayrıntı" : "Basılı tut: işaretle · Dokun: ayrıntı"} · {(habits.some((h) => h.pas?.[month])) ? "Bu ayın pas hakkı kullanıldı" : "Bu ay 1 pas hakkın var"}</p>
         </>
       ) : (
         <div className="box hb2-empty rise"><b>Henüz alışkanlık yok</b><span>Her gün yapmak istediğin bir şey ekle; halkası haftanın 7 gününde dolsun.</span><button className="btn pri" onClick={() => setEdit("new")}>Alışkanlık ekle</button></div>
@@ -1751,7 +1754,9 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, exportD
       <h2 className="rise" style={dly(0.08)}>Görünüm</h2>
       <div className="box form rise" style={dly(0.1)}>
         <div className="fr"><div className="l">Kenar çubuğu<small>Liquid Glass: alt menüyle aynı camdan yüzen panel; simgeler kendi renginde</small></div><div className="seg">{[["glass", "Liquid Glass"], ["classic", "Klasik"]].map(([k, l]) => <button key={k} className={(prefs.sideGlass === "classic" ? "classic" : "glass") === k ? "on" : ""} onClick={() => set("sideGlass", k)}>{l}</button>)}</div></div>
-<div className="fr"><div className="l">Menü saydamlığı<small>Alt menü ve kenar çubuğunun cam görünümü</small></div><div className="seg">{[["cam", "Cam"], ["yari", "Yarı"], ["opak", "Opak"]].map(([k, l]) => <button key={k} className={(prefs.glass || "cam") === k ? "on" : ""} onClick={() => set("glass", k)}>{l}</button>)}</div></div>
+<div className="fr"><div className="l">Metin boyutu<small>Sayfa içeriğindeki yazılar ve düğmeler</small></div><div className="seg">{[["s", "Küçük"], ["m", "Varsayılan"], ["l", "Büyük"]].map(([k, l]) => <button key={k} className={(prefs.textSize || "m") === k ? "on" : ""} aria-pressed={(prefs.textSize || "m") === k} onClick={() => set("textSize", k)}>{l}</button>)}</div></div>
+        <div className="fr"><div className="l">Alışkanlıkları tek dokunuşla işaretle<small>Basılı tutmak yerine kısa dokunuş işaretler; ayrıntı için ⋯ düğmesi</small></div><button className={`sw ${prefs.hbOneTap ? "on" : ""}`} aria-pressed={!!prefs.hbOneTap} aria-label="Alışkanlıkları tek dokunuşla işaretle" onClick={() => set("hbOneTap", !prefs.hbOneTap)} /></div>
+        <div className="fr"><div className="l">Menü saydamlığı<small>Alt menü ve kenar çubuğunun cam görünümü</small></div><div className="seg">{[["cam", "Cam"], ["yari", "Yarı"], ["opak", "Opak"]].map(([k, l]) => <button key={k} className={(prefs.glass || "cam") === k ? "on" : ""} onClick={() => set("glass", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Açılış animasyonu<small>Pencere açılırken bloklar sırayla gelir</small></div><button className={`sw ${prefs.motion ? "on" : ""}`} aria-label="Açılış animasyonu" aria-pressed={prefs.motion} onClick={() => set("motion", !prefs.motion)} /></div>
         <div className="fr"><div className="l">“Plan Ekle” kartı<small>Bugün sayfasında yaklaşan plan kalmayınca “Sırada bir şey yok · Plan Ekle” kartını göster</small></div><button className={`sw ${prefs.planCard2 ? "on" : ""}`} aria-label="Plan Ekle kartı" aria-pressed={!!prefs.planCard2} onClick={() => set("planCard2", !prefs.planCard2)} /></div>
       </div>
