@@ -2229,3 +2229,8 @@ textarea.hl-flash{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 60%,transpar
 
 /* tamamlanan tik: içi dolu değil, liste renginde halka + tik */
 .ck.on,.ck.on:hover{background:transparent!important;box-shadow:inset 0 0 0 1.5px var(--cc)!important;color:var(--cc)!important;animation:none}
+/* ══ sayfa yana kaymasın: yatay kaydırma yalnızca kendi alanında (şeritler, takvim, ısı haritası, kaydırılan satırlar) ══ */
+html,body{overflow-x:hidden;overscroll-behavior-x:none}
+.desk,.content.page{overflow-x:hidden;overscroll-behavior-x:none}
+.lbox,.tbl-wrap,.box.nlist{overflow-x:hidden}
+.strip,.heat-scroll,.hstrip,.runs,.cal-body,.cal,.qa-chips,.rs-o,.ta-c{overscroll-behavior-x:contain}
