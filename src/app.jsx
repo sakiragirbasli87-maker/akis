@@ -737,6 +737,14 @@ function App() {
       )}
       {editL && lists.some((l) => l.id === editL) && <ListEdit id={editL} lists={lists} setLists={setLists} tasks={tasks} act={act} notify={notify} close={() => setEditL(null)}
         onDeleted={(id) => { if (route === "gorevler:" + id) go("gorevler"); }} />}
+      {sync.mig && <GlassPop label="Verileri hesabına taşı" close={sync.skipMig}>
+        <div className="bk">
+          <b className="bk-t">Bu cihazdaki verileri hesabına taşıyalım mı?</b>
+          <p className="bk-s">Giriş yapmadan önce bu cihaza {[sync.mig.n.t && `${sync.mig.n.t} görev`, sync.mig.n.h && `${sync.mig.n.h} alışkanlık`, sync.mig.n.d && `${sync.mig.n.d} günlük not`].filter(Boolean).join(", ")} girmişsin.{sync.mig.newAcct ? " Taşırsan hesabın örnek veriler yerine bunlarla başlar." : " Taşırsan hesabındaki verilerle birleştirilir, hiçbir şey silinmez."}</p>
+          <button className="btn pri" onClick={sync.migrate}>Hesabıma taşı<small>Diğer cihazlarında da görünür</small></button>
+          <button className="btn" onClick={sync.skipMig}>Taşıma<small>{sync.mig.newAcct ? "Hesap örnek verilerle başlar" : "Yalnızca hesaptaki veriler görünür"}</small></button>
+        </div>
+      </GlassPop>}
       {actSheet && <TaskActions ids={actSheet} tasks={tasks} lists={lists} act={act} close={(done) => { setActSheet(null); if (done === true) setPickIds(null); }} onPick={(id) => { setActSheet(null); setPickIds(new Set([id])); }} />}
       {pickIds && !actSheet && <SelBar ids={pickIds} tasks={tasks} act={act} clear={() => setPickIds(null)} more={() => setActSheet([...pickIds])} />}
       {resched && <Reschedule tasks={tasks} lists={lists} act={act} close={() => setResched(false)} />}

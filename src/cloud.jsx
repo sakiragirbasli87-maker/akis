@@ -261,6 +261,7 @@ function useCloudSync({ state, apply, notify, reset }) {
   const [status, setStatus] = useState({ k: "idle", m: "" });
   const [avail, setAvail] = useState(null);
   const r = useRef({ base: null, rev: 0, uid: null, busy: false, again: false, first: true });
+  const [mig, setMig] = useState(null); // misafirken girilmiş veriler: hesaba taşınsın mı?
   const stRef = useRef(state); stRef.current = state;
   const metaKey = (uid) => "cloud:" + uid;
   const resetRef = useRef(reset); resetRef.current = reset;
@@ -320,6 +321,12 @@ function useCloudSync({ state, apply, notify, reset }) {
         store.set("owner", R.uid);
         // bu cihaz bu hesapla daha önce hiç eşitlenmediyse cihazdaki (başka hesaba ya da misafire ait) veriler karıştırılmaz
         const fresh = !R.base;
+        // bu cihazda hesaba bağlı olmayan, kullanıcının kendi girdiği veriler varsa (örnekler hariç) taşımayı sor
+        if (fresh) {
+          const own = { tasks: (cur.tasks || []).filter((t) => !t.seed && !t.gcal), habits: (cur.habits || []).filter((h) => !h.seed && !SEED_HABITS.includes(h.name)), notes: clearSampleNote(cur.notes || {}), lists: cur.lists || [], archive: cur.archive || [] };
+          const nd = Object.keys(own.notes).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).length;
+          if (own.tasks.length || own.habits.length || nd) setMig({ own, newAcct: !d.state, n: { t: own.tasks.length, h: own.habits.length, d: nd } });
+        }
         if (!d.state) {
           // yeni hesap: cihazdaki veriler değil, örnek (demo) verilerle başlar
           if (fresh) { const demo = demoState(); apply(demo); stRef.current = demo; }
@@ -395,7 +402,15 @@ function useCloudSync({ state, apply, notify, reset }) {
     wipeLocal(uid);
   }, [push, user?.uid, user?.verified]);
 
-  return { user, status, avail, push, checkVerify, resendVerify, signOut, size: sig.length };
+  // misafir verilerini hesaba taşı: yeni hesapta örnek verilerin yerine geçer, var olan hesapta kayıt kayıt birleşir
+  const migrate = useCallback(() => {
+    if (!mig || !r.current.uid) return setMig(null);
+    const cur = stRef.current, o = mig.own;
+    const next = mig.newAcct ? { ...cur, tasks: o.tasks, habits: o.habits, notes: o.notes, lists: o.lists.length ? o.lists : cur.lists, archive: o.archive } : { ...cur, ...mergeBackup(cur, o) };
+    apply(next); stRef.current = next; setMig(null); push();
+    notify(`${mig.n.t} görev, ${mig.n.h} alışkanlık ve ${mig.n.d} günlük not hesabına taşındı`, null, "ok", "Veriler taşındı");
+  }, [mig, apply, push, notify]);
+  return { user, status, avail, push, checkVerify, resendVerify, signOut, size: sig.length, mig, migrate, skipMig: () => setMig(null) };
 }
 
 /* ── UI: account sheet ── */
