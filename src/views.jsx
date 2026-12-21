@@ -1720,8 +1720,8 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay, act }) 
           {dayTasks.length > 0 && <div className="ne-tasks">{dayTasks.map((x) => <span key={x.id} className={`chip ${x.done ? "isdone" : ""}`}>{x.icon ? <IconGlyph k={x.icon} size={12} /> : <span className="dot" style={{ background: L[x.list]?.color }} />}{x.time && `${x.time} `}{x.title}</span>)}</div>}
           <textarea ref={taRef} value={val} onChange={(e) => { change(e.target.value); if (fx && !fx.busy) setFx(null); }} placeholder={rec ? "Dinliyorum… konuşmaya başla" : "Bugün neler oldu? Aklındakileri yaz ya da 🎤 ile söyle…"} />
           <div className="ne-tools">
-            {SR && <button className={`ne-mic ${rec ? "on" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={dictate} aria-pressed={rec} aria-label={rec ? "Dikteyi durdur" : "Sesle yaz"}>{rec ? <><span className="ne-rec" />Durdur</> : <><LuMic size={16} />Sesle yaz</>}</button>}
-            <button className={`ne-fix ${fx?.busy ? "busy" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => fix()} disabled={!val.trim() || rec || fx?.busy} title={act?.aiOn ? "Seçili metnin ya da notun yazım yanlışlarını yapay zekâyla düzeltir" : "Büyük harf, noktalama ve boşlukları düzeltir; yapay zekâ için giriş yap"}><LuSparkles size={16} />{fx?.busy ? "Düzeltiliyor…" : "Yazımı düzelt"}</button>
+            {SR && <button className={`vx-mic ${rec ? "on" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={dictate} aria-pressed={rec} aria-label={rec ? "Dikteyi durdur" : "Sesle yaz"} title={rec ? "Dinliyorum… durdurmak için dokun" : "Sesle yaz"}><LuMic size={20} strokeWidth={2.3} />{rec && <span>Dinliyor</span>}</button>}
+            <button className={`vx-ai ${fx?.busy ? "busy" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => fix()} disabled={!val.trim() || rec || fx?.busy} title={act?.aiOn ? "Seçili metnin ya da notun yazım yanlışlarını yapay zekâyla düzeltir" : "Büyük harf, noktalama ve boşlukları düzeltir; yapay zekâ için giriş yap"}><LuSparkles size={19} /><span>{fx?.busy ? "Düzenleniyor…" : "Düzenle"}</span></button>
             {fx && !fx.busy && (fx.msg || fx.err) && <span className={`ne-fxmsg ${fx.err ? "err" : ""}`} role="status">{fx.err || fx.msg}{fx.prev != null && <button onClick={() => { change(fx.prev); setFx(null); }}>Geri al</button>}</span>}
           </div>
           <div className="ne-f"><span>{words} kelime</span>{act && val.trim() && <button className="ne-totask" onMouseDown={(e) => e.preventDefault()} onClick={toTask} title="İmleçteki satırı ya da seçili metni göreve çevirir"><LuListTodo size={14} />Satırı göreve çevir</button>}</div>
@@ -1920,8 +1920,8 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   // yapay zekâ düzenlemesi: başlığa yazılan "yarın 9'da diş hekimi 45 dk #iş" gibi metinden alanları doldurur
   const [aiSt, setAiSt] = useState(null); // null | { busy } | { done, prev, what, src } | { err, prev? }
-  const aiFix = async () => {
-    const text = f.title.trim(); if (!text || aiSt?.busy) return;
+  const aiFix = async (over) => {
+    const text = (typeof over === "string" ? over : f.title).trim(); if (!text || aiSt?.busy) return;
     const prev = f, RP = { gunluk: "daily", haftaici: "weekdays", haftasonu: "weekend", haftalik: "weekly", aylik: "monthly", yillik: "yearly" };
     const cap = (t) => (t ? t[0].toLocaleUpperCase("tr") + t.slice(1) : t);
     const p = parseQuick(text, lists, f.list), patch = { title: cap(p.title) || text };
@@ -1950,6 +1950,21 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
     setF((x) => ({ ...x, ...patch }));
     setAiSt((s) => (s?.err ? { ...s, prev } : { done: true, prev, what, src }));
   };
+  // sesle yaz: başlığa yazar, bitince alanları kendiliğinden doldurur
+  const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const recRef = useRef(null), [rec, setRec] = useState(false);
+  useEffect(() => () => recRef.current?.abort?.(), []);
+  const listen = () => {
+    if (recRef.current) { recRef.current.stop(); return; }
+    let r; try { r = new SR(); } catch { return; }
+    r.lang = "tr-TR"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    const base = f.title.trim() ? f.title.trim() + " " : ""; let fin = "", failed = false;
+    r.onresult = (e) => { let mid = ""; fin = ""; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else mid += t; } set("title", base + fin + mid); };
+    r.onerror = (e) => { if (e.error === "aborted") return; failed = true; setAiSt({ err: { "not-allowed": "Mikrofon izni verilmedi. Tarayıcı ayarlarından izin ver.", "no-speech": "Ses duyulmadı, tekrar dene.", network: "Sesle yazma için internet bağlantısı gerekiyor." }[e.error] || "Sesle yazma durdu." }); };
+    r.onend = () => { recRef.current = null; setRec(false); const t = (base + fin).trim(); set("title", t); if (!failed && fin.trim()) aiFix(t); };
+    recRef.current = r; setRec(true); setAiSt(null);
+    try { r.start(); } catch { recRef.current = null; setRec(false); }
+  };
   const ok = f.title.trim().length > 0;
   const save = () => ok && onSave({ ...f, title: f.title.trim() });
   const lc = lists.find((l) => l.id === f.list)?.color;
@@ -1970,7 +1985,11 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
                 {hasIcon(f.icon) ? <IconTile k={f.icon} size={40} /> : <span className="inone"><LuPlus size={16} /></span>}
               </button>
               <input autoFocus value={f.title} onChange={(e) => { set("title", e.target.value); if (aiSt && !aiSt.busy) setAiSt(null); }} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Ne yapılacak? örn. “yarın 9'da diş hekimi 45 dk”" aria-label="Başlık" />
-              <button className={`ts-ai ${aiSt?.busy ? "busy" : ""}`} onClick={aiFix} disabled={!f.title.trim() || aiSt?.busy} aria-label="Yapay zekâyla düzenle" title="Yazdığından tarih, saat, süre, liste ve tekrarı doldur"><LuSparkles size={16} />{aiSt?.busy ? "Düzenleniyor…" : "Düzenle"}</button>
+
+            </div>
+            <div className="vx-row">
+              {SR && <button className={`vx-mic ${rec ? "on" : ""}`} onClick={listen} aria-pressed={rec} aria-label={rec ? "Dinlemeyi durdur" : "Sesle yaz"} title={rec ? "Dinliyorum… durdurmak için dokun" : "Sesle yaz"}><LuMic size={20} strokeWidth={2.3} />{rec && <span>Dinliyor</span>}</button>}
+              <button className={`vx-ai ${aiSt?.busy ? "busy" : ""}`} onClick={() => aiFix()} disabled={!f.title.trim() || aiSt?.busy || rec} aria-label="Yapay zekâyla düzenle" title="Yazdığından tarih, saat, süre, liste ve tekrarı doldur"><LuSparkles size={19} /><span>{aiSt?.busy ? "Düzenleniyor…" : "Düzenle"}</span></button>
             </div>
             {aiSt && !aiSt.busy && <div className={`ts-aimsg ${aiSt.err ? "err" : ""}`} role="status">
               {aiSt.err ? aiSt.err : aiSt.what.length ? `${aiSt.src === "Gemini" ? "Yapay zekâ" : "Akış"} doldurdu: ${aiSt.what.join(", ")}` : "Değiştirilecek bir şey bulunamadı"}
