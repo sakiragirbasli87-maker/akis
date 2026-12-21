@@ -2321,10 +2321,24 @@ html,body{overflow-x:hidden;overscroll-behavior-x:none}
 .desk.pg-bugun.cb-renkli .content.page .box:not(.qa){border:1.5px solid rgba(10,132,255,.6)!important;box-shadow:0 0 0 3px rgba(10,132,255,.1),inset 0 1px 0 rgba(255,255,255,.06)}
 .theme-light.desk.pg-bugun.cb-ince .content.page .box:not(.qa){border-color:rgba(0,0,0,.12)!important}
 .theme-light.desk.pg-bugun.cb-belirgin .content.page .box:not(.qa){border-color:rgba(0,0,0,.28)!important}
-/* Bugün › not/görev yazma kutusu: kenarı alttaki sabit menü (tabbar) ile aynı */
-.theme-dark .qa.box{background:rgba(30,30,32,.72);backdrop-filter:blur(28px) saturate(1.6);-webkit-backdrop-filter:blur(28px) saturate(1.6);border:0!important;
-  box-shadow:inset 0 .5px 0 rgba(255,255,255,.24),inset 0 0 0 .5px rgba(255,255,255,.10),0 10px 32px rgba(0,0,0,.48),0 1px 3px rgba(0,0,0,.32)}
-.theme-dark .qa.box::before,.theme-dark .qa.box::after{display:none!important}
-.theme-dark .qa.box:focus-within{box-shadow:inset 0 .5px 0 rgba(255,255,255,.24),inset 0 0 0 .5px rgba(255,255,255,.10),0 0 0 2px color-mix(in srgb,var(--acc) 60%,transparent),0 10px 32px rgba(0,0,0,.48)}
-.theme-light .qa.box{background:rgba(255,255,255,.74);backdrop-filter:blur(28px) saturate(1.6);-webkit-backdrop-filter:blur(28px) saturate(1.6);border:0!important;
-  box-shadow:inset 0 .5px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(0,0,0,.08),0 10px 30px rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.08)}
+/* Bugün › not/görev yazma kutusu: alttaki sabit menüyle birebir aynı berrak cam (liquid glass) ve aynı parlak kenar */
+.theme-dark .qa.box{background:rgba(40,40,46,.28)!important;backdrop-filter:blur(10px) saturate(1.9);-webkit-backdrop-filter:blur(10px) saturate(1.9);border:0!important;
+  box-shadow:0 10px 32px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.3)}
+.theme-dark .qa.box::before{display:block!important;content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(255,255,255,.10),rgba(255,255,255,0) 55%)}
+.theme-dark .qa.box::after{display:block!important;content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;padding:1.2px;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,255,255,.55),rgba(255,255,255,.06) 26%,rgba(255,255,255,.06) 74%,rgba(255,255,255,.55)),
+    linear-gradient(to bottom,rgba(255,255,255,.30),rgba(255,255,255,0) 50%,rgba(255,255,255,.10));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.theme-dark .qa.box:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 60%,transparent),0 10px 32px rgba(0,0,0,.5)}
+.theme-light .qa.box{background:rgba(255,255,255,.55);backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);
+  box-shadow:0 10px 30px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.08)}
+@media (prefers-reduced-transparency:reduce){.theme-dark .qa.box{background:#1c1c1e!important;backdrop-filter:none;-webkit-backdrop-filter:none}.theme-dark .qa.box::before,.theme-dark .qa.box::after{display:none!important}}
+/* yazma kutusu: cam korunur, kenar her yerde belirgin (sabit menüde göründüğü gibi) */
+.theme-dark .qa.box{box-shadow:inset 0 0 0 1px rgba(255,255,255,.32),0 10px 32px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.3)}
+.theme-dark .qa.box::after{background:linear-gradient(90deg,rgba(255,255,255,.6),rgba(255,255,255,.14) 26%,rgba(255,255,255,.14) 74%,rgba(255,255,255,.6)),
+  linear-gradient(to bottom,rgba(255,255,255,.34),rgba(255,255,255,.04) 50%,rgba(255,255,255,.14))}
+.theme-dark .qa.box:focus-within{box-shadow:inset 0 0 0 1px rgba(255,255,255,.32),0 0 0 2px color-mix(in srgb,var(--acc) 60%,transparent),0 10px 32px rgba(0,0,0,.5)}
+.theme-light .qa.box{box-shadow:inset 0 0 0 1px rgba(0,0,0,.14),0 10px 30px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.08)}
+@media (prefers-contrast:more){.theme-dark .qa.box{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 10px 32px rgba(0,0,0,.5)}}
