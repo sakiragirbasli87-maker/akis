@@ -274,10 +274,10 @@ function TRow({ x, i, base, selected, q, L, st, act, onPointerSel, onCtx }) {
   );
 }
 
-const TABS = [["bugun", "Bugün"], ["gecikmis", "Gecikmiş"], ["tumu", "Tümü"], ["bitti", "Tamamlanan"]];
+const TABS = [["bugun", "Bugün"], ["tumu", "Tümü"], ["bitti", "Tamamlanan"]];
 function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
   useNow(20000);
-  const [tab, setTab] = useState(defTab === "yakin" ? "bugun" : defTab);
+  const [tab, setTab] = useState(defTab === "yakin" || defTab === "gecikmis" ? "bugun" : defTab);
   const [sel, setSel] = useState([]);
   const [anchor, setAnchor] = useState(null);
   const [q, setQ] = useState("");
@@ -287,7 +287,7 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
   const rows = useMemo(() => tasks.filter((x) => {
     const st = status(x, t, nm);
-    const ok = { bugun: x.date === t, yakin: !x.done && x.date && x.date > t && x.date <= addDays(t, 7), gecikmis: st === "m", tumu: !x.done, bitti: x.done }[tab];
+    const ok = { bugun: x.date === t && !x.done, yakin: !x.done && x.date && x.date > t && x.date <= addDays(t, 7), gecikmis: st === "m", tumu: true, bitti: x.done }[tab];
     return ok && (!q || lower(x.title).includes(lower(q)));
   }).sort(tab === "bitti" ? (a, b) => (b.doneAt || 0) - (a.doneAt || 0) : sortTasks), [tasks, tab, q]);
   const ids = rows.map((r) => r.id);
@@ -296,7 +296,7 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
   const [lim, setLim] = useState(60);
   useEffect(() => setLim(60), [tab, q]);
   useEffect(() => { if (!ctx) return; const off = () => setCtx(null); addEventListener("pointerdown", off); addEventListener("scroll", off, true); return () => { removeEventListener("pointerdown", off); removeEventListener("scroll", off, true); }; }, [ctx]);
-  const counts = useMemo(() => Object.fromEntries(TABS.map(([k]) => [k, tasks.filter((x) => { const st = status(x, t, nm); return { bugun: x.date === t && !x.done, yakin: !x.done && x.date && x.date > t && x.date <= addDays(t, 7), gecikmis: st === "m", tumu: !x.done, bitti: x.done }[k]; }).length])), [tasks]);
+  const counts = useMemo(() => Object.fromEntries(TABS.map(([k]) => [k, tasks.filter((x) => { const st = status(x, t, nm); return { bugun: x.date === t && !x.done, yakin: !x.done && x.date && x.date > t && x.date <= addDays(t, 7), gecikmis: st === "m", tumu: true, bitti: x.done }[k]; }).length])), [tasks]);
   const pointerSel = (e, id) => {
     if (e.metaKey || e.ctrlKey) { setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); setAnchor(id); }
     else if (e.shiftKey && anchor) { const a = ids.indexOf(anchor), b = ids.indexOf(id); setSel(ids.slice(Math.min(a, b), Math.max(a, b) + 1)); }
