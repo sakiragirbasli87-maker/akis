@@ -287,7 +287,7 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
   const L = Object.fromEntries(lists.map((l) => [l.id, l]));
   const rows = useMemo(() => tasks.filter((x) => {
     const st = status(x, t, nm);
-    const ok = { bugun: x.date === t || (st === "m" && !x.done), yakin: !x.done && x.date && x.date > t && x.date <= addDays(t, 7), gecikmis: st === "m", tumu: !x.done, bitti: x.done }[tab];
+    const ok = { bugun: x.date === t, yakin: !x.done && x.date && x.date > t && x.date <= addDays(t, 7), gecikmis: st === "m", tumu: !x.done, bitti: x.done }[tab];
     return ok && (!q || lower(x.title).includes(lower(q)));
   }).sort(tab === "bitti" ? (a, b) => (b.doneAt || 0) - (a.doneAt || 0) : sortTasks), [tasks, tab, q]);
   const ids = rows.map((r) => r.id);
@@ -296,7 +296,7 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
   const [lim, setLim] = useState(60);
   useEffect(() => setLim(60), [tab, q]);
   useEffect(() => { if (!ctx) return; const off = () => setCtx(null); addEventListener("pointerdown", off); addEventListener("scroll", off, true); return () => { removeEventListener("pointerdown", off); removeEventListener("scroll", off, true); }; }, [ctx]);
-  const counts = useMemo(() => Object.fromEntries(TABS.map(([k]) => [k, tasks.filter((x) => { const st = status(x, t, nm); return { bugun: x.date === t || (st === "m" && !x.done), yakin: !x.done && x.date && x.date > t && x.date <= addDays(t, 7), gecikmis: st === "m", tumu: !x.done, bitti: x.done }[k]; }).length])), [tasks]);
+  const counts = useMemo(() => Object.fromEntries(TABS.map(([k]) => [k, tasks.filter((x) => { const st = status(x, t, nm); return { bugun: x.date === t && !x.done, yakin: !x.done && x.date && x.date > t && x.date <= addDays(t, 7), gecikmis: st === "m", tumu: !x.done, bitti: x.done }[k]; }).length])), [tasks]);
   const pointerSel = (e, id) => {
     if (e.metaKey || e.ctrlKey) { setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); setAnchor(id); }
     else if (e.shiftKey && anchor) { const a = ids.indexOf(anchor), b = ids.indexOf(id); setSel(ids.slice(Math.min(a, b), Math.max(a, b) + 1)); }
@@ -324,7 +324,7 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
         <div className="seg">{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}{counts[k] > 0 && k !== "bitti" && <span className={`cnt-b ${k === "gecikmis" ? "warn" : ""}`}>{counts[k]}</span>}</button>)}</div>
         <label className="filter"><LuSearch size={12} /><input placeholder="Süz" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} />{q && <button onClick={() => setQ("")} aria-label="Temizle"><LuX size={10} strokeWidth={3} /></button>}</label>
 {counts.gecikmis > 0 && act.reschedule && <button className="chip rs-btn" onClick={act.reschedule}><LuCalendarClock size={13} />Yeniden planla ({counts.gecikmis})</button>}
-                <span className="cnt">{sel.length > 1 ? <><Num v={sel.length} /> / </> : null}<Num v={rows.length} /> görev</span>
+                <span className="cnt">{sel.length > 1 ? <><Num v={sel.length} /> / </> : null}<Num v={rows.length} /> görev{tab !== "bitti" && rows.some((x) => x.done) && <> · <Num v={rows.filter((x) => !x.done).length} /> açık</>}</span>
       </div>
       <div className="box tbl-wrap rise" style={{ ...dly(base - 0.1), padding: "0 6px 6px" }} ref={wrap} tabIndex={0} onKeyDown={key}
         onClick={(e) => { if (e.target === e.currentTarget || e.target.tagName === "TABLE") setSel([]); }}>
@@ -616,10 +616,12 @@ function weekReport({ tasks, habits = [], notes = {}, lists, counts = {}, ws }) 
   // yalnızca görevler: günlük sayılardan alışkanlık işaretleri çıkarılır (alışkanlıklar ayrı satırda)
   const prevWs = addDays(ws, -7), cnt = (d) => Math.max(0, (counts[d] || 0) - habits.filter((h) => h.log?.[d]).length);
   const doneBy = days.map(cnt), done = doneBy.reduce((a, b) => a + b, 0);
-  const prevDone = Array.from({ length: 7 }, (_, i) => cnt(addDays(prevWs, i))).reduce((a, b) => a + b, 0);
+  // süren haftada geçen haftanın yalnızca aynı günleriyle kıyasla (Pazartesi sabahı yarım günü tam haftayla kıyaslama)
+  const span = t >= ws && t <= we ? dow(t) + 1 : 7;
+  const prevDone = Array.from({ length: span }, (_, i) => cnt(addDays(prevWs, i))).reduce((a, b) => a + b, 0);
   const inWeek = tasks.filter((x) => x.date >= ws && x.date <= we), due = inWeek.filter((x) => x.date <= t);
   const planned = due.length, plannedDone = due.filter((x) => x.done).length;
-  const left = inWeek.filter((x) => !x.done && x.date <= t).sort(sortTasks);
+  const left = inWeek.filter((x) => !x.done && (x.date < t || (x.date === t && status(x, t, nowMin()) === "m"))).sort(sortTasks); // saati gelmemiş bugünkü görevler sayılmaz
   const busiest = doneBy.indexOf(Math.max(...doneBy));
   const byList = lists.map((l) => ({ ...l, n: inWeek.filter((x) => x.done && x.list === l.id).length })).filter((l) => l.n).sort((a, b) => b.n - a.n).slice(0, 3);
   const past = days.filter((d) => d <= t).length || 1;
@@ -627,7 +629,7 @@ function weekReport({ tasks, habits = [], notes = {}, lists, counts = {}, ws }) 
   const perfect = habits.length ? days.filter((d) => d <= t && habits.every((h) => h.log?.[d])).length : 0;
   const noteDays = days.filter((d) => (notes[d] || "").trim()).length;
   const nextWs = addDays(ws, 7), next = tasks.filter((x) => !x.done && x.date >= nextWs && x.date <= addDays(nextWs, 6)).sort(sortTasks);
-  return { days, done, prevDone, doneBy, planned, plannedDone, rate: planned ? Math.round((plannedDone / planned) * 100) : null, left, busiest, byList, hab, past, perfect, noteDays, next, ws, we };
+  return { span, days, done, prevDone, doneBy, planned, plannedDone, rate: planned ? Math.round((plannedDone / planned) * 100) : null, left, busiest, byList, hab, past, perfect, noteDays, next, ws, we };
 }
 function useSwipeClose(close) {
   useBackClose(close);
@@ -816,7 +818,7 @@ function WeeklyReport({ tasks, habits, notes, lists, counts, ws: ws0, onClose, a
           {onClose && <button className="dsum-b" onClick={onClose} aria-label="Raporu kapat"><LuX size={15} /></button>}
         </span>
       </div>
-      <p className="dsum-hi">{r.done ? <>{cur ? "Bu hafta" : "O hafta"} <b>{r.done}</b> görev tamamladın{r.prevDone ? <>, geçen haftaya göre <span className={diff >= 0 ? "up" : "down"}>{diff >= 0 ? `${diff} fazla` : `${-diff} eksik`}</span></> : ""}.</> : cur ? "Bu hafta henüz tamamlanan görev yok." : "O hafta tamamlanan görev yok."}</p>
+      <p className="dsum-hi">{r.done ? <>{cur ? "Bu hafta" : "O hafta"} <b>{r.done}</b> görev tamamladın{r.prevDone ? <>, {r.span < 7 ? "geçen haftanın aynı günlerine göre" : "geçen haftaya göre"} <span className={diff >= 0 ? "up" : "down"}>{diff >= 0 ? `${diff} fazla` : `${-diff} eksik`}</span></> : ""}.</> : cur ? "Bu hafta henüz tamamlanan görev yok." : "O hafta tamamlanan görev yok."}</p>
       <div className="wr-grid">
         <div className="wr-stat"><small>{cur ? "Bugüne kadar planlanan" : "Planlanan"}</small><b>{r.rate != null ? `%${r.rate}` : "—"}</b><span>{r.plannedDone}/{r.planned} bitti</span></div>
         <div className="wr-stat"><small>En verimli gün</small><b>{r.done ? GUN_L[r.busiest] : "—"}</b><span>{r.done ? `${r.doneBy[r.busiest]} görev` : ""}</span></div>
@@ -1177,7 +1179,7 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
               const lc = L[x.list]?.color || "#8E8E93";
               return (
                 <div key={x.id} className={`ev ${x.virt ? "virt" : ""} ${ly.n > 1 ? "split" : ""} ${ly.d ? "stacked" : ""} ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${dg?.moved ? "dragging" : ""} ${st === "r" ? "now" : ""} ${x.seed ? "" : "fresh"}`}
-                  style={{ top: (min / 60) * HOUR_H + 1, height: Math.max(18, (du / 60) * HOUR_H - 2), left: `calc(${(col / cols) * 100}% + 2px + ${ind}px + (${100 / cols}% - 5px - ${ind}px) * ${ly.l / ly.n})`, width: `calc((${100 / cols}% - 5px - ${ind}px) / ${ly.n} - ${ly.n > 1 ? 2 : 0}px)`, zIndex: 3 + ly.d, "--lc": lc }}
+                  style={{ top: (min / 60) * HOUR_H + 1, height: Math.max(18, (Math.min(du, 1440 - min) / 60) * HOUR_H - 2), left: `calc(${(col / cols) * 100}% + 2px + ${ind}px + (${100 / cols}% - 5px - ${ind}px) * ${ly.l / ly.n})`, width: `calc((${100 / cols}% - 5px - ${ind}px) / ${ly.n} - ${ly.n > 1 ? 2 : 0}px)`, zIndex: 3 + ly.d, "--lc": lc }}
                   onPointerDown={(e) => down(e, x, "move")} onDoubleClick={() => act.edit(x.id)} onClick={(e) => e.stopPropagation()}>
                   <b>{x.virt && <LuRepeat size={11} className="vri" aria-label="Tekrar" />}{x.icon && <IconGlyph k={x.icon} size={12} />}{x.title}</b>
                   {du >= 40 && <small>{mhm(min)}–{mhm(min + du)}</small>}
@@ -1186,6 +1188,11 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
                   {pin === x.id && !drag && <TaskPop x={x} L={L} st={st} left={0} act={act} close={() => setPin(null)} />}
                 </div>
               );
+            })}
+            {tasks.filter((x) => x.time && hm(x.time) + (x.dur || 0) > 1440 && days.includes(addDays(x.date, 1))).map((x) => {
+              const col = days.indexOf(addDays(x.date, 1)), rest = hm(x.time) + x.dur - 1440;
+              return <div key={x.id + "@c"} className="ev cont" style={{ top: 1, height: Math.max(18, (rest / 60) * HOUR_H - 2), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 5px)`, "--lc": L[x.list]?.color || "#8E8E93" }}
+                onClick={(e) => { e.stopPropagation(); act.edit(x.id); }}><b>{x.title}</b>{rest >= 40 && <small>devamı · {mhm(rest)}'e kadar</small>}</div>;
             })}
           </div>
         </div>
@@ -1791,10 +1798,12 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, exportD
         <div className="fr"><div className="l">Yedeği kopyala<small>Tüm verileri panoya JSON olarak kopyalar</small></div><button className="btn" onClick={exportData}><LuCopy size={11} />Kopyala</button></div>
         <div className="fr"><div className="l">Yedekten geri yükle<small>Kopyaladığın yedeği yapıştır</small></div><button className="btn" onClick={() => setImp("")}><LuUpload size={11} />Yükle</button></div>
         {imp != null && <div className="fr imp"><textarea autoFocus value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Yedek JSON'unu buraya yapıştır" /><div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={() => setImp(null)}>Vazgeç</button><button className="btn pri" disabled={!imp.trim()} onClick={() => { if (importData(imp)) setImp(null); }}>Geri Yükle</button></div></div>}
+        {acct?.user && <>
         <div className="fr gem-use"><div className="l">Bulut alanı<small>Hesabının verileri tek belgede; %60'ta eski tamamlananlar kendiliğinden arşivlenir</small></div>
           <div className="gu"><div className="gu-top"><b>{cloudSize < 1e6 ? (cloudSize / 1024 < 10 ? (cloudSize / 1024).toFixed(1) : Math.round(cloudSize / 1024)) + " KB" : (cloudSize / 1048576).toFixed(2) + " MB"}</b><span>/ 1 MB</span><i>%{Math.max(cloudSize ? 1 : 0, Math.round(cloudSize / 1e4))}</i></div>
             <div className="gu-bar"><span style={{ width: Math.min(100, Math.max(1, cloudSize / 1e4)) + "%", background: cloudSize > 850000 ? "var(--red)" : cloudSize > 600000 ? "var(--orange)" : "linear-gradient(90deg,#30D158,#64D2FF)" }} /></div></div></div>
         <GeminiUsage />
+        </>}
         <div className="fr"><div className="l" style={{ color: "var(--red)" }}>Her şeyi sıfırla<small>Örnek verilerle baştan başlar</small></div><button className="btn" onClick={resetAll}>Sıfırla</button></div>
         <div className="fr"><div className="l">Sürüm<small>Yeni sürüm uygulama açılınca kendiliğinden yüklenir</small></div><span className="ver-tag">{APP_VER}</span></div>
       </div>
@@ -1814,7 +1823,7 @@ function GeminiUsage() {
       <div className="gu">
         <div className="gu-top"><b>{st.today.use}</b><span>/ {st.limit} bugün</span><i>{st.today.req} istek{st.today.err ? ` · ${st.today.err} hata` : ""}</i></div>
         <div className="gu-bar" aria-label={`Bugün ${st.today.use} / ${st.limit}`}><span style={{ width: pct + "%", background: pct > 85 ? "var(--red)" : pct > 60 ? "var(--orange)" : undefined }} /></div>
-        <div className="gu-week" aria-label="Son 7 gün">{st.week.map((x) => <span key={x.d} title={`${dayLabel(x.d)}: ${x.req} istek`}><em style={{ height: Math.max(x.req ? 8 : 2, Math.round((x.req / max) * 34)) + "px" }} /><small>{GUN_L[dow(x.d)].slice(0, 2)}</small></span>)}</div>
+        <div className="gu-week" aria-label="Son 7 gün">{st.week.map((x) => <span key={x.d} title={`${dayLabel(x.d)}: ${x.req} istek`}><em style={{ height: Math.max(x.req ? 8 : 2, Math.round((x.req / max) * 34)) + "px" }} /><small>{["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"][dow(x.d)]}</small></span>)}</div>
         <div className="gu-m">Bu ay: {st.month.req} istek · {st.month.use} düzenleme{st.month.err ? ` · ${st.month.err} hata` : ""}</div>
       </div>
     </div>

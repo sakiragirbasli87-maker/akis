@@ -248,6 +248,12 @@ function App() {
     setNote({ m, action, kind, title, choices, id: Date.now() });
     clearTimeout(nRef.current); nRef.current = setTimeout(() => setNote(null), choices ? 12000 : action ? 6000 : 3200);
   }, []);
+  // B12: telefonda sayfa kaydırılınca bildirim kapanır (içeriği örtmesin); seçenekli hatırlatmalar hariç
+  useEffect(() => {
+    if (!note || note.choices || innerWidth > 860) return;
+    let y0 = null; const f = (e) => { const el = e.target; if (!el?.classList?.contains("page")) return; if (y0 == null) y0 = el.scrollTop; else if (Math.abs(el.scrollTop - y0) > 40) setNote(null); };
+    addEventListener("scroll", f, true); return () => removeEventListener("scroll", f, true);
+  }, [note]);
   const pwa = usePWA(notify);
   /* ── bulut eşitleme ── */
   const bundle = useMemo(() => ({ tasks, lists, habits, notes, archive }), [tasks, lists, habits, notes, archive]);

@@ -2208,3 +2208,17 @@ textarea.hl-flash{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 60%,transpar
 @media (pointer:coarse),(max-width:860px){ .desk .box.form .seg button,.desk .seg.sm button{min-height:44px} }
 @media (pointer:coarse),(max-width:860px){ .live,.live.on,.sw,.sw.on{background-clip:padding-box!important} }
 @media (pointer:coarse),(max-width:860px){ .live{border-radius:22px} }
+/* B15: ilk açılış ipucu başlığın yanında durur (örnek verileri temizle düğmesini örtmez) */
+@media (max-width:860px){
+  .menu-tip{left:62px;top:calc(var(--sat) + 4px);max-width:min(270px,calc(100vw - 120px))}
+  .menu-tip::before{left:-5px;top:18px}
+}
+/* B12: telefonda bildirim daha az yer kaplar */
+@media (max-width:860px){
+  .notif{padding:8px 10px;gap:8px;border-radius:14px}
+  .notif .nicon{transform:scale(.85)}
+  .notif b{font-size:14.5px}.notif span{font-size:14px;line-height:1.3}
+}
+/* B11: gece yarısını geçen planın ertesi gündeki devamı */
+.ev.cont{border-top-left-radius:0;border-top-right-radius:0;opacity:.85}
+.ev.cont small{display:block}
