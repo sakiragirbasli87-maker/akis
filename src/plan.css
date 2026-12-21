@@ -2341,3 +2341,24 @@ html,body{overflow-x:hidden;overscroll-behavior-x:none}
 .theme-dark .qa.box:focus-within{box-shadow:inset 0 0 0 1px rgba(255,255,255,.32),0 0 0 2px color-mix(in srgb,var(--acc) 60%,transparent),0 10px 32px rgba(0,0,0,.5)}
 .theme-light .qa.box{box-shadow:inset 0 0 0 1px rgba(0,0,0,.14),0 10px 30px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.08)}
 @media (prefers-contrast:more){.theme-dark .qa.box{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 10px 32px rgba(0,0,0,.5)}}
+/* Alışkanlık ekle/düzenle: kompakt düzen (simge + ad tek satır, renkler tek sıra) */
+.hb2-cmph{margin-bottom:10px}
+.hb2-cmp{padding:12px!important;display:flex;flex-direction:column;gap:12px}
+.hb2-r1{display:flex;align-items:center;gap:10px}
+.hb2-icb{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#fff;cursor:pointer;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--c) 88%,#fff),var(--c));box-shadow:inset 0 .5px 0 rgba(255,255,255,.35),0 2px 8px color-mix(in srgb,var(--c) 35%,transparent);transition:transform .15s}
+.hb2-icb:active{transform:scale(.94)}
+.hb2-icb.open{box-shadow:0 0 0 2px var(--sheet,var(--box)),0 0 0 4px var(--c)}
+.hb2-icb svg{filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.hb2-cmp .hb2-name{flex:1;min-width:0;height:48px;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.06);border:0;font-size:17px;font-weight:600}
+.hb2-cols.cmp{display:grid;grid-template-columns:repeat(12,1fr);gap:0;justify-items:center}
+.hb2-cols.cmp button{width:100%;max-width:36px;height:36px;border-radius:50%;background:transparent;position:relative;padding:0}
+.hb2-cols.cmp button::before{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--c)}
+.hb2-cols.cmp button.on{box-shadow:none}
+.hb2-cols.cmp button.on::before{inset:7px;box-shadow:0 0 0 2px var(--sheet,#1c1c1e),0 0 0 4px var(--c)}
+.hb2-ipw{margin:0 -4px}
+.hb2-note.cmp{margin:8px 4px 0;font-size:12.5px;line-height:1.4}
+.hb2-cols.cmp button{height:auto;aspect-ratio:1}
+.hb2-cols.cmp button::before{inset:16%}
+.hb2-cols.cmp button.on::before{inset:20%}
+.hb2-icb svg,.hb2-icb *{color:#fff!important;stroke:#fff}

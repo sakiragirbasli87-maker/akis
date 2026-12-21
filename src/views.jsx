@@ -1605,18 +1605,16 @@ function HbEditor({ h, habits, close, save }) {
       <div ref={swRef} className="sheet wide hb2-ed hb2-bs" style={{ zIndex: 62, "--c": f.color }} role="dialog" aria-label={h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"} onKeyDown={(e) => { if (e.key === "Escape") tryClose(); }}>
         <div className="hb2-grab" {...swH}><span /></div>
         <div className="sheet-b ts">
-          <div className="ts-head" {...swH}><b>{h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"}</b><small>{h ? "Değişiklikler kaydedince uygulanır" : "Halkası haftanın 7 gününde dolar"}</small></div>
-          <div className="hb2-prev2" style={{ "--c": f.color }} aria-hidden="true"><HbRing h={ph} n={hbWN(ph, ws, t)} size={60} /><span className="tx"><b><IconGlyph k={icon} size={16} />{ph.name}</b><small>{hbLevel(hbStrength(ph, ws, t))}{h ? ` · ${hbMedals(ph, ws, t).b} bronz` : " · bu hafta başlar"}</small></span></div>
-          <div className="ts-lbl">Ad</div>
-          <section className="ts-g"><input className="hb2-name" autoFocus maxLength={28} value={f.name} placeholder="Örn. Erken kalk" aria-label="Ad" onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && ok && save({ name: f.name.trim(), color: f.color, icon })} /></section>
-          <div className="ts-lbl">Renk</div>
-          <section className="ts-g pad"><div className="hb2-cols">{HB_COLORS.map((c) => <button key={c} className={c === f.color ? "on" : ""} style={{ "--c": c }} aria-label={`Renk ${c}`} aria-pressed={c === f.color} onClick={() => setF({ ...f, color: c })} />)}</div></section>
-          <div className="ts-lbl">Simge {!f.icon && <span className="hb2-lh">· addan tahmin edildi</span>}</div>
-          <section className="ts-g pad">
-            <button className={`ichoose ${ip ? "open" : ""}`} onClick={() => setIp((o) => !o)} aria-expanded={ip}><IconTile k={icon} size={22} /><span>{iconLabel(icon) || "Simge seç"}</span><LuChevronDown size={13} className="ich-c" /></button>
-            {ip && <IconPicker value={f.icon} hint={f.name} onPick={(k) => { setF({ ...f, icon: k }); setIp(false); }} />}
+          <div className="ts-head hb2-cmph" {...swH}><b>{h ? "Alışkanlığı düzenle" : "Yeni alışkanlık"}</b></div>
+          <section className="ts-g hb2-cmp" style={{ "--c": f.color }}>
+            <div className="hb2-r1">
+              <button className={`hb2-icb ${ip ? "open" : ""}`} onClick={() => setIp((o) => !o)} aria-expanded={ip} aria-label={`Simge: ${iconLabel(icon) || "seç"}, değiştir`} title="Simge seç"><IconGlyph k={icon} size={22} /></button>
+              <input className="hb2-name" autoFocus maxLength={28} value={f.name} placeholder="Örn. Erken kalk" aria-label="Ad" onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && ok && save({ name: f.name.trim(), color: f.color, icon })} />
+            </div>
+            <div className="hb2-cols cmp" role="radiogroup" aria-label="Renk">{HB_COLORS.map((c) => <button key={c} role="radio" className={c === f.color ? "on" : ""} style={{ "--c": c }} aria-label={`Renk ${c}`} aria-checked={c === f.color} onClick={() => setF({ ...f, color: c })} />)}</div>
+            {ip && <div className="hb2-ipw"><IconPicker value={f.icon} hint={f.name} onPick={(k) => { setF({ ...f, icon: k }); setIp(false); }} /></div>}
           </section>
-          <p className="hb2-note">Her alışkanlık haftanın 7 gününde takip edilir.{!h && habits.length >= 8 ? " 8'den fazla alışkanlık ekranı kalabalıklaştırır." : ""}</p>
+          <p className="hb2-note cmp">{!f.icon && f.name.trim() ? `Simge addan seçildi (${iconLabel(icon) || "yıldız"}); değiştirmek için simgeye dokun. ` : "Simgeyi değiştirmek için simgeye dokun. "}Haftanın 7 günü takip edilir.{!h && habits.length >= 8 ? " 8'den fazlası ekranı kalabalıklaştırır." : ""}</p>
         </div>
         {ask ? <div className="sheet-f hb2-ask"><span>Değişiklikler kaydedilmedi.</span><button className="btn" onClick={() => setAsk(false)}>Düzenlemeye dön</button><button className="btn danger" onClick={close}>Sil</button></div> :
         <div className="sheet-f"><button className="btn" onClick={close}>Vazgeç</button><button className="btn pri" disabled={!ok} onClick={() => ok && save({ name: f.name.trim(), color: f.color, icon })}>{h ? "Kaydet" : "Ekle"}</button></div>}
