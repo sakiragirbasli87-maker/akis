@@ -1287,7 +1287,6 @@ function TasksPage({ tasks, lists, act, listId }) {
     <>
       <div className="list-h rise">
         <h1 style={{ color }}><PageMenu />{list ? list.name : "Tüm Görevler"}</h1>
-        <span className="big-n" style={{ color }}><Num v={open.length} /></span>
       </div>
       <div className="rise" style={{ ...dly(0.05), marginBottom: 18 }}><QuickAdd lists={lists} defList={list?.id || "kisisel"} act={act} /></div>
       {GROUPS.map(([g, label], gi) => {
@@ -1642,6 +1641,52 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay, act }) 
   const dayTasks = tasks.filter((x) => x.date === d).sort(sortTasks);
   const words = val.trim() ? val.trim().split(/\s+/).length : 0;
   const taRef = useRef(null);
+  // ── sesle dikte: imlecin olduğu yere yazar; bitince (yapay zekâ açıksa) söylenen kısmın yazımı düzeltilir
+  const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const recRef = useRef(null), [rec, setRec] = useState(false), [fx, setFx] = useState(null); // fx: { busy } | { prev, msg } | { err }
+  const valRef = useRef(val); valRef.current = val;
+  useEffect(() => () => recRef.current?.abort?.(), []);
+  useEffect(() => { recRef.current?.abort?.(); setFx(null); }, [d]);
+  const dictate = () => {
+    if (recRef.current) { recRef.current.stop(); return; }
+    let r; try { r = new SR(); } catch { act?.notify?.("Bu tarayıcı sesle yazmayı desteklemiyor."); return; }
+    r.lang = "tr-TR"; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+    const ta = taRef.current, v0 = valRef.current, at = ta && document.activeElement === ta ? ta.selectionEnd ?? v0.length : v0.length;
+    const pre = v0.slice(0, at), post = v0.slice(at);
+    const gap = pre && !/\s$/.test(pre) ? " " : "";
+    let fin = "", failed = false;
+    const put = (said) => change(pre + gap + said + (post && said && !/^\s/.test(post) ? " " : "") + post);
+    r.onresult = (e) => { let mid = ""; fin = ""; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else mid += t; } put((fin + mid).trim()); };
+    r.onerror = (e) => { if (e.error === "aborted") return; failed = true; const m = { "not-allowed": "Mikrofon izni verilmedi. Tarayıcı ayarlarından izin ver.", "service-not-allowed": "Bu cihazda sesle yazma kullanılamıyor.", "no-speech": "Ses duyulmadı, tekrar dene.", network: "Sesle yazma için internet bağlantısı gerekiyor." }; act?.notify?.(m[e.error] || "Sesle yazma durdu."); };
+    r.onend = () => {
+      recRef.current = null; setRec(false);
+      const said = fin.trim(); put(said);
+      if (!failed && said) fix({ text: said, pre: pre + gap, post: (post && !/^\s/.test(post) ? " " : "") + post, spoken: true });
+    };
+    recRef.current = r; setRec(true); setFx(null);
+    try { r.start(); } catch { recRef.current = null; setRec(false); }
+  };
+  // ── yazım düzeltme: seçili metin, dikte edilen kısım ya da notun tamamı
+  const fix = async (seg) => {
+    if (fx?.busy) return;
+    const v = valRef.current, ta = taRef.current;
+    if (!seg) {
+      const a = ta?.selectionStart ?? 0, b = ta?.selectionEnd ?? 0;
+      seg = a !== b && ta && document.activeElement === ta ? { text: v.slice(a, b), pre: v.slice(0, a), post: v.slice(b) } : { text: v, pre: "", post: "" };
+    }
+    if (!seg.text.trim()) return;
+    setFx({ busy: true });
+    let out, how;
+    try {
+      if (act?.aiOn && act.aiProofread) { out = await act.aiProofread(seg.text, seg.spoken); how = "Yapay zekâ"; }
+      else { out = tidyText(seg.text, seg.spoken); how = "Akış"; }
+    } catch (e) { out = tidyText(seg.text, seg.spoken); how = "Akış"; if (!seg.spoken) { setFx({ err: (e?.user ? e.message : "Yapay zekâ şu an yanıt vermedi.") + " Basit düzeltme yapıldı." }); } }
+    if (valRef.current !== seg.pre + seg.text + seg.post) { setFx(null); return; } // bu arada yazmaya devam edildiyse dokunma
+    const next = seg.pre + out + seg.post;
+    if (next === valRef.current) { setFx((f) => (f?.err ? f : seg.spoken ? null : { msg: "Düzeltilecek bir şey bulunamadı" })); return; }
+    change(next);
+    setFx((f) => ({ ...(f?.err ? f : {}), prev: v, msg: `${how} ${seg.spoken ? "söylediğini düzeltti" : "yazımı düzeltti"}` }));
+  };
   // imleçteki satırı (ya da seçili metni) saat/gün çözümleyerek göreve çevirir, satırı nottan kaldırır
   const toTask = () => {
     const ta = taRef.current, v = val; if (!ta || !act) return;
@@ -1673,7 +1718,12 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay, act }) 
           <div className="ne-h"><button className={`ne-ic ${icon ? "set" : ""}`} onClick={() => setIpOpen((o) => !o)} aria-label="Nota ikon seç" title="İkon seç">{icon ? <IconTile k={icon} size={26} /> : <LuPlus size={14} />}</button><b>{dayLabel(d)}</b>{HOL[d] && <span className="stl" style={{ color: "var(--red)" }}>{HOL[d]}</span>}<span className={`saved ${saved ? "on" : ""}`}>{saved ? <><LuCheck size={11} /> Kaydedildi</> : "Yazılıyor…"}</span></div>
           {ipOpen && <div className="ne-ip"><IconPicker value={icon} hint={val.slice(0, 200)} onPick={setIcon} /></div>}
           {dayTasks.length > 0 && <div className="ne-tasks">{dayTasks.map((x) => <span key={x.id} className={`chip ${x.done ? "isdone" : ""}`}>{x.icon ? <IconGlyph k={x.icon} size={12} /> : <span className="dot" style={{ background: L[x.list]?.color }} />}{x.time && `${x.time} `}{x.title}</span>)}</div>}
-          <textarea ref={taRef} value={val} onChange={(e) => change(e.target.value)} placeholder="Bugün neler oldu? Aklındakileri yaz…" />
+          <textarea ref={taRef} value={val} onChange={(e) => { change(e.target.value); if (fx && !fx.busy) setFx(null); }} placeholder={rec ? "Dinliyorum… konuşmaya başla" : "Bugün neler oldu? Aklındakileri yaz ya da 🎤 ile söyle…"} />
+          <div className="ne-tools">
+            {SR && <button className={`ne-mic ${rec ? "on" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={dictate} aria-pressed={rec} aria-label={rec ? "Dikteyi durdur" : "Sesle yaz"}>{rec ? <><span className="ne-rec" />Durdur</> : <><LuMic size={16} />Sesle yaz</>}</button>}
+            <button className={`ne-fix ${fx?.busy ? "busy" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => fix()} disabled={!val.trim() || rec || fx?.busy} title={act?.aiOn ? "Seçili metnin ya da notun yazım yanlışlarını yapay zekâyla düzeltir" : "Büyük harf, noktalama ve boşlukları düzeltir; yapay zekâ için giriş yap"}><LuSparkles size={16} />{fx?.busy ? "Düzeltiliyor…" : "Yazımı düzelt"}</button>
+            {fx && !fx.busy && (fx.msg || fx.err) && <span className={`ne-fxmsg ${fx.err ? "err" : ""}`} role="status">{fx.err || fx.msg}{fx.prev != null && <button onClick={() => { change(fx.prev); setFx(null); }}>Geri al</button>}</span>}
+          </div>
           <div className="ne-f"><span>{words} kelime</span>{act && val.trim() && <button className="ne-totask" onMouseDown={(e) => e.preventDefault()} onClick={toTask} title="İmleçteki satırı ya da seçili metni göreve çevirir"><LuListTodo size={14} />Satırı göreve çevir</button>}</div>
         </div>
       </div>

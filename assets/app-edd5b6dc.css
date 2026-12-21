@@ -2247,3 +2247,16 @@ html,body{overflow-x:hidden;overscroll-behavior-x:none}
 .ts-aimsg button{min-height:32px;padding:0 4px;border:0;background:none;color:#7fb2ff;font:inherit;font-weight:600;cursor:pointer}
 @media (max-width:520px){.ts-ai{padding:0 12px}.ts-ai span{display:none}}
 @media (prefers-reduced-motion:reduce){.ts-ai.busy svg{animation:none}}
+/* Notlar · sesle yaz + yazımı düzelt */
+.ne-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 2px}
+.ne-mic,.ne-fix{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:var(--tx);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s,opacity .15s}
+.ne-mic:hover,.ne-fix:hover:not(:disabled){background:rgba(255,255,255,.12)}
+.ne-fix svg{color:#9ec5ff}
+.ne-fix:disabled{opacity:.45;cursor:default}.ne-fix.busy{opacity:1}.ne-fix.busy svg{animation:tsAiP 1s ease-in-out infinite}
+.ne-mic.on{background:rgba(255,69,58,.18);border-color:rgba(255,69,58,.55);color:#ff8a80}
+.ne-rec{width:10px;height:10px;border-radius:50%;background:#ff453a;animation:neRec 1.2s ease-in-out infinite}
+@keyframes neRec{50%{opacity:.35;transform:scale(.8)}}
+.ne-fxmsg{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#b8bcc6}
+.ne-fxmsg.err{color:#ff8a80}
+.ne-fxmsg button{min-height:32px;padding:0 4px;border:0;background:none;color:#7fb2ff;font:inherit;font-weight:600;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.ne-rec,.ne-fix.busy svg{animation:none}}

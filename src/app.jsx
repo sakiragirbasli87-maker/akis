@@ -294,6 +294,7 @@ function App() {
       const raw = await aiApi.organize(text, { lists, tasks: Object.entries(refs).map(([ref, x]) => ({ ref, title: x.title, date: x.date, time: x.time })), icons: ICON_GROUPS.flatMap(([, a]) => a.map(([k, , , l]) => k + ": " + l)).join(", ") });
       return { raw, refs };
     },
+    aiProofread: (text, spoken) => aiApi.proofread(text, spoken),
     add: (p) => {
       const x = { ...(p.icon ? { icon: p.icon } : {}), id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || st.current.prefs.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", ...(p.end && !p.time ? { end: p.end } : {}), note: p.note || "", done: false, doneAt: null };
       setTasks((ts) => [...ts, x]);

@@ -234,6 +234,13 @@ function useBackClose(close) {
     };
   }, []);
 }
+// yapay zekâ yokken basit yazım düzeni: boşluklar, noktalama, cümle başı büyük harf; dikte edilen metne son nokta
+function tidyText(t, spoken) {
+  let s = String(t).replace(/\S+/g, (w) => (/[@/:]|www|\.(com|net|org|tr|io)\b/i.test(w) ? w : w.replace(/([a-zçğıöşü]{2})([.!?])([a-zçğıöşü]{2})/gi, "$1$2 $3"))).replace(/[ \t]+/g, " ").replace(/ +([,.;:!?…])/g, "$1").replace(/([,;:!?])(?=[^\s\d"')\]])/g, "$1 ").replace(/(^|[.!?…]\s+|\n\s*)([a-zçğıöşü])/g, (m, a, c) => a + c.toLocaleUpperCase("tr"));
+  s = s.replace(/^[ ]+|[ ]+$/g, "");
+  if (spoken && s && !/[.!?…:]$/.test(s)) s += ".";
+  return s;
+}
 const occursOn = (x, d) => {
   if (!x.date) return false;
   if (x.date === d) return true;

@@ -177,6 +177,38 @@ Metin: """${String(text).slice(0, 800)}"""`;
     const main = errs.find((x) => x.w.st !== "404") || errs[0];
     throw Object.assign(Error(aiErr(main.w)), { user: true, detail: errs.map((x) => `${x.model}: ${x.w.st || "?"} ${x.w.text}`).join("\n") });
   },
+  // yazım düzeltme: anlamı ve sözcükleri korur, yalnızca yazım, noktalama, büyük harf ve Türkçe karakterleri düzeltir
+  proofread: async (text, spoken) => {
+    const k = "aiUse:" + today(), used = store.get(k, 0) || 0;
+    if (used >= AI_DAILY) throw Object.assign(Error("Bugünkü yapay zekâ hakkın doldu (günde " + AI_DAILY + ")."), { user: true });
+    const src = String(text).slice(0, 6000);
+    const prompt = `Aşağıdaki Türkçe ${spoken ? "metin sesle dikte edildi. Konuşmadan yazıya çevrilirken oluşan hataları (yanlış duyulan sözcükler, eksik noktalama, cümle sonları) da düzelt." : "not metninin"} yazım yanlışlarını düzelt.
+Kurallar:
+- Yalnızca yazım, noktalama, büyük-küçük harf, Türkçe karakter (ç, ğ, ı, İ, ö, ş, ü), bitişik/ayrı yazım (de/da, ki, mi) hatalarını düzelt.
+- Anlamı, üslubu, sözcük seçimini ve sırayı değiştirme; ekleme, çıkarma ya da özetleme yapma.
+- Satır sonlarını, boş satırları, madde işaretlerini (•, -, *) ve emojileri olduğu gibi koru.
+- Saat, tarih, sayı, isim ve bağlantılara dokunma.
+- Hata yoksa metni aynen döndür.
+Yalnızca şu JSON'u döndür: {"metin":"düzeltilmiş metin"}
+
+Metin: """${src}"""`;
+    const { ai, inst } = await aiLoad();
+    const errs = [];
+    for (const model of AI_MODELS) {
+      try {
+        const m = ai.getGenerativeModel(inst, { model, generationConfig: { responseMimeType: "application/json", temperature: 0 } });
+        store.set("aiReq:" + today(), (store.get("aiReq:" + today(), 0) || 0) + 1);
+        const r = await Promise.race([m.generateContent(prompt), new Promise((_, rej) => setTimeout(() => rej(Error("timeout")), 20000))]);
+        const j = JSON.parse(r.response.text().trim().replace(/^```(?:json)?|```$/g, ""));
+        const out = typeof j?.metin === "string" ? j.metin : null;
+        if (out == null || !out.trim() || out.length > src.length * 1.5 + 20) throw Error("bad-output");
+        store.set(k, used + 1);
+        return out;
+      } catch (e) { const w = aiWhy(e); errs.push({ model, w }); store.set("aiErr:" + today(), (store.get("aiErr:" + today(), 0) || 0) + 1); console.warn("[Akış AI]", model, e); if (w.st === "429" || /Failed to fetch|timeout/i.test(w.text)) break; }
+    }
+    const main = errs.find((x) => x.w.st !== "404") || errs[0];
+    throw Object.assign(Error(aiErr(main.w)), { user: true, detail: errs.map((x) => `${x.model}: ${x.w.st || "?"} ${x.w.text}`).join("\n") });
+  },
 };
 
 const cloud = {
