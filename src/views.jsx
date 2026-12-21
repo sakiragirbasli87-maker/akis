@@ -870,6 +870,24 @@ function DaySummary({ tasks, habits, notes, lists, act, onClose, pop }) {
     </div>
   );
 }
+/* Bugün sayfasında alışkanlık şeridi: tek dokunuşla işaretle */
+function HabitStrip({ habits = [], act, go }) {
+  const t = today();
+  if (!habits.length || !act.habitToggle) return null;
+  const done = habits.filter((h) => h.log?.[t]).length, all = done === habits.length;
+  if (all) return (
+    <button className="hstrip-done rise" onClick={() => go?.("aliskanliklar")}><LuCheck size={15} strokeWidth={3} />Hepsi tamam · {habits.length} alışkanlık</button>
+  );
+  return (
+    <div className="hstrip rise" role="group" aria-label={`Bugünün alışkanlıkları: ${done}/${habits.length}`}>
+      {habits.map((h) => { const on = !!h.log?.[t]; return (
+        <button key={h.id} className={`hs ${on ? "on" : ""}`} style={{ "--c": h.color }} aria-pressed={on} aria-label={`${h.name}: ${on ? "yapıldı, geri almak için dokun" : "yapıldı olarak işaretle"}`} onClick={() => act.habitToggle(h.id)}>
+          <span className="hs-r">{on ? <LuCheck size={18} strokeWidth={3} /> : <IconGlyph k={hasIcon(h.icon) ? h.icon : iconGuess(h.name) || "yildiz"} size={17} />}</span>
+          <span className="hs-n">{h.name}</span>
+        </button>); })}
+    </div>
+  );
+}
 function TodayPage({ tasks, lists, act, gev, go, counts, openDay, prefs, habits, notes, onClearSample }) {
   const t = today(), d = pd(t);
   // haftalık rapor yalnızca Pazar günü çıkar (o haftanın Pazartesi–Pazar özeti)
@@ -903,6 +921,7 @@ function TodayPage({ tasks, lists, act, gev, go, counts, openDay, prefs, habits,
       {sum && <GlassPop label="Günün özeti" close={closeSum}><DaySummary pop tasks={tasks} habits={habits} notes={notes} lists={lists} act={popAct(closeSum)} onClose={closeSum} /></GlassPop>}
       {rep && <GlassPop label="Haftalık rapor" close={closeRep}><WeeklyReport pop tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} ws={lastWs} act={popAct(closeRep)} onClose={closeRep} /></GlassPop>}
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
+      <HabitStrip habits={habits} act={act} go={go} />
       <div className="row1">
         <DayFlow tasks={gev?.tasks || tasks} lists={gev?.lists || lists} act={gev?.act || act} go={go} />
         <UpNext tasks={gev?.tasks || tasks} lists={gev?.lists || lists} act={gev?.act || act} planCard={!!prefs?.planCard2} />

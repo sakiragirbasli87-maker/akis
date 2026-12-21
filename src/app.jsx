@@ -346,6 +346,13 @@ function App() {
       notify(list.length > 1 ? `${list.length} görev çoğaltıldı` : `“${list[0].title}” çoğaltıldı`, null, "ok");
     },
     undo: () => restore(),
+    // Bugün sayfasındaki alışkanlık şeridinden işaretleme (Alışkanlıklar sayfasıyla aynı kayıt)
+    habitToggle: (id) => {
+      const d = today(); let nm = "", on = false;
+      setHabits((hs) => hs.map((h) => { if (h.id !== id) return h; nm = h.name; on = !h.log?.[d]; return { ...h, log: { ...h.log, [d]: on || undefined } }; }));
+      navigator.vibrate?.(on ? 10 : 8);
+      setTimeout(() => notify(on ? `“${nm}” bugün yapıldı` : `“${nm}” işareti kaldırıldı`, { label: "Geri Al", run: () => setHabits((hs) => hs.map((h) => (h.id === id ? { ...h, log: { ...h.log, [d]: on ? undefined : true } } : h))) }, "ok"), 0);
+    },
     // uzun basma eylemleri ve çoklu seçim
     actions: (ids) => setActSheet([].concat(ids)),
     bulkPatch: (ids, patch, msg) => {
