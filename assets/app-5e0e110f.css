@@ -2274,7 +2274,7 @@ html,body{overflow-x:hidden;overscroll-behavior-x:none}
 @media (prefers-reduced-motion:reduce){.vx-mic.on::after{animation:none;opacity:.5}.vx-ai.busy svg{animation:none}}
 /* Ayarlar › Örnek veriler: Yükle ve Sil tek satırda */
 .fr-btns{flex:none;display:flex;gap:8px;align-items:center}
-.fr-btns .btn{min-width:72px;justify-content:center}
+.fr-btns .btn{min-width:84px;justify-content:center}
 @media (max-width:520px){.fr-sample{flex-wrap:nowrap}.fr-sample .l{min-width:0}}
 /* ── Ayarlar: sekmeli düzen ── */
 .st-tabs,.st-pane,.st-ver{max-width:640px}
@@ -2301,3 +2301,5 @@ html,body{overflow-x:hidden;overscroll-behavior-x:none}
   .box.form .fr.gem-use,.box.form .fr.imp,.box.form .fr.verify{flex-wrap:wrap}
 }
 @media (prefers-reduced-motion:reduce){.st-pane{animation:none}}
+.fr-btns .btn{gap:5px}
+.fr-btns input[hidden]{display:none}

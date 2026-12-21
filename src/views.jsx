@@ -1850,12 +1850,11 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, loadSam
       {tab === "veriler" && <>
       <h2 className="rise" style={dly(0.08)}>Yedekleme</h2>
       <div className="box form rise" style={dly(0.1)}>
-        {downloadBackup && <div className="fr"><div className="l">Dosya olarak indir<small>Tüm görevler, alışkanlıklar ve notlar tek bir .json dosyasında</small></div><button className="btn" onClick={downloadBackup}><LuDownload size={12} />İndir</button></div>}
-        {applyBackup && <div className="fr"><div className="l">Dosyadan yükle<small>Önce içindekileri gösterir; birleştirmeyi ya da değiştirmeyi sen seçersin</small></div><button className="btn" onClick={() => fileIn.current?.click()}><LuUpload size={12} />Dosya seç</button>
-          <input ref={fileIn} type="file" accept=".json,application/json" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} /></div>}
+        {(downloadBackup || applyBackup) && <div className="fr"><div className="l">Dosya ile yedek<small>Tüm veriler tek .json dosyasında</small></div>
+          <div className="fr-btns">{downloadBackup && <button className="btn" onClick={downloadBackup}><LuDownload size={12} />İndir</button>}{applyBackup && <button className="btn" onClick={() => fileIn.current?.click()}><LuUpload size={12} />Yükle</button>}</div>
+          {applyBackup && <input ref={fileIn} type="file" accept=".json,application/json" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} />}</div>}
         <div className="fr"><div className="l">Haftalık yedek hatırlatması<small>Giriş yapmadıysan verilerin yalnızca bu cihazda; haftada bir yedek almanı hatırlatır</small></div><button className={`sw ${prefs.backupNag === true ? "on" : ""}`} aria-pressed={prefs.backupNag === true} aria-label="Haftalık yedek hatırlatması" onClick={() => set("backupNag", prefs.backupNag !== true)} /></div>
-        <div className="fr"><div className="l">Yedeği kopyala<small>Tüm verileri panoya JSON olarak kopyalar</small></div><button className="btn" onClick={exportData}><LuCopy size={11} />Kopyala</button></div>
-        <div className="fr"><div className="l">Yedekten geri yükle<small>Kopyaladığın yedeği yapıştır</small></div><button className="btn" onClick={() => setImp("")}><LuUpload size={11} />Yükle</button></div>
+        <div className="fr"><div className="l">Pano ile yedek<small>JSON olarak kopyala, yapıştırıp yükle</small></div><div className="fr-btns"><button className="btn" onClick={exportData}><LuCopy size={11} />Kopyala</button><button className="btn" onClick={() => setImp("")}><LuUpload size={11} />Yükle</button></div></div>
         {imp != null && <div className="fr imp"><textarea autoFocus value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Yedek JSON'unu buraya yapıştır" /><div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={() => setImp(null)}>Vazgeç</button><button className="btn pri" disabled={!imp.trim()} onClick={() => { if (importData(imp)) setImp(null); }}>Geri Yükle</button></div></div>}
       </div>
       {acct?.user && <>
