@@ -2052,3 +2052,13 @@ html{-webkit-tap-highlight-color:transparent}
 .ev.split b{white-space:normal;overflow-wrap:break-word;hyphens:auto;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-height:1.2}
 .ev.split small{display:none}
 .ev.stacked{box-shadow:0 0 0 1.5px var(--content),0 4px 12px rgba(0,0,0,.45)}
+/* tekrarlayan görevlerin ileriye yansıyan (sanal) örnekleri */
+.ev.virt,.adt.virt{background:color-mix(in srgb,var(--lc) 10%,var(--content));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lc) 55%,transparent)}
+.ev.virt::before{opacity:.55}
+.ev .vri{vertical-align:-1px;margin-right:4px;color:var(--lc)}
+.mi.virt{opacity:.75}
+.vchoice .gpop{width:min(400px,100%)}
+.vc-b{display:flex;flex-direction:column;gap:8px;padding:18px 18px calc(18px + var(--sab,0px))}
+.vc-t{display:flex;align-items:center;gap:8px;font-size:17px}
+.vc-s{color:var(--tx2);font-size:14px;margin-bottom:6px}
+.vc-b .btn{min-height:48px;justify-content:center;font-size:16px;border-radius:14px}

@@ -128,8 +128,9 @@ const nextRepeat = (x, now = today()) => {
     return n;
   };
   let d = x.date, k = 0;
-  do { k++; d = step(d, k); } while (d <= now && k < 4000);
-  return d;
+  const sk = new Set(x.skip || []);
+  do { k++; d = step(d, k); } while ((d <= now || sk.has(d)) && k < 4000);
+  return x.until && d > x.until ? null : d;
 };
 function sampleHistory() {
   const h = {}, t = today();
@@ -280,6 +281,21 @@ function App() {
       notify(text, { label: "Notlara Git", run: () => { setNoteDay(d); go("notlar"); } }, "ok", `Nota eklendi · ${dayLabel(d)}`);
     },
     edit: (id) => { const x = st.current.tasks.find((y) => y.id === id); if (x) setSheet({ ...x }); },
+    // tekrarlayan serinin tek bir gününe işlem: "one" yalnız bu gün, "rest" bu ve sonrakiler, "done" bu günü tamamla
+    occur: (srcId, date, how) => {
+      const prev = st.current.tasks, x = prev.find((y) => y.id === srcId); if (!x) return;
+      const nid = uid();
+      if (how === "rest") {
+        const n = { ...x, id: nid, date, done: false, doneAt: null, seed: false, skip: (x.skip || []).filter((d) => d > date) };
+        setTasks((ts) => [...ts.map((y) => (y.id === srcId ? { ...y, until: addDays(date, -1), seed: false } : y)), n]);
+        setSheet({ ...n });
+      } else {
+        const n = { ...x, id: nid, date, repeat: "none", done: how === "done", doneAt: how === "done" ? Date.now() : null, seed: false }; delete n.skip; delete n.until;
+        setTasks((ts) => [...ts.map((y) => (y.id === srcId ? { ...y, skip: [...(y.skip || []), date], seed: false } : y)), n]);
+        if (how === "done") { navigator.vibrate?.(10); notify(`Tamamlandı · ${dayLabel(date, true)}`, { label: "Geri Al", run: () => setTasks(prev) }, "ok", x.title); }
+        else setSheet({ ...n });
+      }
+    },
     update: (id, patch, msg) => {
       const prev = st.current.tasks;
       setTasks((ts) => ts.map((x) => (x.id === id ? { ...x, ...patch, seed: false } : x)));

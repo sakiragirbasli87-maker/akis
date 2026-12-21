@@ -26,9 +26,13 @@ const cases = [
   ["2023-02-28", "yearly", "2026-12-21", "2027-02-28"],
   ["2026-12-21", "none", "2026-12-21", null],
 ];
+// atlanan günler (tek seferlik düzenlenen örnekler) ve bitiş (bu ve sonrakiler ile bölünen seri)
+cases.push(["2026-12-21", "daily", "2026-12-21", "2026-12-24", { skip: ["2026-12-22", "2026-12-23"] }]);
+cases.push(["2026-12-21", "weekly", "2026-12-21", null, { until: "2026-12-27" }]);
+cases.push(["2026-12-21", "weekly", "2026-12-21", "2026-12-28", { until: "2026-12-28" }]);
 let bad = 0;
-for (const [date, repeat, now, want] of cases) {
-  const got = nr({ date, repeat }, now);
+for (const [date, repeat, now, want, extra] of cases) {
+  const got = nr({ date, repeat, ...extra }, now);
   if (got !== want) { bad++; console.log("✗", date, repeat, "bugün", now, "→", got, "beklenen", want); }
 }
 console.log(bad ? `${bad}/${cases.length} HATA` : `${cases.length}/${cases.length} geçti`); process.exit(bad ? 1 : 0);

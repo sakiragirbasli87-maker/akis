@@ -155,6 +155,32 @@ const ST_LABEL = { d: "Tamamlandı", m: "Gecikti", r: "Şimdi", u: "Bekliyor" };
 const ST_COLOR = { d: "var(--acc)", m: "var(--orange)", r: "var(--green)", u: "var(--tx2)" };
 const sortTasks = (a, b) => (a.date || "9999").localeCompare(b.date || "9999") || (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time || "").localeCompare(b.time || "") || b.prio - a.prio;
 // bir kaydın verilen günde görünüp görünmediği: kendi günü, çok günlü aralık (end) ya da yıllık tekrarın yıldönümü
+// tekrarlayan bir görevin [from, to] aralığındaki SONRAKİ örnekleri (kaydedilmez; yalnızca takvimde gösterilir)
+function repeatOcc(x, from, to) {
+  if (!x.date || !x.repeat || x.repeat === "none" || x.gcal) return [];
+  const [y0, m0, d0] = x.date.split("-").map(Number), sk = new Set(x.skip || []), out = [];
+  let d = x.date;
+  for (let k = 1; k < 800; k++) {
+    if (x.repeat === "yearly") { const y = y0 + k; d = `${y}-${pad(m0)}-${pad(m0 === 2 && d0 === 29 && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 28 : d0)}`; }
+    else if (x.repeat === "monthly") { const mi = m0 - 1 + k, y = y0 + Math.floor(mi / 12), m = (mi % 12) + 1; d = `${y}-${pad(m)}-${pad(Math.min(d0, new Date(y, m, 0).getDate()))}`; }
+    else {
+      d = addDays(d, x.repeat === "weekly" ? 7 : 1);
+      if (x.repeat === "weekdays") while (dow(d) >= 5) d = addDays(d, 1);
+      if (x.repeat === "weekend") while (dow(d) < 5) d = addDays(d, 1);
+    }
+    if (d > to || (x.until && d > x.until)) break;
+    if (d >= from && !sk.has(d)) out.push(d);
+  }
+  return out;
+}
+const withRepeats = (tasks, from, to) => {
+  // aynı seri: başlık + liste + tekrar. Tamamlanmış örnekten yalnızca serinin açık bir örneği yoksa yansıt;
+  // gerçek bir kaydın olduğu güne sanal örnek koyma
+  const key = (x) => `${x.title}|${x.list}|${x.repeat}`, open = new Set(), real = new Set(), v = [];
+  for (const x of tasks) { if (x.repeat && x.repeat !== "none" && !x.done) open.add(key(x)); real.add(key(x) + "|" + x.date); }
+  for (const x of tasks) if (!x.done || !open.has(key(x))) for (const d of repeatOcc(x, from, to)) if (!real.has(key(x) + "|" + d)) real.add(key(x) + "|" + d), v.push({ ...x, id: `${x.id}@${d}`, date: d, virt: true, src: x.id, done: false, doneAt: null, end: undefined });
+  return v.length ? tasks.concat(v) : tasks;
+};
 const occursOn = (x, d) => {
   if (!x.date) return false;
   if (x.date === d) return true;

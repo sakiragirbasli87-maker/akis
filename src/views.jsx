@@ -114,7 +114,7 @@ function TaskPop({ x, L, st, left, act, close }) {
       {x.gcal ? <div className="pop-f"><button className="btn" onClick={close}>Kapat</button>{x.link && <button className="btn pri" onClick={() => { close(); act.edit(x.id); }}>Google'da aç</button>}</div> :
       <div className="pop-f">
         <button className="btn" onClick={() => { close(); act.edit(x.id); }}><LuPencil size={11} />Düzenle</button>
-        {!x.done && <button className="btn" onClick={() => { close(); act.postpone([x]); }}>Yarına</button>}
+        {!x.done && !x.virt && <button className="btn" onClick={() => { close(); act.postpone([x]); }}>Yarına</button>}
         <button className="btn pri" onClick={() => { close(); act.toggle(x.id); }}>{x.done ? "Geri Al" : "Tamamla"}</button>
       </div>}
     </div>
@@ -846,6 +846,19 @@ function CalendarPage({ tasks, lists, act, focus, setFocus, mode, setMode }) {
     };
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
   });
+  // tekrarlayan görevler görünen aralıkta ileriye yansır (sanal örnekler; kaydedilmez, sayılara girmez)
+  const [from, to] = mode === "ay" ? (() => { const d = pd(focus); d.setDate(1); const f = weekStart(ymd(d)); return [f, addDays(f, 41)]; })() : [start, addDays(start, cols - 1)];
+  const tasksV = useMemo(() => withRepeats(tasks, from, to), [tasks, from, to]);
+  const [vc, setVc] = useState(null); // sanal örnek için "Yalnız bu / Bu ve sonrakiler" seçimi
+  const vid = (id) => typeof id === "string" && id.includes("@") && !id.startsWith("g:");
+  const vx = (id) => tasksV.find((y) => y.id === id);
+  const actV = {
+    ...act,
+    edit: (id) => (vid(id) ? setVc(vx(id)) : act.edit(id)),
+    toggle: (id) => { if (!vid(id)) return act.toggle(id); const x = vx(id); if (x) act.occur(x.src, x.date, "done"); },
+    postpone: (list) => (list.some((x) => x.virt) ? act.notify?.("Önce bu günü ayrı bir plan yap: Düzenle › Yalnız bu") : act.postpone(list)),
+    update: (id, ...r) => (vid(id) ? setVc(vx(id)) : act.update(id, ...r)),
+  };
   return (
     <div className="cal-page">
       <div className="cal-head rise">
@@ -855,8 +868,22 @@ function CalendarPage({ tasks, lists, act, focus, setFocus, mode, setMode }) {
           <div className="navbtns"><button className="tb" onClick={() => step(-1)} aria-label="Önceki"><LuChevronLeft size={17} /></button><button className="btn" onClick={() => { setDir(today() < focus ? -1 : 1); setFocus(today()); }}>Bugün</button><button className="tb" onClick={() => step(1)} aria-label="Sonraki"><LuChevronRight size={17} /></button></div>
         </div>
       </div>
-      {mode === "ay" ? <MonthGrid key={title} dir={dir} focus={focus} tasks={tasks} lists={lists} act={act} openDay={(d) => { setFocus(d); setMode("hafta"); }} />
-        : <WeekGrid key={start + cols} dir={dir} start={start} cols={cols} tasks={tasks} lists={lists} act={act} />}
+      {mode === "ay" ? <MonthGrid key={title} dir={dir} focus={focus} tasks={tasksV} lists={lists} act={actV} openDay={(d) => { setFocus(d); setMode("hafta"); }} />
+        : <WeekGrid key={start + cols} dir={dir} start={start} cols={cols} tasks={tasksV} lists={lists} act={actV} />}
+      {vc && (
+        <div className="gpop-wrap vchoice">
+          <div className="gpop-scrim" onClick={() => setVc(null)} />
+          <div className="gpop" role="dialog" aria-modal="true" aria-label="Tekrarlayan plan">
+            <div className="gpop-b vc-b">
+              <b className="vc-t"><LuRepeat size={15} /> {vc.title}</b>
+              <span className="vc-s">{dayLabel(vc.date, true)}{vc.time ? ` · ${vc.time}` : ""} · {REPEAT_L[vc.repeat]}. Bu tekrarlayan bir plan; neyi değiştirmek istiyorsun?</span>
+              <button className="btn" onClick={() => { setVc(null); act.occur(vc.src, vc.date, "one"); }}>Yalnız bu</button>
+              <button className="btn" onClick={() => { setVc(null); act.occur(vc.src, vc.date, "rest"); }}>Bu ve sonrakiler</button>
+              <button className="btn ghost" onClick={() => setVc(null)}>Vazgeç</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -896,7 +923,7 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
   const down = (e, x, mode) => {
     e.stopPropagation();
     if (e.button !== 0) return;
-    if (x.gcal) { if (!e.target.closest(".pop")) setPin(pin === x.id ? null : x.id); return; } // Google etkinliği: sürüklenmez, dokununca bilgi açılır
+    if (x.gcal || x.virt) { if (!e.target.closest(".pop")) setPin(pin === x.id ? null : x.id); return; } // Google etkinliği: sürüklenmez, dokununca bilgi açılır
     const p = locate(e);
     setDrag({ id: x.id, mode, sx: e.clientX, sy: e.clientY, moved: false, base: { col: days.indexOf(x.date), min: hm(x.time), dur: x.dur }, grab: p.min - hm(x.time), col: days.indexOf(x.date), min: hm(x.time), dur: x.dur, pointerType: e.pointerType });
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
@@ -936,7 +963,7 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
         {days.map((d) => (
           <div key={d} className="ad" onDoubleClick={() => act.create({ date: d })}>
             {HOL[d] && <div className="hol" title={HOL[d]}>{HOL[d]}</div>}
-            {allDay(d).map((x) => <button key={x.id} className={`adt ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${x.end ? `span ${d === x.date ? "s0" : ""} ${d === x.end ? "s1" : ""}` : ""} ${x.repeat === "yearly" ? "yearly" : ""}`} style={{ "--lc": L[x.list]?.color }} onClick={() => act.edit(x.id)}>{x.gcal ? <LuCalendarDays size={11} className="gci" /> : <Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} />}{x.title}</button>)}
+            {allDay(d).map((x) => <button key={x.id} className={`adt ${x.virt ? "virt" : ""} ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${x.end ? `span ${d === x.date ? "s0" : ""} ${d === x.end ? "s1" : ""}` : ""} ${x.repeat === "yearly" ? "yearly" : ""}`} style={{ "--lc": L[x.list]?.color }} onClick={() => act.edit(x.id)}>{x.gcal ? <LuCalendarDays size={11} className="gci" /> : <Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} />}{x.title}</button>)}
           </div>
         ))}
       </div>
@@ -953,10 +980,10 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
               const st = status(x, t, nm);
               const lc = L[x.list]?.color || "#8E8E93";
               return (
-                <div key={x.id} className={`ev ${ly.n > 1 ? "split" : ""} ${ly.d ? "stacked" : ""} ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${dg?.moved ? "dragging" : ""} ${st === "r" ? "now" : ""} ${x.seed ? "" : "fresh"}`}
+                <div key={x.id} className={`ev ${x.virt ? "virt" : ""} ${ly.n > 1 ? "split" : ""} ${ly.d ? "stacked" : ""} ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${dg?.moved ? "dragging" : ""} ${st === "r" ? "now" : ""} ${x.seed ? "" : "fresh"}`}
                   style={{ top: (min / 60) * HOUR_H + 1, height: Math.max(18, (du / 60) * HOUR_H - 2), left: `calc(${(col / cols) * 100}% + 2px + ${ind}px + (${100 / cols}% - 5px - ${ind}px) * ${ly.l / ly.n})`, width: `calc((${100 / cols}% - 5px - ${ind}px) / ${ly.n} - ${ly.n > 1 ? 2 : 0}px)`, zIndex: 3 + ly.d, "--lc": lc }}
                   onPointerDown={(e) => down(e, x, "move")} onDoubleClick={() => act.edit(x.id)} onClick={(e) => e.stopPropagation()}>
-                  <b>{x.icon && <IconGlyph k={x.icon} size={12} />}{x.title}</b>
+                  <b>{x.virt && <LuRepeat size={11} className="vri" aria-label="Tekrar" />}{x.icon && <IconGlyph k={x.icon} size={12} />}{x.title}</b>
                   {du >= 40 && <small>{mhm(min)}–{mhm(min + du)}</small>}
                   {dg?.moved && <em className="evtime">{mhm(min)}</em>}
                   <span className="rz" onPointerDown={(e) => down(e, x, "resize")} />
@@ -997,7 +1024,7 @@ function MonthGrid({ focus, tasks, lists, act, openDay, dir }) {
             <span className="mn">{dd.getDate()}</span>
             {HOL[d] && <span className="mhol">{HOL[d]}</span>}
             <span className="mitems">
-              {list.slice(0, 3).map((x) => <span key={x.id} className={`mi ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${!x.time ? "allday" : ""}`} style={{ "--lc": L[x.list]?.color }}><i />{x.time && <em>{x.time}</em>}{x.icon && !x.time && <IconGlyph k={x.icon} size={10} />}{x.title}</span>)}
+              {list.slice(0, 3).map((x) => <span key={x.id} className={`mi ${x.virt ? "virt" : ""} ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${!x.time ? "allday" : ""}`} style={{ "--lc": L[x.list]?.color }}><i />{x.time && <em>{x.time}</em>}{x.icon && !x.time && <IconGlyph k={x.icon} size={10} />}{x.title}</span>)}
               {list.length > 3 && <span className="more">+{list.length - 3} daha</span>}
             </span>
             <span className="mdots">{list.slice(0, 5).map((x) => <i key={x.id} style={{ background: L[x.list]?.color, opacity: x.done ? 0.35 : 1 }} />)}</span>
