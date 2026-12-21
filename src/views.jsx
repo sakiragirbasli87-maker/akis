@@ -1820,6 +1820,7 @@ function Settings({ pwa, push, acct, gcal, prefs, setPrefs, clearSample, loadSam
       {tab === "gorunum" && <>
       <div className="box form rise" style={dly(0.1)}>
 <div className="fr"><div className="l">Metin boyutu<small>Sayfa içeriğindeki yazılar ve düğmeler</small></div><div className="seg">{[["s", "Küçük"], ["m", "Varsayılan"], ["l", "Büyük"]].map(([k, l]) => <button key={k} className={(prefs.textSize || "m") === k ? "on" : ""} aria-pressed={(prefs.textSize || "m") === k} onClick={() => set("textSize", k)}>{l}</button>)}</div></div>
+        <div className="fr"><div className="l">Kart kenarlığı<small>Bugün sayfasındaki planlama kartlarının çerçevesi</small></div><div className="seg">{[["yok", "Yok"], ["ince", "İnce"], ["belirgin", "Belirgin"], ["renkli", "Renkli"]].map(([k, l]) => <button key={k} className={(prefs.cardBorder || "ince") === k ? "on" : ""} aria-pressed={(prefs.cardBorder || "ince") === k} onClick={() => set("cardBorder", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Alışkanlıkları tek dokunuşla işaretle<small>Basılı tutmak yerine kısa dokunuş işaretler; ayrıntı için ⋯ düğmesi</small></div><button className={`sw ${prefs.hbOneTap ? "on" : ""}`} aria-pressed={!!prefs.hbOneTap} aria-label="Alışkanlıkları tek dokunuşla işaretle" onClick={() => set("hbOneTap", !prefs.hbOneTap)} /></div>
       </div>
       </>}

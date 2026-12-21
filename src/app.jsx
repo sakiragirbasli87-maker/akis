@@ -680,7 +680,7 @@ function App() {
   const selV = { on: !!pickIds, ids: pickIds, toggle: (id) => setPickIds((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n.size ? n : null; }), long: (id) => (pickIds ? null : setActSheet([id])) };
   return (
     <SelCtx.Provider value={selV}>
-    <div className={`desk ts-${prefs.textSize || "m"} ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-cam side-glass`} style={{ "--acc": "#0A84FF" }}>
+    <div className={`desk ts-${prefs.textSize || "m"} pg-${String(route || "bugun").split(":")[0]} cb-${prefs.cardBorder || "ince"} ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-cam side-glass`} style={{ "--acc": "#0A84FF" }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
         <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habitsA} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} editList={(id) => { setDrawer(false); setEditL(id); }} />
