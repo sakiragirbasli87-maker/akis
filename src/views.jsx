@@ -862,6 +862,22 @@ function CalendarPage({ tasks, lists, act, focus, setFocus, mode, setMode }) {
 }
 
 function WeekGrid({ start, cols, tasks, lists, act, dir }) {
+  // çakışan planlar (Apple/Google Takvim gibi): aynı anda başlayanlar yan yana bölünür,
+  // sonradan başlayan çakışan plan biraz içeriden, tam genişlikte üste çizilir
+  const lay = useMemo(() => {
+    const m = {};
+    for (let i = 0; i < cols; i++) {
+      const d = addDays(start, i);
+      const ev = tasks.filter((x) => x.time && x.date === d).map((x) => ({ id: x.id, s: hm(x.time), e: hm(x.time) + Math.max(x.dur || 30, 20) })).sort((a, b) => a.s - b.s || b.e - a.e);
+      ev.forEach((x) => {
+        const same = ev.filter((y) => Math.abs(y.s - x.s) < 15 && y.e > x.s && x.e > y.s);
+        const under = ev.filter((y) => y.s <= x.s - 15 && y.e > x.s);
+        x.dep = under.length ? Math.max(...under.map((y) => (m[y.id]?.d ?? 0) + 1)) : 0;
+        m[x.id] = { l: same.indexOf(x), n: same.length, d: x.dep };
+      });
+    }
+    return m;
+  }, [tasks, start, cols]);
   useNow(30000);
   const days = Array.from({ length: cols }, (_, i) => addDays(start, i));
   const t = today(), nm = nowMin();
@@ -932,13 +948,13 @@ function WeekGrid({ start, cols, tasks, lists, act, dir }) {
             {days.map((d, ci) => <div key={d} className={`colbg ${d === t ? "is-today" : ""} ${HOL[d] ? "hol-col" : ""}`} style={{ left: `${(ci / cols) * 100}%` }} />)}
             {days.includes(t) && <div className="nowline" style={{ top: (nm / 60) * HOUR_H, left: `${(days.indexOf(t) / cols) * 100}%` }}><span>{mhm(nm)}</span></div>}
             {tasks.filter((x) => x.time && days.includes(x.date)).map((x) => {
-              const dg = drag && drag.id === x.id ? drag : null;
+              const dg = drag && drag.id === x.id ? drag : null, ly = (!dg?.moved && lay[x.id]) || { l: 0, n: 1, d: 0 }, ind = Math.min(ly.d, 3) * (cols > 3 ? 12 : 10);
               const col = dg ? dg.col : days.indexOf(x.date), min = dg ? dg.min : hm(x.time), du = dg ? dg.dur : x.dur;
               const st = status(x, t, nm);
               const lc = L[x.list]?.color || "#8E8E93";
               return (
-                <div key={x.id} className={`ev ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${dg?.moved ? "dragging" : ""} ${st === "r" ? "now" : ""} ${x.seed ? "" : "fresh"}`}
-                  style={{ top: (min / 60) * HOUR_H + 1, height: Math.max(18, (du / 60) * HOUR_H - 2), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 5px)`, "--lc": lc }}
+                <div key={x.id} className={`ev ${ly.n > 1 ? "split" : ""} ${ly.d ? "stacked" : ""} ${x.gcal ? "gc" : ""} ${x.done ? "isdone" : ""} ${dg?.moved ? "dragging" : ""} ${st === "r" ? "now" : ""} ${x.seed ? "" : "fresh"}`}
+                  style={{ top: (min / 60) * HOUR_H + 1, height: Math.max(18, (du / 60) * HOUR_H - 2), left: `calc(${(col / cols) * 100}% + 2px + ${ind}px + (${100 / cols}% - 5px - ${ind}px) * ${ly.l / ly.n})`, width: `calc((${100 / cols}% - 5px - ${ind}px) / ${ly.n} - ${ly.n > 1 ? 2 : 0}px)`, zIndex: 3 + ly.d, "--lc": lc }}
                   onPointerDown={(e) => down(e, x, "move")} onDoubleClick={() => act.edit(x.id)} onClick={(e) => e.stopPropagation()}>
                   <b>{x.icon && <IconGlyph k={x.icon} size={12} />}{x.title}</b>
                   {du >= 40 && <small>{mhm(min)}–{mhm(min + du)}</small>}

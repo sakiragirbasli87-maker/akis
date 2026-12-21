@@ -110,6 +110,12 @@ const useSystemDark = () => {
 };
 // tekrarlayan görevin sonraki örneği: kuraldan, ama her zaman bugünden SONRAKİ ilk uygun gün
 // (gecikmiş bir görev tamamlanınca yenisi geçmişte açılmasın)
+// çakışma: aynı gün, saatleri kesişen ve bitmemiş başka bir plan
+const clashWith = (x, all) => {
+  if (!x.time || !x.date) return null;
+  const a = hm(x.time), b = a + Math.max(x.dur || 30, 5);
+  return all.find((y) => y.id !== x.id && !y.done && y.date === x.date && y.time && hm(y.time) < b && hm(y.time) + Math.max(y.dur || 30, 5) > a) || null;
+};
 const nextRepeat = (x, now = today()) => {
   if (!x.date || x.repeat === "none") return null;
   const [y0, m0, d0] = x.date.split("-").map(Number);
@@ -262,7 +268,8 @@ function App() {
     add: (p) => {
       const x = { ...(p.icon ? { icon: p.icon } : {}), id: uid(), title: p.title, date: p.date ?? null, time: p.time || null, dur: p.time ? p.dur || st.current.prefs.dur || 30 : 0, list: p.list || "kisisel", prio: p.prio || 0, repeat: p.repeat || "none", ...(p.end && !p.time ? { end: p.end } : {}), note: p.note || "", done: false, doneAt: null };
       setTasks((ts) => [...ts, x]);
-      notify(`Eklendi: ${x.title}`, { label: "Düzenle", run: () => setSheet({ ...x }) }, "ok", x.date ? `${dayLabel(x.date, true)}${x.time ? " · " + x.time : ""}` : "Tarihsiz");
+      const cf = clashWith(x, st.current.tasks);
+      notify(cf ? `Eklendi · aynı saatte “${cf.title}” var (${cf.time})` : `Eklendi: ${x.title}`, { label: "Düzenle", run: () => setSheet({ ...x }) }, cf ? "app" : "ok", cf ? x.title : x.date ? `${dayLabel(x.date, true)}${x.time ? " · " + x.time : ""}` : "Tarihsiz");
       return x;
     },
     create: (pre = {}) => setSheet({ date: today(), dur: st.current.prefs.dur || 30, ...pre }),
@@ -276,7 +283,8 @@ function App() {
     update: (id, patch, msg) => {
       const prev = st.current.tasks;
       setTasks((ts) => ts.map((x) => (x.id === id ? { ...x, ...patch, seed: false } : x)));
-      if (msg) { pushUndo("taşıma", prev); notify(msg, { label: "Geri Al", run: restore }); }
+      const o = prev.find((x) => x.id === id), cf = o && ("time" in patch || "date" in patch || "dur" in patch) ? clashWith({ ...o, ...patch }, prev) : null;
+      if (msg || cf) { if (msg) pushUndo("taşıma", prev); notify((msg || "Kaydedildi") + (cf ? ` · aynı saatte “${cf.title}” var` : ""), msg ? { label: "Geri Al", run: restore } : null); }
     },
     toggle: (id) => {
       const prev = st.current.tasks;

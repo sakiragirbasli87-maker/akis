@@ -2047,3 +2047,8 @@ html{-webkit-tap-highlight-color:transparent}
 .nchoices{flex-basis:100%;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding-top:4px}
 .nchoices .btn{grid-column:span 2;min-height:44px;border-radius:22px;font-size:15px;justify-content:center;padding:0 6px}
 .nchoices .btn:nth-last-child(-n+2):not(:nth-child(-n+3)){grid-column:span 3}
+/* takvim: çakışan planlar */
+.ev.split{padding:3px 4px 3px 7px}
+.ev.split b{white-space:normal;overflow-wrap:break-word;hyphens:auto;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-height:1.2}
+.ev.split small{display:none}
+.ev.stacked{box-shadow:0 0 0 1.5px var(--content),0 4px 12px rgba(0,0,0,.45)}
