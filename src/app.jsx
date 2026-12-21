@@ -498,6 +498,13 @@ function App() {
     const t = setTimeout(() => { setPushAsk(true); store.set(k, true); }, 1200);
     return () => clearTimeout(t);
   }, [uidNow, pushOk]);
+  // ilk açılışta (giriş yapılmamış olsa da) bildirim iznini isteyen pencere; izin verilirse girişte cihaz sessizce kaydolur
+  useEffect(() => {
+    if (uidNow || store.get("notifIntro", false) || typeof Notification === "undefined" || Notification.permission !== "default") return;
+    if (/iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone()) return; // iPhone'da önce ana ekrana eklenmeli
+    const t = setTimeout(() => { store.set("notifIntro", true); setPushAsk(true); }, 4000);
+    return () => clearTimeout(t);
+  }, [uidNow]);
   const setPush = async (on) => {
     if (!uidNow) { notify("Önce hesabınla giriş yap", { label: "Giriş Yap", run: () => setAcctOpen(true) }, "err"); return; }
     setPushBusy(true);
@@ -507,7 +514,7 @@ function App() {
     } catch (e) { setPushPerm(pushApi.perm()); notify(fbErr(e), null, "err"); }
     setPushBusy(false);
   };
-  const push = { ok: pushOk, on: pushWanted && !!uidNow && pushPerm === "granted", busy: pushBusy, user: !!uidNow, perm: pushApi.perm(), set: setPush, ios: /iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone() };
+  const push = { ok: pushOk, on: pushWanted && pushPerm !== "denied" && (uidNow ? pushPerm === "granted" : true), busy: pushBusy, user: !!uidNow, perm: pushApi.perm(), set: setPush, ios: /iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone() };
   // bildirimdeki "Tamamla" düğmesi
   const pendingDone = useRef(null);
   useEffect(() => {
@@ -582,7 +589,7 @@ function App() {
   };
   // giriş yapmamış kullanıcıya haftada bir yedek hatırlatması (Ayarlar'dan kapatılabilir)
   useEffect(() => {
-    if (acct?.user || prefs.backupNag === false || !sampleDone) return;
+    if (acct?.user || prefs.backupNag !== true || !sampleDone) return; // varsayılan kapalı
     const last = store.get("lastBackup", 0), seen = store.get("backupNagAt", 0), wk = 7 * 864e5;
     if (Date.now() - Math.max(last, seen) < wk) return;
     const k = setTimeout(() => { store.set("backupNagAt", Date.now()); notify("Verilerin yalnızca bu cihazda. Haftalık yedeğini almak ister misin?", { label: "Yedek al", run: downloadBackup }, "app", "Yedek zamanı"); }, 8000);
@@ -657,7 +664,7 @@ function App() {
   const selV = { on: !!pickIds, ids: pickIds, toggle: (id) => setPickIds((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n.size ? n : null; }), long: (id) => (pickIds ? null : setActSheet([id])) };
   return (
     <SelCtx.Provider value={selV}>
-    <div className={`desk ts-${prefs.textSize || "m"} ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-${prefs.glass || "cam"} ${prefs.sideGlass === "classic" ? "" : "side-glass"}`} style={{ "--acc": "#0A84FF" }}>
+    <div className={`desk ts-${prefs.textSize || "m"} ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-cam side-glass`} style={{ "--acc": "#0A84FF" }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
         <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habitsA} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} editList={(id) => { setDrawer(false); setEditL(id); }} />
@@ -699,7 +706,13 @@ function App() {
       </div>
       {min && <div className="dock"><button onClick={() => setMin(false)} aria-label="Akış'ı aç"><div className="appicon logo"><AppLogo size={48} /></div><span className="run" /></button></div>}
       {acctOpen && <AccountSheet close={() => setAcctOpen(false)} avail={sync.avail} notify={notify} />}
-      {pushAsk && <PushAskSheet close={() => setPushAsk(false)} enable={async () => { setPushAsk(false); await setPush(true); }} />}
+      {pushAsk && <PushAskSheet close={() => setPushAsk(false)} enable={async () => {
+        setPushAsk(false);
+        if (uidNow) { await setPush(true); return; }
+        try { const r = await Notification.requestPermission(); setPushPerm(r); setPrefs((p) => ({ ...p, push: true }));
+          notify(r === "granted" ? "Hesabınla giriş yapınca görev saatlerinde bu cihaza bildirim gelecek" : "Bildirim izni verilmedi; Ayarlar › Hatırlatmalar'dan sonra açabilirsin", r === "granted" ? { label: "Giriş Yap", run: () => setAcctOpen(true) } : null, r === "granted" ? "ok" : "app", r === "granted" ? "Bildirim izni verildi" : "Bildirimler kapalı");
+        } catch { notify("Bu tarayıcı bildirim iznini desteklemiyor", null, "err"); }
+      }} />}
       {acctSet && sync.user && <AccountSettingsSheet user={sync.user} close={() => setAcctSet(false)} notify={notify} signOut={acct.signOut} />}
       {meMenu && (
         <>
