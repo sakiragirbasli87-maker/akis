@@ -213,15 +213,25 @@ function mergeBackup(cur, inc) {
 // çoklu seçim modu ve uzun basma (app sağlar, satırlar okur)
 const SelCtx = React.createContext({ on: false, ids: null, toggle() {}, long() {} });
 // açılır pencereler için: geri tuşu/hareketi önce pencereyi kapatır; sayfa değişince pencere kapanır
+// Bir pencere kapanıp hemen yerine başkası açılırsa (ör. alışkanlık ayrıntısı → Düzenle) geri gitme yapılmaz,
+// geçmiş kaydı yeni pencereye devredilir; yoksa gecikmeli history.back yeni pencereyi de kapatıyordu.
+let backPend = null; // { id, t }
 function useBackClose(close) {
   const cRef = useRef(close); cRef.current = close;
   useEffect(() => {
     const id = Math.random().toString(36).slice(2); let gone = false;
-    try { const p = history.state || {}; history.pushState({ ...p, akisLayer: id, akisUp: [...(p.akisUp || []), ...(p.akisLayer ? [p.akisLayer] : [])] }, ""); } catch {}
+    try {
+      const p = history.state || {};
+      if (backPend && p.akisLayer === backPend.id) { clearTimeout(backPend.t); backPend = null; history.replaceState({ ...p, akisLayer: id }, ""); }
+      else history.pushState({ ...p, akisLayer: id, akisUp: [...(p.akisUp || []), ...(p.akisLayer ? [p.akisLayer] : [])] }, "");
+    } catch {}
     const onPop = () => { if (!gone && history.state?.akisLayer !== id && !(history.state?.akisUp || []).includes(id)) { gone = true; cRef.current(); } };
     const onNav = () => { if (!gone) { gone = true; cRef.current(); } };
     addEventListener("popstate", onPop); addEventListener("akis:nav", onNav);
-    return () => { removeEventListener("popstate", onPop); removeEventListener("akis:nav", onNav); if (!gone && history.state?.akisLayer === id) { gone = true; try { history.back(); } catch {} } };
+    return () => {
+      removeEventListener("popstate", onPop); removeEventListener("akis:nav", onNav);
+      if (!gone && history.state?.akisLayer === id) { gone = true; if (backPend) clearTimeout(backPend.t); backPend = { id, t: setTimeout(() => { backPend = null; try { if (history.state?.akisLayer === id) history.back(); } catch {} }, 0) }; }
+    };
   }, []);
 }
 const occursOn = (x, d) => {
