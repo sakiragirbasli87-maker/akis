@@ -647,6 +647,50 @@ function useSwipeClose(close) {
   return [ref, h];
 }
 /* Günün özeti / haftalık rapor: Liquid Glass açılır pencere */
+/* Listeyi düzenle: ad, renk, ikon, sıra; görevleri taşıyarak silme */
+function ListEdit({ id, lists, setLists, tasks, act, notify, close, onDeleted }) {
+  const l = lists.find((x) => x.id === id), i = lists.indexOf(l);
+  const [name, setName] = useState(l.name), [del, setDel] = useState(false), [ip, setIp] = useState(false);
+  const others = lists.filter((x) => x.id !== id && !x.gcal), [to, setTo] = useState(others[0]?.id);
+  const open = tasks.filter((x) => x.list === id && !x.done), all = tasks.filter((x) => x.list === id);
+  const patch = (p) => setLists((ls) => ls.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  const saveName = () => { const v = name.trim(); if (v && v !== l.name) { patch({ name: v.slice(0, 40) }); notify(`Liste adı: ${v}`, null, "ok"); } };
+  const moveBy = (d) => setLists((ls) => { const a = [...ls], j = a.findIndex((x) => x.id === id), k = j + d; if (k < 0 || k >= a.length) return ls; [a[j], a[k]] = [a[k], a[j]]; return a; });
+  const remove = () => {
+    const prevL = lists;
+    if (all.length && to) act.bulkPatch(all.map((x) => x.id), { list: to }, `${all.length} görev “${lists.find((x) => x.id === to)?.name}” listesine taşındı`);
+    setLists((ls) => ls.filter((x) => x.id !== id)); onDeleted?.(id); close();
+    // tek Geri Al: liste ve taşınan görevler birlikte döner
+    notify(all.length ? `“${l.name}” silindi · ${all.length} görev taşındı` : `“${l.name}” listesi silindi`, { label: "Geri Al", run: () => { setLists(prevL); if (all.length) act.undo(); } }, "ok");
+  };
+  return (
+    <GlassPop label="Listeyi düzenle" close={() => { saveName(); close(); }}>
+      <div className="le">
+        <div className="le-h"><b>Listeyi düzenle</b></div>
+        <label className="le-f"><span>Ad</span><input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} /></label>
+        <div className="le-l">Renk</div>
+        <div className="le-c">{LIST_COLORS.map((c) => <button key={c} className={`le-sw ${c === l.color ? "on" : ""}`} style={{ background: c }} aria-label={`Renk ${c}`} aria-pressed={c === l.color} onClick={() => patch({ color: c })} />)}</div>
+        <div className="le-l">İkon</div>
+        <div className="le-r">
+          <button className="chip le-ic" onClick={() => setIp((v) => !v)}>{hasIcon(l.icon) ? <IconGlyph k={l.icon} size={16} /> : <span className="dot" style={{ background: l.color }} />}{hasIcon(l.icon) ? "İkonu değiştir" : "İkon seç"}</button>
+          {hasIcon(l.icon) && <button className="chip" onClick={() => patch({ icon: undefined })}>İkonu kaldır</button>}
+        </div>
+        {ip && <div className="le-ip"><IconPicker value={l.icon} hint={l.name} onPick={(k) => { patch({ icon: k || undefined }); setIp(false); }} /></div>}
+        <div className="le-l">Sıra</div>
+        <div className="le-r"><button className="chip" disabled={i <= 0} onClick={() => moveBy(-1)}><LuChevronUp size={16} />Yukarı</button><button className="chip" disabled={i >= lists.length - 1} onClick={() => moveBy(1)}><LuChevronDown size={16} />Aşağı</button></div>
+        <div className="le-d">{!del
+          ? <button className="btn danger-t" disabled={lists.length <= 1} onClick={() => setDel(true)}><LuTrash2 size={15} />Listeyi sil</button>
+          : <div className="le-dq">
+              {all.length ? <>
+                <span>Bu listede {all.length} görev var{open.length ? ` (${open.length} açık)` : ""}. Görevler şu listeye taşınsın:</span>
+                <div className="le-r">{others.map((o) => <button key={o.id} className={`chip ${to === o.id ? "on" : ""}`} aria-pressed={to === o.id} onClick={() => setTo(o.id)}><span className="dot" style={{ background: o.color }} />{o.name}</button>)}</div>
+              </> : <span>“{l.name}” listesi silinsin mi?</span>}
+              <div className="le-r end"><button className="btn" onClick={() => setDel(false)}>Vazgeç</button><button className="btn danger" onClick={remove}>{all.length ? "Taşı ve sil" : "Sil"}</button></div>
+            </div>}</div>
+      </div>
+    </GlassPop>
+  );
+}
 /* Uzun basma eylem penceresi (tek görev ya da seçili görevler) */
 function TaskActions({ ids, tasks, lists, act, close, onPick }) {
   const xs = tasks.filter((x) => ids.includes(x.id)); if (!xs.length) return null;

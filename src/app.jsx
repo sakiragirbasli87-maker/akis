@@ -1,7 +1,8 @@
 /* ═════════ SIDEBAR ═════════ */
 // Liquid Glass kenar çubuğunda her bölümün simgesi kendi renginde (iOS/macOS 27 yaklaşımı)
 const SIDE_IC = { bugun: "#FF9F0A", takvim: "#8E8CFF", gorevler: "#409CFF", aliskanliklar: "#FF6482", verimlilik: "#64D2FF", notlar: "#30D158", ipuclari: "#FFD60A", ayarlar: "#98989D" };
-function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists, setOpenLists, lights, notify, acct }) {
+function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists, setOpenLists, lights, notify, acct, editList }) {
+  const lp = useRef(null), lpFired = useRef(false); // listeye uzun basma (telefon) → Listeyi düzenle
   const [view, sub] = route.split(":");
   const t = today();
   const box = useRef(null);
@@ -60,8 +61,12 @@ function Sidebar({ route, go, tasks, lists, setLists, habits, counts, openLists,
         <div className={`tree ${openLists ? "" : "closed"}`} onTransitionEnd={measure}>
           <div>
             {lists.map((l, i) => (
-              <button key={l.id} className={`row rise ${view === "gorevler" && sub === l.id ? "on" : ""}`} style={dly(0.65 + i * 0.05)} onClick={() => go("gorevler:" + l.id)}
-                onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, l }); }}>
+              <button key={l.id} className={`row rise ${view === "gorevler" && sub === l.id ? "on" : ""}`} style={dly(0.65 + i * 0.05)}
+                onClick={(e) => { if (lpFired.current) { lpFired.current = false; e.preventDefault(); return; } go("gorevler:" + l.id); }}
+                onPointerDown={(e) => { if (e.pointerType !== "touch") return; lpFired.current = false; const x0 = e.clientX, y0 = e.clientY; clearTimeout(lp.current?.t); lp.current = { x0, y0, t: setTimeout(() => { lpFired.current = true; navigator.vibrate?.(15); editList(l.id); }, 500) }; }}
+                onPointerMove={(e) => { const p = lp.current; if (p && (Math.abs(e.clientX - p.x0) > 8 || Math.abs(e.clientY - p.y0) > 8)) { clearTimeout(p.t); lp.current = null; } }}
+                onPointerUp={() => { clearTimeout(lp.current?.t); lp.current = null; }} onPointerCancel={() => { clearTimeout(lp.current?.t); lp.current = null; }}
+                onContextMenu={(e) => { e.preventDefault(); if (!lpFired.current) editList(l.id); }}>
                 {hasIcon(l.icon) ? <span className="licon"><IconGlyph k={l.icon} size={15} /></span> : <span className="ldot" style={{ background: l.color }} />}<span>{l.name}</span><span className="badge"><Num v={cnt.list[l.id] || 0} /></span>
               </button>
             ))}
@@ -224,6 +229,7 @@ function App() {
   const [spot, setSpot] = useState(false);
   const [resched, setResched] = useState(false); // gecikmişleri yeniden planlama penceresi
   const [actSheet, setActSheet] = useState(null); // uzun basma eylem penceresi: görev id listesi
+  const [editL, setEditL] = useState(null); // Listeyi düzenle penceresi
   const [pickIds, setPickIds] = useState(null); // çoklu seçim modu: null | Set
   const [meMenu, setMeMenu] = useState(null);
   const [sq, setSq] = useState(""), [sInline, setSInline] = useState(false);
@@ -339,6 +345,7 @@ function App() {
       setTasks((ts) => [...ts, ...copies]);
       notify(list.length > 1 ? `${list.length} görev çoğaltıldı` : `“${list[0].title}” çoğaltıldı`, null, "ok");
     },
+    undo: () => restore(),
     // uzun basma eylemleri ve çoklu seçim
     actions: (ids) => setActSheet([].concat(ids)),
     bulkPatch: (ids, patch, msg) => {
@@ -607,7 +614,7 @@ function App() {
     <div className={`desk ${dark ? "theme-dark" : "theme-light"} ${settled ? "settled" : ""} ${prefs.motion ? "" : "nomotion"} ${drawer ? "drawer" : ""} ${pwa.standalone ? "standalone" : ""} side-tint main-black glass-${prefs.glass || "cam"} ${prefs.sideGlass === "classic" ? "" : "side-glass"}`} style={{ "--acc": "#0A84FF" }}>
       <MenuBar menus={menus} clock={clock} />
       <div className={`window ${zoom ? "zoom" : ""} ${side ? "" : "noside"} ${min ? "min" : ""}`}>
-        <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habitsA} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} />
+        <Sidebar route={route} go={go} tasks={tasks} lists={lists} setLists={setLists} habits={habitsA} counts={counts} openLists={openLists} setOpenLists={setOpenLists} lights={lights} notify={notify} acct={acct} editList={(id) => { setDrawer(false); setEditL(id); }} />
         <div className="scrim" onClick={() => setDrawer(false)} />
         <DrawerCtx.Provider value={openDrawer}><main className="main">
           <div className="toolbar">
@@ -666,6 +673,8 @@ function App() {
           ]} />
         </>
       )}
+      {editL && lists.some((l) => l.id === editL) && <ListEdit id={editL} lists={lists} setLists={setLists} tasks={tasks} act={act} notify={notify} close={() => setEditL(null)}
+        onDeleted={(id) => { if (route === "gorevler:" + id) go("gorevler"); }} />}
       {actSheet && <TaskActions ids={actSheet} tasks={tasks} lists={lists} act={act} close={(done) => { setActSheet(null); if (done === true) setPickIds(null); }} onPick={(id) => { setActSheet(null); setPickIds(new Set([id])); }} />}
       {pickIds && !actSheet && <SelBar ids={pickIds} tasks={tasks} act={act} clear={() => setPickIds(null)} more={() => setActSheet([...pickIds])} />}
       {resched && <Reschedule tasks={tasks} lists={lists} act={act} close={() => setResched(false)} />}
