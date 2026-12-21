@@ -346,6 +346,15 @@ function App() {
       notify(list.length > 1 ? `${list.length} görev çoğaltıldı` : `“${list[0].title}” çoğaltıldı`, null, "ok");
     },
     undo: () => restore(),
+    // akşam kapanışı: { id: { done: true } | { date } } — hepsi tek Geri Al ile döner
+    closeDay: (map) => {
+      const prev = st.current.tasks, ids = Object.keys(map); if (!ids.length) return;
+      let next = prev.map((x) => { const m = map[x.id]; if (!m) return x; return m.done ? { ...x, done: true, doneAt: Date.now(), seed: false } : { ...x, date: m.date, seed: false }; });
+      prev.filter((x) => map[x.id]?.done && !x.done).forEach((x) => { const nd = nextRepeat(x); if (nd && !next.some((y) => y.title === x.title && y.date === nd && y.list === x.list)) next = [...next, { ...x, id: uid(), date: nd, done: false, doneAt: null, seed: false }]; });
+      setTasks(next); pushUndo("günü kapatma", prev);
+      const d = ids.filter((k) => map[k].done).length, m = ids.length - d;
+      notify(`Gün kapandı · ${d ? d + " tamamlandı" : ""}${d && m ? ", " : ""}${m ? m + " taşındı" : ""}`, { label: "Geri Al", run: restore }, "ok");
+    },
     // Bugün sayfasındaki alışkanlık şeridinden işaretleme (Alışkanlıklar sayfasıyla aynı kayıt)
     habitToggle: (id) => {
       const d = today(); let nm = "", on = false;

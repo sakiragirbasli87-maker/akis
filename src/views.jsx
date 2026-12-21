@@ -867,7 +867,34 @@ function DaySummary({ tasks, habits, notes, lists, act, onClose, pop }) {
       <div className="dsum-h"><b><LuSun size={15} />Günün özeti</b><span><button className="dsum-b" onClick={copy} aria-label="Özeti kopyala" title="Kopyala"><LuCopy size={14} /></button><button className="dsum-b" onClick={onClose} aria-label="Özeti kapat"><LuX size={15} /></button></span></div>
       <p className="dsum-hi">{lines[0].text}</p>
       {lines.length > 1 && <ul>{lines.slice(1).map((l) => { const I = IC[l.ic] || LuList; return <li key={l.k} className={l.ic === "warn" ? "warn" : ""} onClick={l.task ? () => act.edit(l.task.id) : undefined}><I size={14} /><span>{l.text}</span></li>; })}</ul>}
+      {pop && act.closeDay && <DayClose tasks={tasks} act={act} onDone={onClose} />}
     </div>
+  );
+}
+/* Akşam kapanışı: karar bekleyen her görev için Tamamla / Yarına / Tarih seç; "Günü kapat" hepsini uygular */
+function DayClose({ tasks, act, onDone }) {
+  const t = today(), nm = nowMin(), tm = addDays(t, 1);
+  const [items] = useState(() => tasks.filter((x) => !x.done && x.date && !x.gcal && !x.virt && (x.date < t || (x.date === t && (!x.time || hm(x.time) + (x.dur || 0) < nm)))).sort(sortTasks));
+  const [dec, setDec] = useState({});
+  if (!items.length) return null;
+  const set = (id, v) => setDec((d) => { const n = { ...d }; if (JSON.stringify(n[id]) === JSON.stringify(v)) delete n[id]; else n[id] = v; return n; });
+  const close = () => { const m = {}; items.forEach((x) => (m[x.id] = dec[x.id] || { date: tm })); act.closeDay(m); onDone?.(); };
+  const left = items.length - Object.keys(dec).length;
+  return (
+    <section className="dc" aria-label="Günü kapat">
+      <div className="dc-h"><b>Karar bekleyenler</b><span>{items.length}</span></div>
+      <ul className="dc-l">{items.map((x) => { const d = dec[x.id]; return (
+        <li key={x.id} className={d?.done ? "ok" : d ? "mv" : ""}>
+          <div className="dc-t"><b>{x.title}</b><em className={x.date < t ? "late" : ""}>{x.date < t ? dayLabel(x.date, true) : x.time ? `${x.time} geçti` : "bugün"}</em></div>
+          <div className="dc-b">
+            <button className={d?.done ? "on" : ""} aria-pressed={!!d?.done} onClick={() => set(x.id, { done: true })}><LuCheck size={16} strokeWidth={2.6} />Tamamla</button>
+            <button className={d?.date === tm ? "on" : ""} aria-pressed={d?.date === tm} onClick={() => set(x.id, { date: tm })}>Yarına</button>
+            <label className={d?.date && d.date !== tm ? "on" : ""}>{d?.date && d.date !== tm ? dayLabel(d.date, true) : "Tarih seç"}<input type="date" min={tm} aria-label={`${x.title} için tarih`} onChange={(e) => e.target.value && set(x.id, { date: e.target.value })} /></label>
+          </div>
+        </li>); })}</ul>
+      <button className="btn pri dc-go" onClick={close}><LuMoon size={16} />Günü kapat</button>
+      <p className="dc-n">{left ? `Karar vermediğin ${left} görev yarına taşınır.` : "Hepsi için karar verdin."} Tek dokunuşla geri alınabilir.</p>
+    </section>
   );
 }
 /* Bugün sayfasında alışkanlık şeridi: tek dokunuşla işaretle */
