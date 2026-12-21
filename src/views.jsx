@@ -950,7 +950,6 @@ function TodayPage({ tasks, lists, act, gev, go, counts, openDay, prefs, habits,
       {sum && <GlassPop label="Günün özeti" close={closeSum}><DaySummary pop tasks={tasks} habits={habits} notes={notes} lists={lists} act={popAct(closeSum)} onClose={closeSum} /></GlassPop>}
       {rep && <GlassPop label="Haftalık rapor" close={closeRep}><WeeklyReport pop tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} ws={lastWs} act={popAct(closeRep)} onClose={closeRep} /></GlassPop>}
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
-      <HabitStrip habits={habits} act={act} go={go} />
       <div className="row1">
         <DayFlow tasks={gev?.tasks || tasks} lists={gev?.lists || lists} act={gev?.act || act} go={go} />
         <UpNext tasks={gev?.tasks || tasks} lists={gev?.lists || lists} act={gev?.act || act} planCard={false} />
