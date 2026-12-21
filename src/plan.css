@@ -2221,3 +2221,8 @@ textarea.hl-flash{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 60%,transpar
 /* B11: gece yarısını geçen planın ertesi gündeki devamı */
 .ev.cont{border-top-left-radius:0;border-top-right-radius:0;opacity:.85}
 .ev.cont small{display:block}
+/* örnek veri satırı: düğme metnin sağında, aynı satırda */
+.sample-row{flex-wrap:nowrap}
+.sample-row>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sample-row .sum-btn{flex:none;margin-left:auto}
+@media (max-width:400px){.sample-row{font-size:13.5px;gap:8px}.sample-row .sum-btn{padding:0 10px}}

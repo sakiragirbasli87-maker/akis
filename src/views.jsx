@@ -946,7 +946,7 @@ function TodayPage({ tasks, lists, act, gev, go, counts, openDay, prefs, habits,
       <h1 className="rise" style={dly(0.5)}><PageMenu />Bugün</h1>
       <p className="sub-h rise" style={dly(0.55)}>{GUN_L[dow(t)]}, {d.getDate()} {AY_L[d.getMonth()]}{HOL[t] ? <> · <span style={{ color: "var(--red)" }}>{HOL[t]}</span></> : null}
         {sumDue && <button className={`sum-btn ${sum ? "on" : ""}`} onClick={() => setSum(true)} aria-haspopup="dialog"><LuSun size={13} />Günün özeti</button>}{repDue && !rep && <button className="sum-btn wk" onClick={() => setRep(true)}><LuActivity size={13} />Haftalık rapor</button>}</p>
-      {onClearSample && <div className="sample-row rise" style={dly(0.58)}><span>Şu an örnek verileri görüyorsun.</span><button className="sum-btn clr" onClick={onClearSample}><LuTrash2 size={13} />Örnek verileri temizle</button></div>}
+      {onClearSample && <div className="sample-row rise" style={dly(0.58)}><span>Örnek verileri görüyorsun.</span><button className="sum-btn clr" onClick={onClearSample}><LuTrash2 size={13} />Örnek verileri temizle</button></div>}
       {sum && <GlassPop label="Günün özeti" close={closeSum}><DaySummary pop tasks={tasks} habits={habits} notes={notes} lists={lists} act={popAct(closeSum)} onClose={closeSum} /></GlassPop>}
       {rep && <GlassPop label="Haftalık rapor" close={closeRep}><WeeklyReport pop tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} ws={lastWs} act={popAct(closeRep)} onClose={closeRep} /></GlassPop>}
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
