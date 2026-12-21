@@ -216,9 +216,9 @@ function App() {
   const st = useRef({});
   st.current = { tasks, prefs };
 
-  const notify = useCallback((m, action, kind = "app", title = "Akış") => {
-    setNote({ m, action, kind, title, id: Date.now() });
-    clearTimeout(nRef.current); nRef.current = setTimeout(() => setNote(null), action ? 6000 : 3200);
+  const notify = useCallback((m, action, kind = "app", title = "Akış", choices) => {
+    setNote({ m, action, kind, title, choices, id: Date.now() });
+    clearTimeout(nRef.current); nRef.current = setTimeout(() => setNote(null), choices ? 12000 : action ? 6000 : 3200);
   }, []);
   const pwa = usePWA(notify);
   /* ── bulut eşitleme ── */
@@ -345,15 +345,34 @@ function App() {
 
   /* ── reminders (while the page is open) ── */
   const fired = useRef(new Set());
+  const snoozed = useRef(new Map()); // görev id → hatırlatmanın tekrar geleceği dakika (bugün)
+  // Ertele seçenekleri: ilk üçü yalnızca hatırlatmayı erteler; "Bu akşam" ve "Yarın" görevi taşır (Geri Al'lı)
+  const snoozeChoices = (x) => {
+    const nm = nowMin(), later = (m) => () => { snoozed.current.set(x.id, nm + m); notify(`${m < 60 ? m + " dk" : m / 60 + " saat"} sonra tekrar hatırlatacağım`, null, "bell", x.title); };
+    const c = [{ label: "10 dk", run: later(10) }, { label: "30 dk", run: later(30) }, { label: "1 sa", run: later(60) }];
+    if (nm < 19 * 60 - 15 && (!x.time || hm(x.time) < 19 * 60)) c.push({ label: "Bu akşam", run: () => act.update(x.id, { date: today(), time: "19:00" }, `“${x.title}” bu akşam 19:00'a taşındı`) });
+    c.push({ label: "Yarın", run: () => act.postpone([x]) });
+    return c;
+  };
   useEffect(() => {
     const tick = () => {
       const S = st.current; if (!S.prefs.remind) return;
       const t = today(), nm = nowMin();
+      // ertelenen hatırlatmalar: görevin saati değişmez, yalnızca hatırlatma tekrar gelir
+      for (const [id, at] of snoozed.current) {
+        if (nm < at) continue;
+        snoozed.current.delete(id);
+        const x = S.tasks.find((y) => y.id === id && !y.done); if (!x) continue;
+        const s = x.time ? hm(x.time) - nm : null;
+        if (s != null && s <= 2) fired.current.add(x.id + "@start"); // aynı anda ikinci "başlıyor" bildirimi gelmesin
+        notify(s == null ? "Hatırlatma" : s > 0 ? `${s} dk sonra başlıyor · ${x.time}` : s === 0 ? `Şimdi başlıyor · ${x.time}` : `${-s} dk önce başladı · ${x.time}`, { label: "Ertele" }, "bell", x.title, snoozeChoices(x));
+        return;
+      }
       for (const x of S.tasks) {
         if (x.done || x.date !== t || !x.time) continue;
         const s = hm(x.time), lead = S.prefs.lead || 10;
         const k1 = x.id + "@lead", k2 = x.id + "@start";
-        if (nm >= s - lead && nm < s && !fired.current.has(k1)) { fired.current.add(k1); notify(`${s - nm} dk sonra başlıyor · ${x.time}`, { label: "Ertele", run: () => act.postpone([x]) }, "bell", x.title); break; }
+        if (nm >= s - lead && nm < s && !fired.current.has(k1)) { fired.current.add(k1); notify(`${s - nm} dk sonra başlıyor · ${x.time}`, { label: "Ertele" }, "bell", x.title, snoozeChoices(x)); break; }
         if (nm >= s && nm < s + 2 && !fired.current.has(k2)) { fired.current.add(k2); fired.current.add(k1); notify(`Şimdi başlıyor · ${relMin(x.dur)}`, { label: "Tamamla", run: () => act.toggle(x.id) }, "bell", x.title); break; }
       }
     };
@@ -582,9 +601,15 @@ function App() {
         <div className="notif" role="status" key={note.id}>
           <div className="nicon" data-k={note.kind}>{note.kind === "err" ? <LuTriangleAlert size={17} /> : note.kind === "ok" ? <LuCheck size={18} strokeWidth={2.6} /> : note.kind === "bell" ? <LuBell size={17} /> : <AppLogo size={34} />}</div>
           <div style={{ minWidth: 0, flex: 1 }}><b>{note.title}</b><span>{note.m}</span></div>
-          {note.action && <button className="btn" onClick={() => { note.action.run(); setNote(null); }}>{note.action.label}</button>}
+          {note.action && !note.choices && <button className="btn" onClick={() => { const a = note.action; clearTimeout(nRef.current); setNote(null); a.run(); }}>{note.action.label}</button>}
+          {note.choices && !note.open && <button className="btn" aria-expanded="false" onClick={() => { clearTimeout(nRef.current); setNote((n) => n && { ...n, open: true }); }}>{note.action.label}</button>}
           <button className="nclose" aria-label="Bildirimi kapat" onClick={() => { clearTimeout(nRef.current); setNote(null); }}><LuX size={15} strokeWidth={2.4} /></button>
-          <div className="ntimer" style={{ animationDuration: note.action ? "6s" : "3.2s" }} />
+          {note.choices && note.open && (
+            <div className="nchoices" role="group" aria-label="Erteleme seçenekleri">
+              {note.choices.map((c) => <button key={c.label} className="btn" onClick={() => { clearTimeout(nRef.current); setNote(null); c.run(); }}>{c.label}</button>)}
+            </div>
+          )}
+          {!note.open && <div className="ntimer" style={{ animationDuration: note.choices ? "12s" : note.action ? "6s" : "3.2s" }} />}
         </div>
       )}
     </div>
