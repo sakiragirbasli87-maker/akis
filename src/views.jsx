@@ -1757,6 +1757,23 @@ function Tips() {
   );
 }
 
+/* bildirim zincirinin durumu: bu cihaz kayıtlı mı, sunucu en son ne zaman gönderdi, telefon gösterebiliyor mu */
+function PushStatus({ push }) {
+  const [last, setLast] = useState(undefined), [msg, setMsg] = useState("");
+  const load = useCallback(() => { pushApi.lastSent(push.uid).then(setLast).catch(() => setLast(null)); }, [push.uid]);
+  useEffect(() => { load(); const on = () => document.visibilityState === "visible" && load(); document.addEventListener("visibilitychange", on); return () => document.removeEventListener("visibilitychange", on); }, [load]);
+  const R = push.reg, when = (t) => { const d = new Date(t), g = ymd(d); return (g === today() ? "bugün" : g === addDays(today(), -1) ? "dün" : d.toLocaleDateString("tr-TR", { day: "numeric", month: "long" })) + " " + d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); };
+  return (
+    <div className="fr push-st"><div className="l">Bildirim durumu<small role="status">
+      {R?.k === "ok" ? "Bu cihaz bildirim için kayıtlı." : R?.k === "err" ? `Bu cihaz kaydedilemedi: ${R.m}` : "Bu cihaz kaydediliyor…"}<br />
+      {last === undefined ? "Sunucu denetleniyor…" : last?.err != null ? "Sunucu son bildirimi gönderemedi; Yeniden kaydet'e dokun." : last?.at ? `Sunucudan son gönderim: ${when(last.at)}` : "Sunucu son günlerde bildirim göndermedi."}
+      {msg && <><br />{msg}</>}</small></div>
+      <div className="push-bt"><button className="btn" onClick={() => { push.retry(); load(); }}>Yeniden kaydet</button>
+        <button className="btn" onClick={() => pushApi.test().then(() => setMsg("Deneme gönderildi. Görmediysen telefonun ayarlarından Akış bildirimlerini aç.")).catch(() => setMsg("Telefon bildirimi göstermedi; bildirim iznini denetle."))}>Dene</button></div>
+    </div>
+  );
+}
+
 function Settings({ pwa, push, acct, gcal, drive, prefs, setPrefs, clearSample, loadSample, exportData, importData, downloadBackup, applyBackup, resetAll, archive, cloudSize = 0 }) {
   const [bk, setBk] = useState(null); // { b, sum } | { err }
   const [confirmReset, setConfirmReset] = useState(false);
@@ -1844,6 +1861,7 @@ function Settings({ pwa, push, acct, gcal, drive, prefs, setPrefs, clearSample, 
       <div className="box form rise" style={dly(0.14)}>
         <div className="fr"><div className="l">Uygulama içi hatırlatma<small>Sayfa açıkken, başlamadan önce ve başladığında uyarı gösterir</small></div><button className={`sw ${prefs.remind ? "on" : ""}`} aria-label="Uygulama içi hatırlatma" aria-pressed={prefs.remind} onClick={() => set("remind", !prefs.remind)} /></div>
         <div className="fr"><div className="l">Uygulama kapalıyken de bildir<small>{!VAPID ? "Bildirim servisi kuruluyor; birazdan açılabilecek." : !push.user ? "Önce hesabınla giriş yap ve e-posta adresini doğrula; bildirimler hesabına bağlı çalışır." : push.ios ? "iPhone'da önce Akış'ı ana ekrana ekle, oradan açıp bunu aç." : push.ok === false ? "Bu tarayıcı ya da sayfa anlık bildirimi desteklemiyor; GitHub'daki Akış'ı Chrome ile aç." : push.perm === "denied" ? "Bildirim izni kapalı; tarayıcı ya da telefon ayarlarından Akış'a izin ver." : "Görevin saati gelince telefonuna bildirim gelir, uygulama kapalı olsa bile."}</small></div><button className={`sw ${push.on ? "on" : ""}`} aria-label="Uygulama kapalıyken de bildir" aria-pressed={push.on} disabled={!VAPID || push.busy || (push.user && push.ok === false)} onClick={() => push.set(!push.on)} /></div>
+        {push.user && push.on && push.ok && <PushStatus push={push} />}
         <div className="fr"><div className="l">Varsayılan görev süresi<small>Saat seçilen yeni görevler bu süreyle eklenir; görevi düzenlerken değiştirebilirsin</small></div><div className="seg">{[15, 30, 45, 60].map((m) => <button key={m} className={(prefs.dur || 30) === m ? "on" : ""} onClick={() => set("dur", m)}>{relMin(m)}</button>)}</div></div>
         <div className="fr"><div className="l">Ne kadar önce</div><div className="seg">{[5, 10, 15, 30].map((m) => <button key={m} className={prefs.lead === m ? "on" : ""} onClick={() => set("lead", m)}>{m} dk</button>)}</div></div>
       </div>

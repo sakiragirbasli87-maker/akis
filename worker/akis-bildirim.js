@@ -46,21 +46,28 @@ export async function run(env, dry = false, now = new Date()) {
 
   for (const doc of users) {
     const uid = doc.name.split("/").pop();
+    // bir kullanıcıdaki hata ötekilerin bildirimini engellemesin
+    try { await runUser(doc, uid); } catch (e) { report.hatali++; console.error("kullanici", uid, e && e.message || e); }
+  }
+  return report;
+
+  async function runUser(doc, uid) {
     const p = decode({ mapValue: { fields: doc.fields || {} } });
     const tokens = p.tokens || {};
-    if (!Object.keys(tokens).length) continue;
+    if (!Object.keys(tokens).length) return;
     const tz = p.tz || "Europe/Istanbul";
     const sent = p.sent || {};
 
     const data = await getDoc(`${fsBase}/akis/${uid}`, H);
-    if (!data || !data.fields || !data.fields.state) continue;
-    let state; try { state = JSON.parse(data.fields.state.stringValue); } catch { continue; }
+    if (!data || !data.fields || !data.fields.state) return;
+    let state; try { state = JSON.parse(data.fields.state.stringValue); } catch { return; }
 
     const due = dueTasks(state.tasks || [], sent, tz, now);
-    if (!due.length) { if (pruneSent(sent, tz, now)) await patch(`${fsBase}/akisPush/${uid}`, H, { sent }, ["sent"], dry); continue; }
+    if (!due.length) { if (pruneSent(sent, tz, now)) await patch(`${fsBase}/akisPush/${uid}`, H, { sent }, ["sent"], dry); return; }
 
-    const dead = new Set();
+    const dead = new Set(); let son = null;
     for (const x of due) {
+      let ok = 0, err = "", gecici = false;
       for (const [h, t] of Object.entries(tokens)) {
         if (dead.has(h) || !t || !t.t) continue;
         const r = dry ? { ok: true } : await sendFcm(project, H, t.t, {
@@ -70,18 +77,18 @@ export async function run(env, dry = false, now = new Date()) {
           tag: x.key,
           url: "./",
         });
-        if (r.ok) report.gonderilen++;
-        else { report.hatali++; if (r.gone) dead.add(h); console.warn("fcm", uid, h, r.status, r.err); }
+        if (r.ok) { ok++; report.gonderilen++; }
+        else { report.hatali++; err = String(r.status); if (r.status === 429 || r.status >= 500) gecici = true; if (r.gone) dead.add(h); console.warn("fcm", uid, h, r.status, r.err); }
       }
-      sent[x.key] = Date.now();
+      son = { at: Date.now(), ok: ok > 0, err };
+      if (ok || !gecici) sent[x.key] = son.at; // geçici FCM hatasında işaretleme: sonraki dakika yeniden denenir
       report.ayrinti.push({ saat: x.time });
     }
     pruneSent(sent, tz, now);
-    const upd = { sent }, mask = ["sent"];
+    const upd = { sent, son }, mask = ["sent", "son"];
     if (dead.size) { for (const h of dead) delete tokens[h]; upd.tokens = tokens; mask.push("tokens"); }
     await patch(`${fsBase}/akisPush/${uid}`, H, upd, mask, dry);
   }
-  return report;
 }
 
 /* ── saati gelen görevler (uygulamadaki hatırlatma mantığıyla aynı: bugünün, saatli, tamamlanmamış görevleri) ── */

@@ -49,6 +49,8 @@ const VAPID = "BJtr51eRQ3vKNIYinEYCSSUGMXwnGWaITrU7JloIa-Lo7oHuFgwgwbxjTcqavlYn-
 const PUSH = "akisPush";
 const tokHash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return "t" + (h >>> 0).toString(36); };
 const msgLoad = () => fbImport(FB_SDK + "firebase-messaging.js");
+// arka plan bileşeni kurulamazsa "ready" hiç dönmez; sessizce beklemek yerine 12 sn sonra hata ver
+const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, rej) => setTimeout(() => rej(Object.assign(Error("Akış'ın arka plan bileşeni kurulamadı. Uygulamayı kapatıp yeniden aç."), { code: "push/sw" })), 12000))]);
 const pushApi = {
   supported: async () => {
     try { if (!VAPID || !("Notification" in window) || !canSW()) return false; const m = await msgLoad(); return await m.isSupported(); } catch { return false; }
@@ -59,15 +61,34 @@ const pushApi = {
       if (!ask) return null;
       if ((await Notification.requestPermission()) !== "granted") throw Object.assign(Error("Bildirim izni verilmedi. Tarayıcı ya da telefon ayarlarından Akış'a bildirim izni ver."), { code: "push/denied" });
     }
-    const [{ app, fs, db }, m, reg] = await Promise.all([fbLoad(), msgLoad(), navigator.serviceWorker.ready]);
-    const token = await m.getToken(m.getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+    const [{ app, fs, db }, m, reg] = await Promise.all([fbLoad(), msgLoad(), swReady()]);
+    const ms = m.getMessaging(app), get = () => m.getToken(ms, { vapidKey: VAPID, serviceWorkerRegistration: reg });
+    let token = await get();
     if (!token) throw Object.assign(Error("Bildirim anahtarı alınamadı."), { code: "push/token" });
-    const h = tokHash(token);
+    let h = tokHash(token);
+    // sunucu bu anahtarı geçersiz bulup listeden sildiyse aynı anahtarı geri yazmak işe yaramaz: aboneliği sıfırla, yenisini al
+    if (store.get("pushTok", null) === h) {
+      const d = await fs.getDoc(fs.doc(db, PUSH, uid)).catch(() => null);
+      if (d?.exists() && !d.data().tokens?.[h]) {
+        await m.deleteToken(ms).catch(() => {});
+        await reg.pushManager.getSubscription().then((s) => s?.unsubscribe()).catch(() => {});
+        token = await get(); if (!token) throw Object.assign(Error("Bildirim anahtarı alınamadı."), { code: "push/token" });
+        h = tokHash(token);
+      }
+    }
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Istanbul";
     await fs.setDoc(fs.doc(db, PUSH, uid), { tokens: { [h]: { t: token, ua: navigator.userAgent.slice(0, 140), at: Date.now() } }, tz }, { merge: true });
     store.set("pushTok", h);
     return h;
   },
+  // sunucunun bu hesap için en son ne zaman bildirim gönderdiği (Ayarlar'daki durum satırı)
+  lastSent: async (uid) => {
+    const { fs, db } = await fbLoad(); const s = await fs.getDoc(fs.doc(db, PUSH, uid)); if (!s.exists()) return null;
+    const d = s.data(), at = Math.max(0, ...Object.values(d.sent || {}).map(Number).filter(Boolean));
+    return { at, err: d.son && d.son.ok === false && d.son.at >= at ? d.son.err || "" : null };
+  },
+  // telefonun bildirimi gösterip göstermediğini sınar (sunucuya gitmez)
+  test: async () => { const reg = await swReady(); await reg.showNotification("Deneme bildirimi", { body: "Bu cihaz Akış bildirimlerini gösterebiliyor.", tag: "deneme", icon: "./icons/icon-192.png", badge: "./icons/badge-96.png" }); },
   disable: async (uid) => {
     const [{ app, fs, db }, m] = await Promise.all([fbLoad(), msgLoad()]);
     const h = store.get("pushTok", null);
@@ -287,6 +308,12 @@ const mergeState = (b, l, r) => ({
   archive: Array.isArray(r.archive) ? mergeById(b?.archive, l.archive || [], r.archive) : (l.archive || []),
 });
 
+// bugün, bir saat içinde başlayacak bir görev buluttakinden farklı mı?
+function soonChanged(base = [], cur = []) {
+  const t = today(), nm = nowMin(), B = new Map(base.map((x) => [x.id, x]));
+  return cur.some((x) => { if (x.date !== t || !x.time || x.done) return false; const d = hm(x.time) - nm; return d >= -5 && d <= 60 && !jeq(x, B.get(x.id)); });
+}
+
 /* ── hook: account state + live sync ── */
 function useCloudSync({ state, apply, notify, reset }) {
   const [user, setUser] = useState(undefined); // undefined = loading, null = signed out
@@ -327,7 +354,7 @@ function useCloudSync({ state, apply, notify, reset }) {
       setStatus({ k: "err", m: fbErr(e), code: e?.code });
     } finally {
       R.busy = false;
-      if (R.again) { R.again = false; setTimeout(push, 300); }
+      if (R.again) { R.again = false; if (document.visibilityState === "hidden") push(); else setTimeout(push, 300); }
     }
   }, [apply]);
 
@@ -415,9 +442,18 @@ function useCloudSync({ state, apply, notify, reset }) {
     if (!user || !user.verified || r.current.first) return;
     if (r.current.base && sig === JSON.stringify(r.current.base)) return;
     setStatus((s) => (s.k === "err" ? s : { k: "wait" }));
-    const t = setTimeout(push, 800);
+    // bir saat içinde başlayacak görev eklendiyse/değiştiyse beklemeden yaz: sunucu bildirimi ancak buluttaki görev için gönderir
+    const t = setTimeout(push, soonChanged(r.current.base?.tasks, stRef.current.tasks) ? 0 : 800);
     return () => clearTimeout(t);
   }, [sig, user?.uid]);
+  // uygulamadan çıkılırken bekleyen değişikliği hemen buluta yolla (telefon sayfayı birkaç saniye içinde dondurur)
+  useEffect(() => {
+    if (!user?.verified) return;
+    const flush = () => { const R = r.current; if (R.uid && !R.first && !(R.base && jeq(stRef.current, R.base))) push(); };
+    const on = () => document.visibilityState === "hidden" && flush();
+    document.addEventListener("visibilitychange", on); addEventListener("pagehide", flush);
+    return () => { document.removeEventListener("visibilitychange", on); removeEventListener("pagehide", flush); };
+  }, [user?.uid, user?.verified, push]);
 
   // çıkış: önce bekleyen değişiklikleri buluta yaz, sonra cihazdaki hesap verisini sil
   const signOut = useCallback(async () => {

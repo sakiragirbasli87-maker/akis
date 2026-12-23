@@ -491,7 +491,23 @@ function App() {
   // varsayılan açık: kullanıcı kapatmadıysa (prefs.push !== false) ve izin verilmişse cihaz sessizce kaydolur
   const pushWanted = prefs.push !== false;
   const [pushPerm, setPushPerm] = useState(pushApi.perm());
-  useEffect(() => { if (pushWanted && uidNow && pushOk) pushApi.enable(uidNow, false).catch(() => {}); }, [uidNow, pushOk]);
+  // cihaz kaydının gerçek sonucu: { k: "ok" | "err" | "wait", at, m } — sessizce başarısız olmasın, Ayarlar'da görünsün
+  const [pushReg, setPushReg] = useState(null);
+  const regAt = useRef(0);
+  const regPush = useCallback(async (ask) => {
+    setPushReg((s) => (s?.k === "ok" ? s : { k: "wait" }));
+    try {
+      const h = await pushApi.enable(uidNow, ask); if (!h) { setPushReg(null); return null; }
+      regAt.current = Date.now(); setPushReg({ k: "ok", at: Date.now() }); return h;
+    } catch (e) { regAt.current = 0; setPushReg({ k: "err", m: fbErr(e) }); throw e; }
+  }, [uidNow]);
+  useEffect(() => {
+    if (!pushWanted || !uidNow || !pushOk) return;
+    const go = () => { if (document.visibilityState === "visible" && Date.now() - regAt.current > 6 * 3600e3) regPush(false).catch(() => {}); };
+    regAt.current = 0; go();
+    document.addEventListener("visibilitychange", go); addEventListener("online", go);
+    return () => { document.removeEventListener("visibilitychange", go); removeEventListener("online", go); };
+  }, [uidNow, pushOk, pushWanted, regPush]);
   // hesapla ilk girişte (bu cihazda, bu hesap için bir kez) bildirim iznini isteyen pencere
   const [pushAsk, setPushAsk] = useState(false);
   useEffect(() => {
@@ -512,12 +528,12 @@ function App() {
     if (!uidNow) { notify("Önce hesabınla giriş yap", { label: "Giriş Yap", run: () => setAcctOpen(true) }, "err"); return; }
     setPushBusy(true);
     try {
-      if (on) { await pushApi.enable(uidNow, true); setPushPerm(pushApi.perm()); setPrefs((p) => ({ ...p, push: true })); notify("Görev saati gelince bu cihaza bildirim gelecek", null, "ok", "Bildirimler açıldı"); }
-      else { await pushApi.disable(uidNow); setPrefs((p) => ({ ...p, push: false })); notify("Bu cihaza bildirim gönderilmeyecek", null, "ok", "Bildirimler kapatıldı"); }
+      if (on) { await regPush(true); setPushPerm(pushApi.perm()); setPrefs((p) => ({ ...p, push: true })); notify("Görev saati gelince bu cihaza bildirim gelecek", null, "ok", "Bildirimler açıldı"); }
+      else { await pushApi.disable(uidNow); setPushReg(null); setPrefs((p) => ({ ...p, push: false })); notify("Bu cihaza bildirim gönderilmeyecek", null, "ok", "Bildirimler kapatıldı"); }
     } catch (e) { setPushPerm(pushApi.perm()); notify(fbErr(e), null, "err"); }
     setPushBusy(false);
   };
-  const push = { ok: pushOk, on: pushWanted && pushPerm !== "denied" && (uidNow ? pushPerm === "granted" : true), busy: pushBusy, user: !!uidNow, perm: pushApi.perm(), set: setPush, ios: /iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone() };
+  const push = { ok: pushOk, on: pushWanted && pushPerm !== "denied" && (uidNow ? pushPerm === "granted" : true), busy: pushBusy, user: !!uidNow, uid: uidNow, reg: pushReg, retry: () => regPush(true).then(() => setPushPerm(pushApi.perm())).catch((e) => notify(fbErr(e), null, "err")), perm: pushApi.perm(), set: setPush, ios: /iP(hone|ad|od)/.test(navigator.userAgent) && !isStandalone() };
   // bildirimdeki "Tamamla" düğmesi
   const pendingDone = useRef(null);
   useEffect(() => {

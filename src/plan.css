@@ -2496,3 +2496,7 @@ html.sheet-up .tabbar,html.sheet-up .tedge{transform:translateY(calc(100% + 24px
 /* Ayarlar › Google Drive yedeği */
 .fr-drive .appi.gd{flex:none;width:30px;height:30px;border-radius:8px;background:#0A84FF;color:#fff;display:grid;place-items:center}
 @media (max-width:720px){.box.form .fr.fr-drive{flex-wrap:wrap}.box.form .fr.fr-drive>.l{flex:1 1 calc(100% - 44px)}.box.form .fr.fr-drive>.fr-btns{flex:1 1 100%;margin-left:0}.fr-drive .fr-btns .btn{flex:1}}
+
+/* bildirim durumu */
+.push-bt{display:flex;gap:8px;flex:none}
+@media (max-width:640px){.fr.push-st{flex-direction:column;align-items:stretch;gap:10px}.push-bt .btn{flex:1;min-height:44px;justify-content:center}}
