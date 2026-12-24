@@ -14,9 +14,16 @@ yazmaz; yalnızca `akisPush/{uid}` içindeki gönderim işaretlerini günceller.
 
    ```
    match /akisPush/{userId} {
-     allow read, write: if request.auth != null && request.auth.uid == userId;
+     allow read, delete: if verifiedOwner(userId);
+     allow create, update: if verifiedOwner(userId)
+       && request.resource.data.keys().hasOnly(['tokens', 'tz', 'sent', 'duyuru', 'son'])
+       && request.resource.data.get('tokens', {}) is map
+       && request.resource.data.get('tokens', {}).size() <= 20;
    }
    ```
+   `duyuru` ve `son` alanlarını Worker yazar. Listede olmazlarsa duyuru almış bir
+   hesap telefonunu yeniden kaydedemez (izin hatası). Worker'a yeni alan eklenirse
+   buraya da eklenmeli.
 3. **Servis hesabı anahtarı:** Proje ayarları → Hizmet hesapları →
    **Yeni özel anahtar oluştur**. İnen JSON dosyası gizlidir: GitHub'a ya da
    koda koyma, yalnızca 2. adımdaki Cloudflare gizli alanına yapıştır.
