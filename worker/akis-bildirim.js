@@ -14,7 +14,11 @@ const KEEP_DAYS = 3; // eski "gönderildi" işaretleri bu kadar gün sonra silin
 
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(run(env).catch((e) => console.error("run", e && e.stack || e)));
+    // Cloudflare dakikanın herhangi bir saniyesinde başlatabilir (ör. hep :51). Dakika başına kadar bekle ki
+    // 14:08 görevi 14:08:51'de değil 14:08:00'da gitsin. Bekleme CPU süresinden sayılmaz.
+    const ms = beklemeMs(Date.now());
+    if (ms) await new Promise((r) => setTimeout(r, ms));
+    try { await run(env); } catch (e) { console.error("run", e && e.stack || e); }
   },
   async fetch(req, env) {
     const u = new URL(req.url);
@@ -33,6 +37,9 @@ export default {
 async function safeEq(a, b) { const [x, y] = await Promise.all([sha("k:" + a), sha("k:" + b)]); let d = 0; for (let i = 0; i < x.length; i++) d |= x.charCodeAt(i) ^ y.charCodeAt(i); return d === 0; }
 const json = (o, status = 200) => new Response(JSON.stringify(o, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8" } });
 
+// sonraki dakika başına kalan süre; dakikanın ilk 3 saniyesindeysek beklemeden çalış (+150 ms: saat farkı payı)
+export const beklemeMs = (t) => { const g = t % 60000; return g < 3000 ? 0 : 60000 - g + 150; };
+
 /* ── ana döngü ── */
 export async function run(env, dry = false, now = new Date()) {
   const sa = JSON.parse(env.FIREBASE_SA);
@@ -44,11 +51,11 @@ export async function run(env, dry = false, now = new Date()) {
   const users = await listDocs(`${fsBase}/akisPush`, H);
   const report = { kullanici: users.length, gonderilen: 0, hatali: 0, ayrinti: [] };
 
-  for (const doc of users) {
+  // hepsi aynı anda: listenin sonundaki kullanıcı öncekileri beklemesin; birindeki hata ötekileri engellemesin
+  await Promise.all(users.map(async (doc) => {
     const uid = doc.name.split("/").pop();
-    // bir kullanıcıdaki hata ötekilerin bildirimini engellemesin
     try { await runUser(doc, uid); } catch (e) { report.hatali++; console.error("kullanici", uid, e && e.message || e); }
-  }
+  }));
   return report;
 
   async function runUser(doc, uid) {
