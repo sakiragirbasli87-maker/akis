@@ -6,7 +6,7 @@ import {
   LuPanelLeft, LuUser, LuMail, LuChevronDown, LuChevronLeft, LuChevronRight, LuChevronUp, LuShare, LuPlus, LuMenu, LuCheck, LuMic,
   LuSearch, LuCornerDownLeft, LuBell, LuX, LuTrash2, LuTriangleAlert, LuClock, LuFlag, LuRepeat, LuArrowRight,
   LuCalendarDays, LuPartyPopper, LuActivity, LuCloud, LuCloudOff, LuLogOut, LuRefreshCw, LuCopy, LuDownload, LuUpload, LuPencil,
-  LuArchive, LuRotateCcw, LuSunMedium, LuDatabase, LuHardDrive,
+  LuArchive, LuRotateCcw, LuSunMedium, LuDatabase, LuHardDrive, LuPause, LuPlay, LuSquare, LuLayoutTemplate,
 } from "react-icons/lu";
 import { LuSlidersHorizontal, LuHand, LuCalendarClock, LuEllipsis } from "react-icons/lu";
 import { LuAlarmClock, LuBadgeDollarSign, LuBanana, LuBandage, LuBattery, LuBedDouble, LuBeef, LuBone, LuBot, LuBug, LuBuilding2, LuBus, LuCakeSlice, LuCalendarHeart, LuCandy, LuCaravan, LuCarrot, LuChartPie, LuChefHat, LuCherry, LuCigaretteOff, LuCitrus, LuClipboardList, LuCloudRain, LuClover, LuCompass, LuCookie, LuCpu, LuCroissant, LuCrown, LuCupSoda, LuDice5, LuDoorOpen, LuDrama, LuDribbble, LuDrill, LuDrum, LuDrumstick, LuEar, LuEgg, LuEye, LuFan, LuFingerprint, LuFlaskConical, LuFlower, LuFolder, LuFuel, LuGavel, LuGem, LuGlassWater, LuGlasses, LuGoal, LuGrape, LuHammer, LuHandCoins, LuHeadphones, LuHeartHandshake, LuHeater, LuHospital, LuHotel, LuHourglass, LuInbox, LuKey, LuLamp, LuLandmark, LuLaugh, LuListChecks, LuLock, LuLuggage, LuMap, LuMartini, LuMedal, LuMicroscope, LuMilk, LuMountainSnow, LuPaintRoller, LuPaintbrush, LuPercent, LuPersonStanding, LuPiano, LuPillBottle, LuPopcorn, LuPrinter, LuPuzzle, LuRabbit, LuRadio, LuRecycle, LuRefrigerator, LuRocket, LuSailboat, LuSandwich, LuScale, LuSend, LuShield, LuShip, LuShoppingBasket, LuShowerHead, LuSignature, LuSnowflake, LuSparkle, LuSprayCan, LuSquareParking, LuStamp, LuSunrise, LuSunset, LuTag, LuTerminal, LuTicket, LuTimer, LuTrainFront, LuTreePalm, LuTrees, LuTurtle, LuTv, LuVolleyball, LuWatch, LuWheat, LuWifi, LuZap } from "react-icons/lu";
@@ -49,6 +49,7 @@ const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMin
 const hhmm = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const lower = (s) => s.toLocaleLowerCase("tr");
 const dly = (s) => ({ "--d": `${s}s` });
+const isNarrow = () => { try { return matchMedia("(max-width: 860px)").matches; } catch { return false; } }; // liste sütunu bu genişlikte gizli
 const isTouch = () => { try { return matchMedia("(pointer:coarse)").matches; } catch { return false; } };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const dayLabel = (s, short) => {
@@ -148,6 +149,16 @@ const LVL = ["var(--cell0)", "color-mix(in srgb, var(--acc) 30%, var(--cell0))",
 const ACCENTS = [["Mavi", "#0A84FF"], ["Mor", "#BF5AF2"], ["Pembe", "#FF375F"], ["Kırmızı", "#FF453A"], ["Turuncu", "#FF9F0A"], ["Sarı", "#E6B800"], ["Yeşil", "#30D158"], ["Grafit", "#8E8E93"]];
 const LIST_COLORS = ["#0A84FF", "#FF9F0A", "#30D158", "#BF5AF2", "#FF375F", "#64D2FF", "#E6B800", "#8E8E93"];
 
+/* ───────── alt görevler ───────── */
+// x.subs: [{ id, t: metin, d: yapıldı mı }]
+const subsOf = (x) => (Array.isArray(x?.subs) ? x.subs : []);
+const subDone = (x) => subsOf(x).filter((s) => s.d).length;
+const freshSubs = (x) => (subsOf(x).length ? { subs: x.subs.map((s) => ({ ...s, d: false })) } : {});
+// tekrarlayan görevin sonraki örneği: alt görevler baştan başlar, harcanan odak süresi eski örnekte kalır
+const nextOf = (x, date) => { const n = { ...x, id: uid(), date, done: false, doneAt: null, seed: !!x.seed, ...freshSubs(x) }; delete n.foc; return n; };
+// yapıştırılan ya da yazılan metinden maddeler: satır başındaki "•", "- ", "1. " atılır
+const subLines = (txt) => String(txt || "").split("\n").map((s) => s.replace(/^\s*(?:[•☐✓]\s*|[-–*]\s+|\d+[.)]\s+)/, "").trim()).filter(Boolean).map((t) => t.slice(0, 140));
+
 /* ───────── task status ───────── */
 function status(t, nowD = today(), nm = nowMin()) {
   if (t.done) return "d";
@@ -185,17 +196,17 @@ const withRepeats = (tasks, from, to) => {
   // gerçek bir kaydın olduğu güne sanal örnek koyma
   const key = (x) => `${x.title}|${x.list}|${x.repeat}`, open = new Set(), real = new Set(), v = [];
   for (const x of tasks) { if (x.repeat && x.repeat !== "none" && !x.done) open.add(key(x)); real.add(key(x) + "|" + x.date); }
-  for (const x of tasks) if (!x.done || !open.has(key(x))) for (const d of repeatOcc(x, from, to)) if (!real.has(key(x) + "|" + d)) real.add(key(x) + "|" + d), v.push({ ...x, id: `${x.id}@${d}`, date: d, virt: true, src: x.id, done: false, doneAt: null, end: undefined });
+  for (const x of tasks) if (!x.done || !open.has(key(x))) for (const d of repeatOcc(x, from, to)) if (!real.has(key(x) + "|" + d)) real.add(key(x) + "|" + d), v.push({ ...x, id: `${x.id}@${d}`, date: d, virt: true, src: x.id, done: false, doneAt: null, end: undefined, foc: undefined, ...freshSubs(x) });
   return v.length ? tasks.concat(v) : tasks;
 };
 /* ── yedek dosyası: oluştur, doğrula, birleştir ── */
-const backupOf = (d) => ({ app: "akis", v: 2, at: new Date().toISOString(), tasks: d.tasks || [], lists: d.lists || [], habits: d.habits || [], notes: d.notes || {}, archive: d.archive || [] });
+const backupOf = (d) => ({ app: "akis", v: 2, at: new Date().toISOString(), tasks: d.tasks || [], lists: d.lists || [], habits: d.habits || [], notes: d.notes || {}, archive: d.archive || [], focus: d.focus || {}, tpls: d.tpls || [] });
 function parseBackup(txt) {
   let d; try { d = JSON.parse(txt); } catch { throw new Error("Dosya okunamadı: geçerli bir JSON değil."); }
   if (!d || typeof d !== "object" || !Array.isArray(d.tasks)) throw new Error("Bu dosya bir Akış yedeği değil (görev listesi bulunamadı).");
   if (d.app && d.app !== "akis") throw new Error("Bu dosya başka bir uygulamaya ait.");
   const bad = d.tasks.find((x) => !x || typeof x.id !== "string" || typeof x.title !== "string"); if (bad) throw new Error("Yedekte bozuk bir görev kaydı var.");
-  return { tasks: d.tasks, lists: Array.isArray(d.lists) ? d.lists : null, habits: Array.isArray(d.habits) ? d.habits : null, notes: d.notes && typeof d.notes === "object" ? d.notes : null, archive: Array.isArray(d.archive) ? d.archive : null, at: d.at };
+  return { tasks: d.tasks, lists: Array.isArray(d.lists) ? d.lists : null, habits: Array.isArray(d.habits) ? d.habits : null, notes: d.notes && typeof d.notes === "object" ? d.notes : null, archive: Array.isArray(d.archive) ? d.archive : null, focus: d.focus && typeof d.focus === "object" && !Array.isArray(d.focus) ? d.focus : null, tpls: Array.isArray(d.tpls) ? d.tpls : null, at: d.at };
 }
 const backupSummary = (b) => { const nd = Object.keys(b.notes || {}).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).length; return `${b.tasks.length} görev, ${(b.habits || []).length} alışkanlık, ${nd} günlük not`; };
 // birleştir: kimliği aynı olan kayıtta yedekteki sürüm kazanır, yinelenen kayıt oluşmaz; notlarda satırlar birleşir
@@ -208,7 +219,14 @@ function mergeBackup(cur, inc) {
     const have = new Set(String(notes[k]).split("\n")); const add = String(v).split("\n").filter((l) => l.trim() && !have.has(l));
     if (add.length) notes[k] = notes[k].replace(/\s+$/, "") + "\n" + add.join("\n");
   }
-  return { tasks: byId(cur.tasks, inc.tasks), lists: inc.lists ? byId(cur.lists, inc.lists) : cur.lists, habits: inc.habits ? byId(cur.habits, inc.habits) : cur.habits, notes, archive: inc.archive ? byId(cur.archive, inc.archive) : cur.archive };
+  return { tasks: byId(cur.tasks, inc.tasks), lists: inc.lists ? byId(cur.lists, inc.lists) : cur.lists, habits: inc.habits ? byId(cur.habits, inc.habits) : cur.habits, notes, archive: inc.archive ? byId(cur.archive, inc.archive) : cur.archive,
+    focus: mergeFocus(null, cur.focus, inc.focus), tpls: byId(cur.tpls || [], inc.tpls || []) };
+}
+// odak süresi (gün → dakika): iki cihazda aynı gün çalışıldıysa süreler toplanır; ortak geçmiş (b) bilinmiyorsa büyük olan alınır
+function mergeFocus(b, l = {}, r = {}) {
+  const out = {}; l = l || {}; r = r || {};
+  for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) { const v = b ? (l[k] || 0) + (r[k] || 0) - (b[k] || 0) : Math.max(l[k] || 0, r[k] || 0); if (v > 0) out[k] = v; }
+  return out;
 }
 // çoklu seçim modu ve uzun basma (app sağlar, satırlar okur)
 const SelCtx = React.createContext({ on: false, ids: null, toggle() {}, long() {} });

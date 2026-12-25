@@ -109,7 +109,9 @@ function TaskPop({ x, L, st, left, act, close }) {
         <span>{x.gcal ? "Takvim" : "Liste"}</span><b>{x.gcal ? `Google · ${L[x.list]?.name || "Takvim"}` : L[x.list]?.name}</b>
         {x.repeat !== "none" && <><span>Tekrar</span><b>{REPEAT_L[x.repeat]}</b></>}
         {x.note && <><span>Not</span><b style={{ fontWeight: 400 }}>{x.note}</b></>}
+        {x.foc > 0 && <><span>Odak</span><b>{relMin(x.foc)}</b></>}
       </div>
+      {subsOf(x).length > 0 && <SubList x={x} act={act} color={L[x.list]?.color} ro={!!x.virt} />}
       {st === "r" && <div className="prog"><span style={{ width: `${Math.min(100, ((nowMin() - hm(x.time)) / x.dur) * 100)}%` }} /></div>}
       {x.gcal ? <div className="pop-f"><button className="btn" onClick={close}>Kapat</button>{x.link && <button className="btn pri" onClick={() => { close(); act.edit(x.id); }}>Google'da aç</button>}</div> :
       <div className="pop-f">
@@ -117,9 +119,22 @@ function TaskPop({ x, L, st, left, act, close }) {
         {!x.done && !x.virt && <button className="btn" onClick={() => { close(); act.postpone([x]); }}>Yarına</button>}
         <button className="btn pri" onClick={() => { close(); act.toggle(x.id); }}>{x.done ? "Geri Al" : "Tamamla"}</button>
       </div>}
+      {!x.gcal && !x.done && !x.virt && act.focus && <button className="pop-foc" onClick={() => { close(); act.focus(x.id); }}><LuTimer size={14} />Odaklan</button>}
     </div>
   );
 }
+/* işaretlenebilir alt görevler: görev satırında, görev kutusunda */
+const stopE = (e) => e.stopPropagation();
+function SubList({ x, act, color, ro }) {
+  return (
+    <ul className="subl" onPointerDown={stopE} onClick={stopE} onDoubleClick={stopE} onContextMenu={stopE}>
+      {subsOf(x).map((s) => <li key={s.id}><button className={s.d ? "on" : ""} disabled={ro} role="checkbox" aria-checked={!!s.d} onClick={() => act.subToggle(x.id, s.id)} style={{ "--cc": color || "var(--acc)" }}>
+        <span className={`ck ${s.d ? "on" : ""}`} aria-hidden="true"><LuCheck size={11} strokeWidth={3.6} /></span><span className="sb-t">{s.t}</span></button></li>)}
+    </ul>
+  );
+}
+const SubChip = ({ x, open, onClick }) => { const n = subsOf(x).length; if (!n) return null; const d = subDone(x); return <button className={`subc ${d === n ? "full" : ""} ${open ? "open" : ""}`} onPointerDown={stopE} onDoubleClick={stopE} onClick={(e) => { e.stopPropagation(); onClick(); }} aria-expanded={open} aria-label={`Alt görevler: ${n} maddeden ${d} tamam`}><LuListChecks size={13} />{d}/{n}<LuChevronDown size={12} className="cv" /></button>; };
+
 const REPEAT_L = { none: "Yok", daily: "Her gün", weekdays: "Hafta içi", weekend: "Hafta sonu", weekly: "Her hafta", monthly: "Her ay", yearly: "Her yıl" };
 
 function UpNext({ tasks, lists, act, planCard }) {
@@ -136,7 +151,7 @@ function UpNext({ tasks, lists, act, planCard }) {
         const sub = st === "r" ? `Şimdi · ${relMin(s + x.dur - nm)} kaldı` : until != null ? `${relMin(until)} sonra` : `${dayLabel(x.date, true)} · ${x.time}`;
         return (
           <div key={x.id} className={`box rc rise ${st === "r" ? "busy" : ""}`} style={dly(0.85 + i * 0.08)}>
-            <div className="rc-h"><TaskIcon x={x} color={L[x.list]?.color || "#8E8E93"} /><div style={{ minWidth: 0 }}><b>{x.title}</b><small>{x.time}–{mhm(s + x.dur)} · {L[x.list]?.name}</small></div></div>
+            <div className="rc-h"><TaskIcon x={x} color={L[x.list]?.color || "#8E8E93"} /><div style={{ minWidth: 0 }}><b>{x.title}</b><small>{x.time}–{mhm(s + x.dur)} · {L[x.list]?.name}</small></div>{act.focus && !x.gcal && <button className="rc-foc" onClick={() => act.focus(x.id)} aria-label={`${x.title}: odaklan`} title="Odaklan"><LuTimer size={18} /></button>}</div>
             {st === "r" ? <div className="prog thin"><span style={{ width: `${Math.min(100, ((nm - s) / x.dur) * 100)}%` }} /></div>
               : <div className={`prog thin wait ${until != null && until <= 30 ? "soon" : ""}`} title="Başlamasına kalan süre"><span style={{ width: `${until == null ? 0 : Math.max(4, Math.min(100, (1 - until / 240) * 100))}%` }} /></div>}
             <div className="rc-f">
@@ -260,18 +275,20 @@ function TRow({ x, i, base, selected, q, L, st, act, onPointerSel, onCtx }) {
   // saati yaklaşan (30 dk içinde) görev yavaşça yanıp söner; şu an süren görev hafif vurgulu kalır
   const until = !x.done && x.time && x.date === today() ? hm(x.time) - nowMin() : null;
   const hot = st === "r" ? "nowrow" : until != null && until >= 0 && until <= 30 ? "soonrow" : "";
-  return (
+  const [so, setSo] = useState(false);
+  return (<>
     <tr className={`${selected || picked ? "sel" : ""} ${sc.on ? "picking" : ""} ${picked ? "picked" : ""} ${x.done ? "isdone" : ""} ${hot}`} style={{ "--rc": L[x.list]?.color || "var(--acc)",  ...(i < 24 ? dly(base + Math.min(i, 8) * 0.04) : { animation: "none" }), transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }}
       {...h} onClickCapture={(e) => { if (ate()) { e.stopPropagation(); e.preventDefault(); return; } if (sc.on) { e.stopPropagation(); e.preventDefault(); sc.toggle(x.id); } }}
       onClick={(e) => { if (dx) return; isTouch() ? act.edit(x.id) : onPointerSel(e, x.id); }} onDoubleClick={() => act.edit(x.id)}
       onContextMenu={(e) => { e.preventDefault(); if (isTouch()) return; onCtx(e, x); }}>
       <td className="firstc"><span className="swok"><LuCheck size={15} strokeWidth={3} />{x.done ? "Geri Al" : "Tamamla"}</span>
-        <div className="nm"><Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} /><span className="nmt">{x.icon && <IconGlyph k={x.icon} />}<Hl text={x.title} q={q} /></span><Prio n={x.prio} />{x.repeat !== "none" && <LuRepeat size={11} className="rep" />}</div>
+        <div className="nm"><Check on={x.done} color={L[x.list]?.color} onClick={() => act.toggle(x.id)} /><span className="nmt">{x.icon && <IconGlyph k={x.icon} />}<Hl text={x.title} q={q} /></span><SubChip x={x} open={so} onClick={() => setSo((o) => !o)} /><Prio n={x.prio} />{x.repeat !== "none" && <LuRepeat size={11} className="rep" />}</div>
       </td>
       <td className="col-hide"><span className="lchip"><span className="dot" style={{ background: L[x.list]?.color }} />{L[x.list]?.name}</span></td>
       <td className={`lastc ${st === "m" ? "late" : ""}`}>{x.date ? `${dayLabel(x.date, true)}${x.time ? " " + x.time : ""}` : "—"}<span className="swdel"><LuTrash2 size={15} />Sil</span></td>
     </tr>
-  );
+    {so && subsOf(x).length > 0 && <tr className="sub-tr"><td colSpan={isNarrow() ? 2 : 3}><SubList x={x} act={act} color={L[x.list]?.color} /></td></tr>}
+  </>);
 }
 
 const TABS = [["bugun", "Bugün"], ["tumu", "Tümü"], ["bitti", "Tamamlanan"]];
@@ -310,7 +327,7 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
       e.preventDefault();
       const n = Math.max(0, Math.min(ids.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1)));
       if (e.shiftKey && anchor) { const a = ids.indexOf(anchor); setSel(ids.slice(Math.min(a, n), Math.max(a, n) + 1)); } else { setSel([ids[n]]); setAnchor(ids[n]); }
-      wrap.current?.querySelectorAll("tbody tr")[n]?.scrollIntoView({ block: "nearest" });
+      wrap.current?.querySelectorAll("tbody tr:not(.sub-tr)")[n]?.scrollIntoView({ block: "nearest" });
     } else if (e.key === "Enter" && sel.length === 1) { e.preventDefault(); act.edit(sel[0]); }
     else if (e.key === " " && sel.length) { e.preventDefault(); sel.forEach((id) => act.toggle(id)); }
     else if ((e.key === "Backspace" || e.key === "Delete") && sel.length) { e.preventDefault(); act.remove(selTasks()); setSel([]); }
@@ -340,7 +357,7 @@ function TaskTable({ tasks, lists, act, base = 2.2, defTab = "bugun" }) {
         { label: `${sel.length} Görevi Çoğalt`, run: () => act.dup(selTasks()) }, { sep: true },
         { label: `${sel.length} Görevi Sil`, k: "⌫", danger: true, run: () => { act.remove(selTasks()); setSel([]); } }] : [
         { label: ctx.r.done ? "Tamamlanmadı Yap" : "Tamamla", k: "Boşluk", run: () => act.toggle(ctx.r.id) }, { label: "Düzenle…", k: "↩", run: () => act.edit(ctx.r.id) },
-        { label: "Yarına Ertele", disabled: ctx.r.done, run: () => act.postpone([ctx.r]) }, { label: "Çoğalt", run: () => act.dup([ctx.r]) }, { sep: true },
+        { label: "Odaklan…", disabled: ctx.r.done, run: () => act.focus(ctx.r.id) }, { label: "Yarına Ertele", disabled: ctx.r.done, run: () => act.postpone([ctx.r]) }, { label: "Çoğalt", run: () => act.dup([ctx.r]) }, { sep: true },
         ...lists.filter((l) => l.id !== ctx.r.list).map((l) => ({ label: `${l.name} listesine taşı`, run: () => act.update(ctx.r.id, { list: l.id }) })), { sep: true },
         { label: "Sil", k: "⌫", danger: true, run: () => act.remove([ctx.r]) }]} />}
     </>
@@ -716,6 +733,7 @@ function TaskActions({ ids, tasks, lists, act, close, onPick }) {
         <div className="ta-row">
           <button className="ta-b" onClick={() => run(() => (one ? act.toggle(one.id) : act.bulkDone(ids)))}><LuCheck size={18} />{one?.done ? "Geri al" : "Tamamla"}</button>
           {one && <button className="ta-b" onClick={() => run(() => act.edit(one.id))}><LuPencil size={17} />Düzenle</button>}
+          {one && !one.done && <button className="ta-b" onClick={() => run(() => act.focus(one.id))}><LuTimer size={17} />Odaklan</button>}
           <button className="ta-b" onClick={() => run(() => act.dup(xs))}><LuCopy size={17} />Çoğalt</button>
           <button className="ta-b del" onClick={() => run(() => act.remove(xs))}><LuTrash2 size={17} />Sil</button>
         </div>
@@ -728,6 +746,7 @@ function TaskActions({ ids, tasks, lists, act, close, onPick }) {
         <div className="ta-c">{lists.filter((l) => !l.gcal).map((l) => <button key={l.id} className={`chip ${one?.list === l.id ? "on" : ""}`} onClick={() => move({ list: l.id }, `${lbl} → ${l.name}`)}><span className="dot" style={{ background: l.color }} />{l.name}</button>)}</div>
         <div className="ta-l">Öncelik</div>
         <div className="ta-c">{PR.map(([p, l]) => <button key={p} className={`chip ${one && (one.prio || 0) === p ? "on" : ""}`} onClick={() => move({ prio: p }, `${lbl} · öncelik: ${l.toLocaleLowerCase("tr")}`)}>{l}</button>)}</div>
+        {act.templates && <button className="btn ta-sel" onClick={() => run(() => act.templates({ from: xs }))}><LuLayoutTemplate size={16} />Şablon olarak kaydet</button>}
         {one && onPick && <button className="btn ta-sel" onClick={() => onPick(one.id)}><LuListChecks size={16} />Seç — birden çok görev için</button>}
       </div>
     </GlassPop>
@@ -968,7 +987,22 @@ function TodayPage({ tasks, lists, act, gev, go, counts, openDay, prefs, habits,
 
 /* ═════════ VERİMLİLİK ═════════ */
 // @lazy{
-function ProductivityPage({ counts, tasks, lists, openDay, archive = [], habits = [], notes = {} }) {
+/* Odak süresi: son 7 gün, bugünün ve haftanın toplamı, en çok çalışılan görevler */
+function FocusBox({ log = {}, tasks, act }) {
+  const t = today(), days = Array.from({ length: 7 }, (_, i) => addDays(t, i - 6)), v = days.map((d) => log[d] || 0), max = Math.max(...v, 1);
+  const wk = v.reduce((a, b) => a + b, 0), top = tasks.filter((x) => x.foc > 0).sort((a, b) => b.foc - a.foc).slice(0, 3);
+  return (
+    <div className="box chart-box foc-box rise" style={dly(0.28)}>
+      <h2>Odak süresi <span>son 7 gün</span><button className="btn" onClick={() => act.focus()}><LuTimer size={14} />Başlat</button></h2>
+      {wk ? <div className="foc-g">
+        <div className="wbars sm" role="img" aria-label={`Son 7 günde ${relMin(wk)} odak`}>{days.map((d, i) => <div key={d} className={`wbar ${d === t ? "best" : ""}`} style={{ "--h": `${(v[i] / max) * 100}%`, "--i": i }}><em>{v[i] ? (v[i] < 60 ? v[i] : (Math.round(v[i] / 6) / 10).toString().replace(".", ",") + " sa") : ""}</em><span /><small>{GUN[dow(d)]}</small></div>)}</div>
+        <div className="foc-s"><div><small>Bugün</small><b>{relMin(log[t] || 0)}</b></div><div><small>7 gün</small><b>{relMin(wk)}</b></div>
+          {top.length > 0 && <ul>{top.map((x) => <li key={x.id}><span>{x.title}</span><b>{relMin(x.foc)}</b></li>)}</ul>}</div>
+      </div> : <p className="foc-e">Bir görev için sayaç başlat; ne kadar odaklandığın burada birikir.</p>}
+    </div>
+  );
+}
+function ProductivityPage({ counts, tasks, lists, openDay, archive = [], habits = [], notes = {}, focusLog, act }) {
   const t = today();
   const sum = (from, n) => { let s = 0; for (let i = 0; i < n; i++) s += counts[addDays(from, -i)] || 0; return s; };
   const ws = weekStart(t);
@@ -1001,6 +1035,7 @@ function ProductivityPage({ counts, tasks, lists, openDay, archive = [], habits 
           </div>
         ))}
       </div>
+      <FocusBox log={focusLog} tasks={tasks} act={act} />
       <h2 className="rise" style={dly(0.3)}>Etkinlik haritası</h2>
       <Heatmap counts={counts} onDay={openDay} />
       <div className="prod-2">
@@ -1032,6 +1067,25 @@ function ProductivityPage({ counts, tasks, lists, openDay, archive = [], habits 
 
 /* ═════════ TAKVİM ═════════ */
 const HOUR_H = 48;
+// resmî tatiller tek parça: "Kurban Bayramı Arifesi + 1–4. gün" → Kurban Bayramı, 15–19 Mayıs
+const HOLS = (() => {
+  const out = [];
+  for (const d of Object.keys(HOL).sort()) for (const p of HOL[d].split(" · ")) {
+    const n = p.replace(/ \d+\. Gün$/, "").replace(/ Arifesi \(yarım gün\)$/, ""), l = out.slice(-3).find((x) => x.n === n && diffDays(x.to, d) <= 1);
+    if (l) l.to = d; else out.push({ n, from: d, to: d });
+  }
+  return out;
+})();
+function HolLine({ focus, start, mode, onPick }) {
+  const t = today(), fd = pd(focus), m0 = `${fd.getFullYear()}-${pad(fd.getMonth() + 1)}-01`, m1 = addDays(m0, 31).slice(0, 8) + "01";
+  const ref = mode === "ay" ? m0 : start > t ? start : t;
+  const inMonth = mode === "ay" ? HOLS.filter((h) => h.to >= m0 && h.from < m1) : [];
+  const show = inMonth.length ? inMonth : HOLS.filter((h) => h.to >= ref).slice(0, 1);
+  const when = (h) => { const a = pd(h.from), b = pd(h.to); return h.from === h.to ? `${a.getDate()} ${AY_L[a.getMonth()]} ${GUN_L[dow(h.from)]}` : a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${AY_L[a.getMonth()]}` : `${a.getDate()} ${AY[a.getMonth()]} – ${b.getDate()} ${AY[b.getMonth()]}`; };
+  const left = (h) => { const n = diffDays(t, h.from); return n > 1 && n <= 60 ? `${n} gün sonra` : n === 1 ? "yarın" : n <= 0 && h.to >= t ? "bugün" : ""; };
+  if (!show.length) return null;
+  return <div className="hol-line" aria-label="Resmî tatiller">{show.map((h) => <button key={h.n + h.from} onClick={() => onPick(h.from)}><i /><b>{h.n}</b><span>{when(h)}{left(h) && ` · ${left(h)}`}</span></button>)}</div>;
+}
 function CalendarPage({ tasks, lists, act, focus, setFocus, mode, setMode }) {
   const [w, setW] = useState(innerWidth);
   useEffect(() => { const f = () => setW(innerWidth); addEventListener("resize", f); return () => removeEventListener("resize", f); }, []);
@@ -1071,6 +1125,7 @@ function CalendarPage({ tasks, lists, act, focus, setFocus, mode, setMode }) {
           <div className="navbtns"><button className="tb" onClick={() => step(-1)} aria-label="Önceki"><LuChevronLeft size={17} /></button><button className="btn" onClick={() => { setDir(today() < focus ? -1 : 1); setFocus(today()); }}>Bugün</button><button className="tb" onClick={() => step(1)} aria-label="Sonraki"><LuChevronRight size={17} /></button></div>
         </div>
       </div>
+      <HolLine focus={focus} start={start} mode={mode} onPick={(d) => { setDir(d < focus ? -1 : 1); setFocus(d); }} />
       {mode === "ay" ? <MonthGrid key={title} dir={dir} focus={focus} tasks={tasksV} lists={lists} act={actV} openDay={(d) => { setFocus(d); setMode("hafta"); }} />
         : <WeekGrid key={start + cols} dir={dir} start={start} cols={cols} tasks={tasksV} lists={lists} act={actV} />}
       {vc && (
@@ -1259,9 +1314,10 @@ function ListRow({ x, L, act }) {
   const st = status(x);
   const until = !x.done && x.time && x.date === today() ? hm(x.time) - nowMin() : null;
   const hot = st === "r" ? "nowrow" : until != null && until >= 0 && until <= 30 ? "soonrow" : "";
+  const [so, setSo] = useState(false);
   const tog = () => { if (!x.done) { setLeaving(true); setTimeout(() => { act.toggle(x.id); setLeaving(false); }, 650); } else act.toggle(x.id); };
   return (
-    <div className={`lrow ${leaving ? "leaving" : ""} ${sc.on ? "picking" : ""} ${picked ? "picked" : ""} ${x.done ? "isdone" : ""} ${hot}`} style={{ "--rc": L[x.list]?.color || "var(--acc)", transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }} {...h}
+    <div className={`lrow ${so && subsOf(x).length ? "sub-open" : ""} ${leaving ? "leaving" : ""} ${sc.on ? "picking" : ""} ${picked ? "picked" : ""} ${x.done ? "isdone" : ""} ${hot}`} style={{ "--rc": L[x.list]?.color || "var(--acc)", transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging() ? "none" : undefined, "--sw": Math.min(1, -dx / 90), "--swr": Math.min(1, dx / 90) }} {...h}
       onClickCapture={(e) => { if (ate()) { e.stopPropagation(); e.preventDefault(); return; } if (sc.on) { e.stopPropagation(); e.preventDefault(); sc.toggle(x.id); } }}
       onContextMenu={(e) => { if (!isTouch()) { e.preventDefault(); act.actions?.([x.id]); } }}
       onDoubleClick={() => act.edit(x.id)} onClick={() => isTouch() && act.edit(x.id)}>
@@ -1272,9 +1328,12 @@ function ListRow({ x, L, act }) {
         <div className="lr-s">
           {x.date && <span className={st === "m" ? "late" : ""}>{dayLabel(x.date, true)}{x.time ? ` ${x.time}` : ""}</span>}
           {x.repeat !== "none" && <span><LuRepeat size={10} /> {REPEAT_L[x.repeat]}</span>}
+          {x.foc > 0 && <span className="fo-m"><LuTimer size={12} />{relMin(x.foc)}</span>}
           {x.note && <span className="nt">{x.note}</span>}
         </div>
+        {so && subsOf(x).length > 0 && <SubList x={x} act={act} color={L[x.list]?.color} />}
       </div>
+      <SubChip x={x} open={so} onClick={() => setSo((o) => !o)} />
       <button className="tb lr-e" onClick={(e) => { e.stopPropagation(); act.edit(x.id); }} aria-label="Düzenle"><LuPencil size={13} /></button>
       <span className="swdel"><LuTrash2 size={15} /></span>
     </div>
@@ -1295,7 +1354,7 @@ function TasksPage({ tasks, lists, act, listId }) {
       <div className="list-h rise">
         <h1 style={{ color }}><PageMenu />{list ? list.name : "Tüm Görevler"}</h1>
       </div>
-      <div className="rise" style={{ ...dly(0.05), marginBottom: 18 }}><QuickAdd lists={lists} defList={list?.id || "kisisel"} act={act} /></div>
+      <div className="rise" style={{ ...dly(0.05), marginBottom: 18 }}><QuickAdd lists={lists} defList={list?.id || "kisisel"} act={act} /><button className="tp-open" onClick={() => act.templates()}><LuLayoutTemplate size={15} />Şablondan ekle</button></div>
       {GROUPS.map(([g, label], gi) => {
         const items = open.filter((x) => groupOf(x, t) === g).sort(sortTasks);
         if (!items.length) return null;
@@ -1740,12 +1799,95 @@ function NotesPage({ notes, setNotes, tasks, lists, noteDay, setNoteDay, act }) 
 }
 
 /* ═════════ İPUÇLARI / AYARLAR ═════════ */
+/* ═════════ ŞABLONLAR ═════════ */
+// hazır şablonlar: t başlık, tm saat, dur süre, subs alt görevler
+const TPL0 = [
+  { id: "sabah", name: "Sabah rutini", icon: "sabah", items: [{ t: "Su iç, esne", tm: "07:00", dur: 10 }, { t: "Duş", tm: "07:15", dur: 15, icon: "dus" }, { t: "Kahvaltı", tm: "07:30", dur: 30 }, { t: "Günün planına bak", tm: "08:00", dur: 15, icon: "takvim" }] },
+  { id: "aksam", name: "Akşam rutini", icon: "aksam", items: [{ t: "Yarını planla", tm: "21:00", dur: 15, icon: "takvim" }, { t: "Mutfağı topla", tm: "21:15", dur: 20, icon: "buzdolabi" }, { t: "Kitap oku", tm: "21:45", dur: 30 }, { t: "Uykuya hazırlan", tm: "22:30", dur: 15 }] },
+  { id: "seyahat", name: "Seyahat hazırlığı", icon: "bavul", items: [{ t: "Belgeleri kontrol et", icon: "bilet", subs: ["Bilet", "Kimlik ya da pasaport", "Konaklama bilgisi"] }, { t: "Bavulu hazırla", subs: ["Kıyafet", "Şarj aleti", "Kişisel bakım", "İlaçlar"] }, { t: "Evi kapat", icon: "kapi", subs: ["Pencereler", "Ocak ve fişler", "Çöp"] }, { t: "Yola çıkış saatini belirle", icon: "saat" }] },
+  { id: "temizlik", name: "Haftalık temizlik", icon: "sprey", items: [{ t: "Çamaşırları yıka" }, { t: "Evi süpür", icon: "sprey" }, { t: "Banyoyu temizle", icon: "banyo" }, { t: "Mutfağı temizle", icon: "buzdolabi" }, { t: "Çöpleri çıkar" }] },
+  { id: "misafir", name: "Misafir hazırlığı", icon: "kahve", items: [{ t: "Market alışverişi", list: "alisveris", subs: ["İçecek", "Meyve", "Tatlı"] }, { t: "Evi topla", icon: "ev" }, { t: "Yemeği hazırla", icon: "tencere" }, { t: "Sofrayı kur", icon: "yemek" }] },
+  { id: "toplanti", name: "Toplantı hazırlığı", icon: "toplanti", items: [{ t: "Gündemi yaz", list: "is", icon: "kalem" }, { t: "Gündemi katılımcılara gönder", list: "is", icon: "gonder" }, { t: "Sunumu gözden geçir", list: "is" }, { t: "Toplantı notlarını paylaş", list: "is", icon: "not" }] },
+];
+// düzenlenebilir metin: her satır bir görev, baştaki saat saati, "-" ile başlayan satır üstündeki görevin alt görevi
+const tplText = (items) => items.map((i) => (i.tm ? i.tm + " " : "") + i.t + (i.subs || []).map((s) => "\n- " + s).join("")).join("\n");
+const tplParse = (txt, old = []) => {
+  const O = new Map(old.map((i) => [i.t, i])), out = [];
+  for (const raw of String(txt).split("\n")) {
+    const l = raw.trim(); if (!l) continue;
+    const s = /^[-–•*]\s*(.+)$/.exec(l); if (s && out.length) { const o = out[out.length - 1]; (o.subs = o.subs || []).push(s[1].slice(0, 140)); continue; }
+    const m = /^([01]?\d|2[0-3])[:.]([0-5]\d)\s+(.+)$/.exec(l), t = (m ? m[3] : s ? s[1] : l).slice(0, 140), { subs, tm, dur, ...rest } = O.get(t) || {};
+    out.push({ ...rest, t, ...(m ? { tm: pad(+m[1]) + ":" + m[2], dur: dur || 30 } : {}) });
+  }
+  return out.slice(0, 40);
+};
+function Templates({ init, lists, tpls, setTpls, act, notify, close }) {
+  // v: null liste · { pick: şablon } gün seçip ekle · { edit: şablon } yaz/düzenle
+  const [v, setV] = useState(() => {
+    const xs = init?.from; if (!xs?.length) return null;
+    const d0 = xs.map((x) => x.date).filter(Boolean).sort()[0];
+    return { edit: { name: xs.length === 1 ? xs[0].title : "", items: [...xs].sort(sortTasks).map((x) => ({ t: x.title, ...(x.time ? { tm: x.time, dur: x.dur } : {}), list: x.list, ...(x.icon ? { icon: x.icon } : {}), ...(x.prio ? { prio: x.prio } : {}), ...(subsOf(x).length ? { subs: x.subs.map((s) => s.t) } : {}), ...(x.date && d0 && x.date > d0 ? { off: diffDays(d0, x.date) } : {}) })) } };
+  });
+  const save = (t) => {
+    const mine = tpls.some((x) => x.id === t.id), prev = tpls, n = { id: mine ? t.id : uid(), name: t.name, items: t.items, ...(t.icon ? { icon: t.icon } : {}) };
+    setTpls(mine ? tpls.map((x) => (x.id === t.id ? n : x)) : [...tpls, n]); setV({ pick: n, mine: true });
+    notify("Şablon kaydedildi", { label: "Geri Al", run: () => setTpls(prev) }, "ok", t.name);
+  };
+  const del = (t) => { const prev = tpls; setTpls(tpls.filter((x) => x.id !== t.id)); setV(null); notify("Şablon silindi", { label: "Geri Al", run: () => setTpls(prev) }, "app", t.name); };
+  const row = (t, mine) => <button key={t.id} className="tp-c" onClick={() => setV({ pick: t, mine })}><IconTile k={t.icon || iconGuess(t.name) || "kontrol"} size={36} /><span><b>{t.name}</b><small>{t.items.length} görev · {t.items.slice(0, 3).map((i) => i.t).join(", ")}</small></span><LuChevronRight size={16} /></button>;
+  return (
+    <GlassPop label="Şablonlar" close={close}>
+      <div className="tp">
+        {!v ? <>
+          <b className="tp-h">Şablondan ekle</b>
+          {tpls.length > 0 && <><div className="ta-l">Şablonların</div><div className="tp-l">{tpls.map((t) => row(t, true))}</div></>}
+          <div className="ta-l">Hazır şablonlar</div>
+          <div className="tp-l">{TPL0.map((t) => row(t))}</div>
+          <button className="btn tp-new" onClick={() => setV({ edit: { name: "", items: [] } })}><LuPlus size={16} />Kendi şablonunu yaz</button>
+        </> : v.pick ? <TplPick key={v.pick.id} t={v.pick} mine={v.mine} act={act} back={() => setV(null)} close={close} edit={() => setV({ edit: v.pick, mine: v.mine })} del={() => del(v.pick)} />
+          : <TplEdit t={v.edit} mine={v.mine} back={() => (v.edit.id ? setV({ pick: v.edit, mine: v.mine }) : init?.from ? close() : setV(null))} save={save} />}
+      </div>
+    </GlassPop>
+  );
+}
+function TplPick({ t, mine, act, back, close, edit, del }) {
+  const td = today(), tm = addDays(td, 1), first = t.items.map((i) => i.tm).filter(Boolean).sort()[0];
+  const [day, setDay] = useState(first && hm(first) < nowMin() ? tm : td); // ilk saat geçtiyse yarın
+  const [off, setOff] = useState(() => new Set());
+  const sel = t.items.filter((_, i) => !off.has(i)), tog = (i) => setOff((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; });
+  const add = () => { act.addMany(sel.map((i) => ({ title: i.t, date: addDays(day, i.off || 0), time: i.tm || null, dur: i.dur, list: i.list, prio: i.prio, icon: i.icon || iconGuess(i.t), subs: i.subs?.map((s) => ({ id: uid(), t: s, d: false })) })), t.name); close(); };
+  return (
+    <>
+      <div className="tp-top"><button className="tb" onClick={back} aria-label="Şablonlara dön"><LuChevronLeft size={20} /></button><b>{t.name}</b><button className="btn" onClick={edit}><LuPencil size={13} />Düzenle</button></div>
+      <div className="ta-c"><button className={`chip ${day === td ? "on" : ""}`} onClick={() => setDay(td)}>Bugün</button><button className={`chip ${day === tm ? "on" : ""}`} onClick={() => setDay(tm)}>Yarın</button>
+        <label className={`chip rs-d ${day !== td && day !== tm ? "on" : ""}`}>{day !== td && day !== tm ? dayLabel(day, true) : "Tarih seç"}<input type="date" min={td} aria-label="Tarih seç" onChange={(e) => e.target.value && setDay(e.target.value)} /></label></div>
+      <ul className="tp-i">{t.items.map((i, k) => <li key={k}><button role="checkbox" aria-checked={!off.has(k)} className={off.has(k) ? "off" : ""} onClick={() => tog(k)}><span className={`ck ${off.has(k) ? "" : "on"}`} style={{ "--cc": "var(--acc)" }} aria-hidden="true"><LuCheck size={11} strokeWidth={3.6} /></span><span><b>{i.t}</b>{(i.off > 0 || i.subs?.length > 0) && <small>{[i.off > 0 && `${i.off} gün sonra`, i.subs?.length && i.subs.join(", ")].filter(Boolean).join(" · ")}</small>}</span>{i.tm && <em>{i.tm}</em>}</button></li>)}</ul>
+      <div className="tp-f">{mine && <button className="btn danger-t" onClick={del} aria-label="Şablonu sil"><LuTrash2 size={17} /></button>}<button className="btn pri" disabled={!sel.length} onClick={add}>{sel.length ? `${sel.length} görevi ekle` : "Görev seç"}</button></div>
+    </>
+  );
+}
+function TplEdit({ t, mine, back, save }) {
+  const [name, setName] = useState(t.name), [txt, setTxt] = useState(() => tplText(t.items)), items = tplParse(txt, t.items), ok = name.trim() && items.length;
+  return (
+    <>
+      <div className="tp-top"><button className="tb" onClick={back} aria-label="Geri"><LuChevronLeft size={20} /></button><b>{mine ? "Şablonu düzenle" : "Yeni şablon"}</b></div>
+      <input className="tp-n" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Şablonun adı" aria-label="Şablonun adı" />
+      <textarea className="tp-x" value={txt} onChange={(e) => setTxt(e.target.value)} rows={8} placeholder={"07:00 Kahvaltı\nÇantayı hazırla\n- Defter\n- Kalem"} aria-label="Görevler, her satıra bir tane" />
+      <p className="tp-s">Her satır bir görev. Başına saat yazabilirsin. “-” ile başlayan satır, üstündeki görevin alt görevi olur.</p>
+      <div className="tp-f"><button className="btn pri" disabled={!ok} onClick={() => save({ ...t, name: name.trim(), items })}>{items.length ? `Kaydet · ${items.length} görev` : "Kaydet"}</button></div>
+    </>
+  );
+}
+
 function Tips() {
   const tips = [
     ["Doğal dille ekle", "“yarın 14:00 diş hekimi 45 dk #kişisel acil” yaz: tarih, saat, süre, liste ve öncelik kendiliğinden ayrılır. Öncelik için acil, yüksek (ya da !) ve düşük kelimelerini kullanabilirsin. “her gün”, “hafta içi”, “cuma”, “12 aralık” da çalışır."],
     ["Takvimde sürükle", "Etkinliği tutup başka güne ya da saate sürükle; alt kenarından çekerek süresini uzat. Boş bir saate tıklayınca oraya plan eklenir."],
     ["Kaydır, tamamla", "Telefonda satırı sağa kaydırınca tamamlanır, sola kaydırınca silinir. Yanlışlıkla mı sildin? Bildirimdeki Geri Al ya da ⌘Z."],
     ["Klavyeyle takvim", "Takvimde ← → hafta değiştirir, T bugüne döner, H hafta, A ay görünümü."],
+    ["Alt görevler", "Bir planı açıp Gelişmiş seçenekler'den maddeler ekle: “süt”, “ekmek”, “yumurta”. Çok satırlı bir metni yapıştırırsan her satır ayrı madde olur. Listede 2/5 yazan düğmeye dokununca maddeler açılır, oradan işaretlersin."],
+    ["Şablonlar", "Sabah rutini ya da seyahat hazırlığı gibi hep aynı görevleri tek dokunuşla ekle. Kendi şablonunu yazabilir ya da bir göreve basılı tutup Şablon olarak kaydet'i seçebilirsin."],
+    ["Odak sayacı", "Göreve basılı tutup Odaklan'a dokun, süreyi seç. Çalıştığın süre göreve ve Verimlilik sayfasına eklenir."],
     ["Verilerin nerede?", "Giriş yaptıysan görevlerin, alışkanlıkların ve notların hesabınla buluta eşitlenir; aynı hesapla girdiğin her cihazda görünür. Giriş yapmadan kullanırken her şey yalnızca bu cihazda saklanır. Ayarlar'dan yedeğini kopyalayıp başka cihaza aktarabilirsin."],
   ];
   return (
@@ -1853,6 +1995,7 @@ function Settings({ pwa, push, acct, gcal, drive, prefs, setPrefs, clearSample, 
       <div className="box form rise" style={dly(0.1)}>
 <div className="fr"><div className="l">Metin boyutu<small>Sayfa içeriğindeki yazılar ve düğmeler</small></div><div className="seg">{[["s", "Küçük"], ["m", "Varsayılan"], ["l", "Büyük"]].map(([k, l]) => <button key={k} className={(prefs.textSize || "m") === k ? "on" : ""} aria-pressed={(prefs.textSize || "m") === k} onClick={() => set("textSize", k)}>{l}</button>)}</div></div>
         <div className="fr"><div className="l">Kart kenarlığı<small>Bugün sayfasındaki planlama kartlarının çerçevesi</small></div><div className="seg">{[["yok", "Yok"], ["ince", "İnce"], ["belirgin", "Belirgin"], ["renkli", "Renkli"]].map(([k, l]) => <button key={k} className={(prefs.cardBorder || "ince") === k ? "on" : ""} aria-pressed={(prefs.cardBorder || "ince") === k} onClick={() => set("cardBorder", k)}>{l}</button>)}</div></div>
+        {"setAppBadge" in navigator && <div className="fr"><div className="l">Simgede kalan görev sayısı<small>Ana ekrandaki ya da görev çubuğundaki Akış simgesinde bugün kalan görevler; iPhone'da bildirim izni gerekir</small></div><button className={`sw ${prefs.badge !== false ? "on" : ""}`} aria-pressed={prefs.badge !== false} aria-label="Simgede kalan görev sayısı" onClick={() => set("badge", prefs.badge === false)} /></div>}
         <div className="fr"><div className="l">Alışkanlıkları tek dokunuşla işaretle<small>Basılı tutmak yerine kısa dokunuş işaretler; ayrıntı için ⋯ düğmesi</small></div><button className={`sw ${prefs.hbOneTap ? "on" : ""}`} aria-pressed={!!prefs.hbOneTap} aria-label="Alışkanlıkları tek dokunuşla işaretle" onClick={() => set("hbOneTap", !prefs.hbOneTap)} /></div>
       </div>
       </>}
@@ -1971,7 +2114,30 @@ function ArchiveBox({ archive }) {
 
 /* ═════════ SHEETS & SPOTLIGHT ═════════ */
 // @lazy}
-function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
+/* plan penceresindeki alt görev düzenleyici: Enter yeni madde açar, çok satırlı yapıştırma maddelere bölünür */
+function SubEdit({ subs, set, pend, color, auto }) {
+  const [v, setV] = useState(""), inp = useRef(null);
+  pend.current = v;
+  const add = (txt) => { const a = subLines(txt).slice(0, Math.max(0, 50 - subs.length)).map((t) => ({ id: uid(), t, d: false })); if (a.length) set([...subs, ...a]); setV(""); };
+  const upd = (id, patch) => set(subs.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  const del = (id) => { set(subs.filter((s) => s.id !== id)); inp.current?.focus({ preventScroll: true }); };
+  return (
+    <section className="ts-g ts-subs" aria-label="Alt görevler">
+      {subs.map((s) => <div key={s.id} className={`sub-e ${s.d ? "on" : ""}`}>
+        <Check on={s.d} color={color} onClick={() => upd(s.id, { d: !s.d })} label={`${s.t}: ${s.d ? "işareti kaldır" : "işaretle"}`} />
+        <input value={s.t} maxLength={140} aria-label="Alt görev" onChange={(e) => upd(s.id, { t: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); inp.current?.focus(); } if (e.key === "Backspace" && !s.t) { e.preventDefault(); del(s.id); } }} />
+        <button className="sub-x" onClick={() => del(s.id)} aria-label={`${s.t || "Alt görev"}: kaldır`}><LuX size={15} /></button>
+      </div>)}
+      {subs.length < 50 && <div className="sub-e new"><LuPlus size={17} />
+        <input ref={inp} value={v} maxLength={140} autoFocus={auto} enterKeyHint="next" placeholder="Alt görev ekle" aria-label="Alt görev ekle" onChange={(e) => setV(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); add(v); } }}
+          onPaste={(e) => { const t = e.clipboardData?.getData("text") || ""; if (/\n/.test(t.trim())) { e.preventDefault(); add(v + t); } }} />
+        {v.trim() && <button className="sub-ok" onClick={() => { add(v); inp.current?.focus(); }}>Ekle</button>}
+      </div>}
+    </section>
+  );
+}
+function TaskSheet({ init, lists, close, onSave, onDelete, ai, onTemplates }) {
   const [swRef, swH] = useSwipeClose(close);
   const titleRef = useRef(null), t0 = useRef(performance.now());
   // dokunmatik ekranda klavye kendiliğinden açılmaz (iOS'ta açılırken zıplamasın); masaüstünde açılış bitince imleç başlığa gelir
@@ -2027,13 +2193,16 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
     try { r.start(); } catch { recRef.current = null; setRec(false); }
   };
   const ok = f.title.trim().length > 0;
-  const save = () => ok && onSave({ ...f, title: f.title.trim() });
+  // Ekle'ye basılmadan yazılı kalan alt görev de kaydedilir; boş bırakılan maddeler atılır
+  const subPend = useRef("");
+  const save = () => { if (!ok) return; const s = [...subsOf(f).filter((x) => x.t.trim()).map((x) => ({ ...x, t: x.t.trim() })), ...subLines(subPend.current).map((t) => ({ id: uid(), t, d: false }))]; onSave({ ...f, title: f.title.trim(), subs: s.length ? s : undefined }); };
   const lc = lists.find((l) => l.id === f.list)?.color;
   const [ipOpen, setIpOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [subOpen, setSubOpen] = useState(false);
   // gelişmiş seçenekler: varsayılandan farklı bir şey seçiliyse açık gelir
-  const [adv, setAdv] = useState(() => !!(init.end || (init.prio || 0) !== 0 || (init.repeat && init.repeat !== "none") || init.note));
-  const advSum = [lists.find((l) => l.id === f.list)?.name, (PRIOS.find(([n]) => n === (f.prio || 0)) || [])[1], f.repeat && f.repeat !== "none" ? REPEAT_L[f.repeat] : null, f.end ? "Çok günlü" : null, f.note ? "Not var" : null].filter(Boolean).join(" · ");
+  const [adv, setAdv] = useState(() => !!(init.end || (init.prio || 0) !== 0 || (init.repeat && init.repeat !== "none") || init.note || init.subs?.length));
+  const advSum = [lists.find((l) => l.id === f.list)?.name, (PRIOS.find(([n]) => n === (f.prio || 0)) || [])[1], f.repeat && f.repeat !== "none" ? REPEAT_L[f.repeat] : null, f.end ? "Çok günlü" : null, subsOf(f).length ? `${subDone(f)}/${subsOf(f).length} alt görev` : null, f.note ? "Not var" : null].filter(Boolean).join(" · ");
   // ikon seçilmemişse başlığa göre konuyla ilgili ikonu kendisi seçer; elle seçilince durur
   const autoIc = useRef(!hasIcon(init.icon));
   useEffect(() => { if (!autoIc.current) return; const g = iconGuess(f.title); setF((x) => (x.icon === (g || null) ? x : { ...x, icon: g || null })); }, [f.title]);
@@ -2043,7 +2212,7 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
       <div ref={swRef} className="sheet wide ts-bs" style={{ zIndex: 62 }} role="dialog" aria-label={editing ? "Planı düzenle" : "Yeni plan"} onKeyDown={(e) => { if (e.key === "Escape") close(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save(); }}>
         <div className="hb2-grab ts-grab" {...swH}><span /></div>
         <div className="sheet-b ts">
-          <div className="ts-head" {...swH}><b>{editing ? "Planı düzenle" : "Yeni plan"}</b></div>
+          <div className="ts-head" {...swH}><b>{editing ? "Planı düzenle" : "Yeni plan"}</b>{!editing && onTemplates && <button className="ts-tpl" onPointerDown={stopE} onClick={onTemplates}><LuLayoutTemplate size={15} />Şablonlar</button>}</div>
           {/* başlık + ikon */}
           <section className="ts-g">
             <div className="ts-title">
@@ -2081,6 +2250,7 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
             <span className="l">Gelişmiş seçenekler<small>{advSum}</small></span><LuChevronDown size={16} className="ch" />
           </button>
           {adv && <div className="ts-advb">
+          {(subOpen || subsOf(f).length > 0) && <SubEdit subs={subsOf(f)} set={(a) => set("subs", a.length ? a : undefined)} pend={subPend} color={lc} auto={subOpen && !init.subs?.length} />}
           {!f.time && <section className="ts-g">
             <div className="ts-row"><span className="ts-k">Bitiş</span>
               <div className="ts-v end-pick">
@@ -2095,7 +2265,11 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
             <div className="ts-orow"><span className="ts-k">Tekrar</span><div className="ts-chips rep" role="radiogroup" aria-label="Tekrar">{Object.entries(REPEAT_L).map(([k, l]) => <button key={k} role="radio" aria-checked={f.repeat === k} className={f.repeat === k ? "on" : ""} onClick={() => set("repeat", k)}>{l}</button>)}</div></div>
           </section>
           {noteOpen || f.note ? <section className="ts-g"><textarea className="ts-note" autoFocus={noteOpen && !f.note} value={f.note} onChange={(e) => set("note", e.target.value)} rows={2} placeholder="Not" aria-label="Not" /></section>
-            : <button className="ts-addnote" onClick={() => setNoteOpen(true)}><LuPlus size={15} />Not ekle</button>}
+            : null}
+          {(!(subOpen || subsOf(f).length > 0) || !(noteOpen || f.note)) && <div className="ts-adds">
+            {!(subOpen || subsOf(f).length > 0) && <button className="ts-addnote" onClick={() => setSubOpen(true)}><LuPlus size={15} />Alt görev ekle</button>}
+            {!(noteOpen || f.note) && <button className="ts-addnote" onClick={() => setNoteOpen(true)}><LuPlus size={15} />Not ekle</button>}
+          </div>}
           </div>}
         </div>
         <div className="sheet-f">
@@ -2105,6 +2279,75 @@ function TaskSheet({ init, lists, close, onSave, onDelete, ai }) {
       </div>
     </>
   );
+}
+
+/* ═════════ ODAK SAYACI ═════════ */
+const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}` : `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
+const runLeft = (r) => (r.end ? Math.max(0, r.end - Date.now()) : r.left || 0);
+// bitiş sesi: üç kısa nota; ses izni başlat düğmesine dokununca alınır
+let focusAC = null;
+const focusSound = {
+  arm: () => { try { focusAC = focusAC || new (window.AudioContext || window.webkitAudioContext)(); focusAC.resume?.(); } catch {} },
+  play: () => { try { const c = focusAC; if (!c) return; [659.25, 783.99, 1046.5].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.18; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.2, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.75); }); } catch {} },
+};
+const FocusRing = ({ p, size = 34, w = 4 }) => { const r = (size - w) / 2, c = 2 * Math.PI * r; return <svg className="f-ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true"><circle cx={size / 2} cy={size / 2} r={r} strokeWidth={w} className="tr" /><circle cx={size / 2} cy={size / 2} r={r} strokeWidth={w} className="pr" strokeDasharray={c} strokeDashoffset={c * (1 - Math.max(0, Math.min(1, p)))} transform={`rotate(-90 ${size / 2} ${size / 2})`} /></svg>; };
+function FocusBar({ run, ctl, open }) {
+  useNow(1000, !!run.end);
+  const left = runLeft(run), mola = run.k === "mola";
+  return (
+    <div className={`fbar ${mola ? "mola" : ""} ${run.end ? "" : "paused"}`}>
+      <button className="fb-m" onClick={open} aria-label={`${mola ? "Mola" : "Odak"}: ${mmss(left)} kaldı, ayrıntıyı aç`}><FocusRing p={left / run.ms} /><span><b>{mmss(left)}</b><small>{run.end ? (mola ? "Mola" : run.title || "Odak") : "Duraklatıldı"}</small></span></button>
+      <button className="fb-p" onClick={run.end ? ctl.pause : ctl.resume} aria-label={run.end ? "Duraklat" : "Devam et"}>{run.end ? <LuPause size={18} /> : <LuPlay size={18} />}</button>
+    </div>
+  );
+}
+function FocusPanel({ run, setup, def, task, ctl, act, close }) {
+  useNow(500, !!run?.end);
+  const [min, setMin] = useState(def);
+  // sayaç ekrandayken telefon ekranı kapanmasın (destekleyen cihazlarda)
+  useEffect(() => {
+    if (!run?.end || !navigator.wakeLock) return; let lk = null, off = false;
+    const get = () => document.visibilityState === "visible" && navigator.wakeLock.request("screen").then((l) => { if (off) l.release(); else lk = l; }).catch(() => {});
+    get(); document.addEventListener("visibilitychange", get);
+    return () => { off = true; document.removeEventListener("visibilitychange", get); lk?.release?.().catch(() => {}); };
+  }, [!!run?.end]);
+  const fin = setup?.fin, left = run ? runLeft(run) : 0, open = task && !task.done;
+  return (
+    <GlassPop label="Odak sayacı" close={close}>
+      <div className={`foc ${run?.k === "mola" || fin?.k === "mola" ? "mola" : ""}`}>
+        {fin ? <>
+          <b className="fo-t">{fin.k === "mola" ? "Mola bitti" : "Süre doldu"}</b>
+          <p className="fo-s">{fin.k === "mola" ? "Hazırsan yeni bir tura başla." : <>{fin.title && <>{fin.title} · </>}{relMin(setup.m)} odak süresi kaydedildi</>}</p>
+          <div className="fo-b">
+            {fin.k === "odak" && <button className="btn" onClick={() => ctl.start({ id: fin.id, title: fin.title, min: 5, k: "mola" })}><LuCoffee size={16} />5 dk mola</button>}
+            <button className={`btn ${fin.k === "mola" || !open ? "pri" : ""}`} onClick={() => ctl.start({ id: fin.id, title: fin.title, min: fin.k === "odak" ? Math.round(fin.ms / 6e4) : def })}><LuTimer size={16} />{fin.k === "mola" ? "Yeni tur" : "Bir tur daha"}</button>
+          </div>
+          {open && fin.k === "odak" && <button className="btn pri fo-w" onClick={() => { close(); act.toggle(task.id); }}><LuCheck size={16} strokeWidth={3} />Görevi tamamla</button>}
+          <button className="btn ghost fo-w" onClick={close}>Kapat</button>
+        </> : run ? <>
+          <b className="fo-t">{run.k === "mola" ? "Mola" : run.title || "Odak"}</b>
+          <div className="fo-ring" role="timer" aria-label={`${mmss(left)} kaldı`}><FocusRing p={left / run.ms} size={208} w={10} /><div><b>{mmss(left)}</b><small>{run.end ? `${relMin(Math.round(run.ms / 6e4))} ${run.k === "mola" ? "mola" : "odak"}` : "Duraklatıldı"}</small></div></div>
+          <div className="fo-b"><button className="btn" onClick={() => ctl.stop()}><LuSquare size={14} />Bitir</button><button className="btn pri" onClick={run.end ? ctl.pause : ctl.resume}>{run.end ? <><LuPause size={16} />Duraklat</> : <><LuPlay size={16} />Devam et</>}</button></div>
+          {open && run.k === "odak" && <button className="btn ghost fo-w" onClick={() => ctl.stop(true)}>Bitir ve görevi tamamla</button>}
+        </> : <>
+          <b className="fo-t">{setup.title || "Odak sayacı"}</b>
+          <p className="fo-s">{setup.title ? "Bu göreve ne kadar odaklanacaksın?" : "Ne kadar odaklanacaksın?"}</p>
+          <div className="fo-d" role="radiogroup" aria-label="Süre">{[15, 25, 45, 60].map((m) => <button key={m} role="radio" aria-checked={min === m} className={min === m ? "on" : ""} onClick={() => setMin(m)}><b>{m}</b><small>dk</small></button>)}</div>
+          <button className="btn pri fo-w" onClick={() => ctl.start({ id: setup.id, title: setup.title, min })}><LuPlay size={16} />Başlat</button>
+        </>}
+      </div>
+    </GlassPop>
+  );
+}
+/* "Paylaş › Akış" ile gelen metin → yeni plan taslağı: ilk satır başlık (tarih ve saat ayrılır), kalanı ve bağlantı not */
+function sharedToPlan(d, lists) {
+  const T = String(d.t || "").trim(), X = String(d.x || "").trim(), U = String(d.l || "").trim();
+  const isUrl = (s) => /^https?:\/\/\S+$/i.test(s), first = X.split("\n").map((s) => s.trim()).find((s) => s && !isUrl(s)) || "";
+  const src = first || T || X || U; if (!src) return null;
+  const p = isUrl(src) ? { title: src } : parseQuick(src.slice(0, 300), lists, "kisisel"), cap = (s) => (s ? s[0].toLocaleUpperCase("tr") + s.slice(1) : s);
+  let title = isUrl(src) ? src : cap((p.title || src).trim()); const long = title.length > 90; if (long) title = title.slice(0, 88).replace(/\s+\S*$/, "") + "…";
+  const parts = []; if (T && T !== src && !X.includes(T)) parts.push(T); if (X && (X !== src || long)) parts.push(X); if (U && !X.includes(U) && U !== src) parts.push(U);
+  return { title, ...(p.date ? { date: p.date } : {}), ...(p.time ? { time: p.time, date: p.date || today(), dur: p.dur || 30 } : {}), ...(p.prio ? { prio: p.prio } : {}), ...(p.repeat && p.repeat !== "none" ? { repeat: p.repeat } : {}), note: parts.join("\n").slice(0, 4000) };
 }
 
 const VIEWS = {
@@ -2130,7 +2373,7 @@ function Spotlight({ close, tasks, lists, go, act, inline, q: qIn, notes = {}, h
     const out = [];
     const p = q.trim() ? parseQuick(q, lists, "kisisel") : null;
     if (p && p.title) out.push({ g: "Ekle", label: `“${p.title}”`, sub: [p.date && dayLabel(p.date, true), p.time, L[p.list]?.name].filter(Boolean).join(" · "), icon: <LuPlus size={16} style={{ color: "var(--acc)" }} />, run: () => act.add(p) });
-    tasks.filter((x) => q.trim() && !x.gcal && (m(x.title) || (x.note && m(x.note)))).sort(sortTasks).slice(0, 7).forEach((x) => out.push({ g: "Görevler", label: x.title, sub: x.date ? `${dayLabel(x.date, true)}${x.time ? " " + x.time : ""}` : "", icon: <Check on={x.done} color={L[x.list]?.color} />, run: () => act.edit(x.id) }));
+    tasks.filter((x) => q.trim() && !x.gcal && (m(x.title) || (x.note && m(x.note)) || subsOf(x).some((s) => m(s.t)))).sort(sortTasks).slice(0, 7).forEach((x) => out.push({ g: "Görevler", label: x.title, sub: x.date ? `${dayLabel(x.date, true)}${x.time ? " " + x.time : ""}` : "", icon: <Check on={x.done} color={L[x.list]?.color} />, run: () => act.edit(x.id) }));
     // notlar: gün gün, eşleşen satır önizlemesiyle (en yeni gün önce)
     if (fq.length >= 2) {
       let n = 0;
@@ -2145,6 +2388,7 @@ function Spotlight({ close, tasks, lists, go, act, inline, q: qIn, notes = {}, h
       }
       habits.filter((h) => m(h.name)).slice(0, 4).forEach((h) => out.push({ g: "Alışkanlıklar", label: h.name, icon: <LuFlame size={16} style={{ color: "var(--pink, #FF6482)" }} />, run: () => go("aliskanliklar") }));
     }
+    [["Şablondan ekle", LuLayoutTemplate, () => act.templates()], ["Odak sayacı", LuTimer, () => act.focus()]].filter(([l]) => m(l)).forEach(([label, I, run]) => out.push({ g: "Araçlar", label, icon: <I size={16} style={{ color: "var(--acc)" }} />, run }));
         Object.entries(VIEWS).filter(([, v]) => m(v.label)).forEach(([k, v]) => out.push({ g: "Sayfalar", label: v.label, icon: <v.icon size={16} style={{ color: "var(--acc)" }} />, run: () => go(k) }));
     lists.filter((l) => m(l.name)).forEach((l) => out.push({ g: "Listeler", label: l.name, icon: <span className="dot" style={{ background: l.color, width: 10, height: 10 }} />, run: () => go("gorevler:" + l.id) }));
     return out;

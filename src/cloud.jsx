@@ -306,6 +306,8 @@ const mergeState = (b, l, r) => ({
   notes: mergeMap(b?.notes, l.notes, r.notes || {}),
   // eski sürümler "archive" alanını bilmez: alan yoksa silinmiş sayma, bu cihazdakini koru
   archive: Array.isArray(r.archive) ? mergeById(b?.archive, l.archive || [], r.archive) : (l.archive || []),
+  focus: r.focus && typeof r.focus === "object" ? mergeFocus(b?.focus, l.focus, r.focus) : (l.focus || {}),
+  tpls: Array.isArray(r.tpls) ? mergeById(b?.tpls, l.tpls || [], r.tpls) : (l.tpls || []),
 });
 
 // bugün, bir saat içinde başlayacak bir görev buluttakinden farklı mı?
@@ -382,7 +384,7 @@ function useCloudSync({ state, apply, notify, reset }) {
         const fresh = !R.base;
         // bu cihazda hesaba bağlı olmayan, kullanıcının kendi girdiği veriler varsa (örnekler hariç) taşımayı sor
         if (fresh) {
-          const own = { tasks: (cur.tasks || []).filter((t) => !t.seed && !t.gcal), habits: (cur.habits || []).filter((h) => !h.seed && !SEED_HABITS.includes(h.name)), notes: clearSampleNote(cur.notes || {}), lists: cur.lists || [], archive: cur.archive || [] };
+          const own = { tasks: (cur.tasks || []).filter((t) => !t.seed && !t.gcal), habits: (cur.habits || []).filter((h) => !h.seed && !SEED_HABITS.includes(h.name)), notes: clearSampleNote(cur.notes || {}), lists: cur.lists || [], archive: cur.archive || [], focus: cur.focus || {}, tpls: cur.tpls || [] };
           const nd = Object.keys(own.notes).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).length;
           if (own.tasks.length || own.habits.length || nd) setMig({ own, newAcct: !d.state, n: { t: own.tasks.length, h: own.habits.length, d: nd } });
         }
@@ -474,7 +476,7 @@ function useCloudSync({ state, apply, notify, reset }) {
   const migrate = useCallback(() => {
     if (!mig || !r.current.uid) return setMig(null);
     const cur = stRef.current, o = mig.own;
-    const next = mig.newAcct ? { ...cur, tasks: o.tasks, habits: o.habits, notes: o.notes, lists: o.lists.length ? o.lists : cur.lists, archive: o.archive } : { ...cur, ...mergeBackup(cur, o) };
+    const next = mig.newAcct ? { ...cur, tasks: o.tasks, habits: o.habits, notes: o.notes, lists: o.lists.length ? o.lists : cur.lists, archive: o.archive, focus: o.focus || {}, tpls: o.tpls || [] } : { ...cur, ...mergeBackup(cur, o) };
     apply(next); stRef.current = next; setMig(null); push();
     notify(`${mig.n.t} görev, ${mig.n.h} alışkanlık ve ${mig.n.d} günlük not hesabına taşındı`, null, "ok", "Veriler taşındı");
   }, [mig, apply, push, notify]);

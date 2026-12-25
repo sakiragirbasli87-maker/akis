@@ -1,14 +1,14 @@
 // Akış service worker: uygulama kabuğunu önbelleğe alır, çevrimdışı açılır.
-const VERSION = "akis-2026-12-23-48";
+const VERSION = "akis-2026-12-25-49";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png", "./icons/favicon.png"];
 
-const ASSETS = ["./assets/app-dfa27b6c.css", "./assets/c-DOYMNAGN.js", "./assets/c-JAIO4VXH.js", "./assets/main-GKXOBKZY.js", "./fonts/inter-400.woff", "./fonts/inter-500.woff", "./fonts/inter-600.woff", "./fonts/plexmono-400.woff"]; // derleme sırasında doldurulur: JS parçaları, stil, fontlar (adları içerik özetli)
+const ASSETS = ["./assets/app-b96d9de2.css", "./assets/c-357LQS3M.js", "./assets/c-V4HAO4DV.js", "./assets/main-O46NCCKC.js", "./fonts/inter-400.woff", "./fonts/inter-500.woff", "./fonts/inter-600.woff", "./fonts/plexmono-400.woff"]; // derleme sırasında doldurulur: JS parçaları, stil, fontlar (adları içerik özetli)
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE.concat(ASSETS))));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION) await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== VERSION && k !== "akis-paylas") await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -17,6 +17,18 @@ self.addEventListener("message", (e) => { if (e.data === "skip") self.skipWaitin
 const timeout = (ms) => new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms));
 self.addEventListener("fetch", (e) => {
   const req = e.request;
+  // "Paylaş › Akış" (Android): metin sunucuya gitmez; burada saklanır, uygulama açılınca yeni plana dönüşür
+  if (req.method === "POST" && req.url.startsWith(self.registration.scope + "paylas")) {
+    e.respondWith((async () => {
+      try {
+        const f = await req.formData(), g = (k) => String(f.get(k) || "").slice(0, 8000);
+        const c = await caches.open("akis-paylas");
+        await c.put("./paylas-veri", new Response(JSON.stringify({ t: g("title"), x: g("text"), l: g("url") }), { headers: { "content-type": "application/json" } }));
+        return Response.redirect("./?paylas=1", 303);
+      } catch { return Response.redirect("./", 303); }
+    })());
+    return;
+  }
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   // Firebase veri ve giriş istekleri her zaman ağdan gider
