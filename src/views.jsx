@@ -821,7 +821,7 @@ function GlassPop({ label, close, children }) {
     </div>
   );
 }
-function WeeklyReport({ tasks, habits, notes, lists, counts, ws: ws0, onClose, act, inline, pop }) {
+function WeeklyReport({ tasks, habits, notes, lists, counts, ws: ws0, act, inline, pop }) {
   const [ws, setWs] = useState(ws0 || weekStart(today()));
   const r = weekReport({ tasks, habits, notes, lists, counts, ws });
   const max = Math.max(1, ...r.doneBy), cur = ws === weekStart(today());
@@ -840,7 +840,7 @@ function WeeklyReport({ tasks, habits, notes, lists, counts, ws: ws0, onClose, a
           <em>{range}</em>
           <button className="dsum-b" disabled={cur} onClick={() => setWs(addDays(ws, 7))} aria-label="Sonraki hafta"><LuChevronRight size={15} /></button>
           <button className="dsum-b" onClick={copy} aria-label="Raporu kopyala" title="Kopyala"><LuCopy size={14} /></button>
-          {onClose && <button className="dsum-b" onClick={onClose} aria-label="Raporu kapat"><LuX size={15} /></button>}
+          {act?.receipt && <button className="dsum-b" onClick={() => act.receipt({ k: "hafta", ws })} aria-label="Fiş olarak göster" title="Fiş olarak göster"><LuReceiptText size={15} /></button>}
         </span>
       </div>
       <p className="dsum-hi">{r.done ? <>{cur ? "Bu hafta" : "O hafta"} <b>{r.done}</b> görev tamamladın{r.prevDone ? <>, {r.span < 7 ? "geçen haftanın aynı günlerine göre" : "geçen haftaya göre"} <span className={diff >= 0 ? "up" : "down"}>{diff >= 0 ? `${diff} fazla` : `${-diff} eksik`}</span></> : ""}.</> : cur ? "Bu hafta henüz tamamlanan görev yok." : "O hafta tamamlanan görev yok."}</p>
@@ -884,19 +884,6 @@ function daySummary({ tasks, habits = [], notes = {}, lists }) {
   const tm = tasks.filter((x) => !x.done && x.date === addDays(t, 1)).sort(sortTasks);
   if (tm.length && hr >= 15) lines.push({ k: "tom", ic: "cal", text: `Yarın ${tm.length} görev var${tm[0].time ? `; ilki ${tm[0].time} ${tm[0].title}` : ""}.` });
   return lines;
-}
-function DaySummary({ tasks, habits, notes, lists, act, onClose, pop }) {
-  const lines = daySummary({ tasks, habits, notes, lists });
-  const IC = { clock: LuClock, list: LuList, warn: LuTriangleAlert, flame: LuFlame, note: LuNotebookPen, cal: LuCalendar };
-  const copy = () => { navigator.clipboard?.writeText(lines.map((l) => l.text).join("\n")).then(() => act.notify?.("Özet kopyalandı", null, "ok")).catch(() => {}); };
-  return (
-    <div className={pop ? "dsum in-pop" : "box dsum rise"} role={pop ? undefined : "region"} aria-label={pop ? undefined : "Günün özeti"}>
-      <div className="dsum-h"><b><LuSun size={15} />Günün özeti</b><span><button className="dsum-b" onClick={copy} aria-label="Özeti kopyala" title="Kopyala"><LuCopy size={14} /></button><button className="dsum-b" onClick={onClose} aria-label="Özeti kapat"><LuX size={15} /></button></span></div>
-      <p className="dsum-hi">{lines[0].text}</p>
-      {lines.length > 1 && <ul>{lines.slice(1).map((l) => { const I = IC[l.ic] || LuList; return <li key={l.k} className={l.ic === "warn" ? "warn" : ""} onClick={l.task ? () => act.edit(l.task.id) : undefined}><I size={14} /><span>{l.text}</span></li>; })}</ul>}
-      {pop && act.closeDay && <DayClose tasks={tasks} act={act} onDone={onClose} />}
-    </div>
-  );
 }
 /* Akşam kapanışı: karar bekleyen her görev için Tamamla / Yarına / Tarih seç; "Günü kapat" hepsini uygular */
 function DayClose({ tasks, act, onDone }) {
@@ -965,15 +952,15 @@ function TodayPage({ tasks, lists, act, gev, go, counts, openDay, prefs, habits,
   }, [sumDue, rep, sum, t]);
   const closeRep = () => { store.set("wrSeen:" + lastWs, true); setRep(false); };
   const closeSum = () => { store.set("dsSeen:" + t, true); setSum(false); };
-  const popAct = (close) => ({ ...act, edit: (id) => { close(); act.edit(id); } });
+  // özetler fiş olarak açılır (pencere app.jsx'te); kapanınca bu gün/hafta görüldü sayılır
+  useEffect(() => { if (sum) act.receipt({ k: "gun", done: closeSum }); }, [sum]);
+  useEffect(() => { if (rep) act.receipt({ k: "hafta", done: closeRep }); }, [rep]);
   return (
     <>
       <h1 className="rise" style={dly(0.5)}><PageMenu />Bugün</h1>
       <p className="sub-h rise" style={dly(0.55)}>{GUN_L[dow(t)]}, {d.getDate()} {AY_L[d.getMonth()]}{HOL[t] ? <> · <span style={{ color: "var(--red)" }}>{HOL[t]}</span></> : null}
         {sumDue && <button className={`sum-btn ${sum ? "on" : ""}`} onClick={() => setSum(true)} aria-haspopup="dialog"><LuSun size={13} />Günün özeti</button>}{repDue && !rep && <button className="sum-btn wk" onClick={() => setRep(true)}><LuActivity size={13} />Haftalık rapor</button>}</p>
       {onClearSample && <div className="sample-row rise" style={dly(0.58)}><span>Örnek verileri görüyorsun.</span><button className="sum-btn clr" onClick={onClearSample}><LuTrash2 size={13} />Örnek verileri temizle</button></div>}
-      {sum && <GlassPop label="Günün özeti" close={closeSum}><DaySummary pop tasks={tasks} habits={habits} notes={notes} lists={lists} act={popAct(closeSum)} onClose={closeSum} /></GlassPop>}
-      {rep && <GlassPop label="Haftalık rapor" close={closeRep}><WeeklyReport pop tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} ws={lastWs} act={popAct(closeRep)} onClose={closeRep} /></GlassPop>}
       <div className="rise" style={{ ...dly(0.6), marginBottom: 20 }}><QuickAdd lists={lists} defList="kisisel" act={act} date={t} noteFirst placeholder="Bugüne ekle — örn. “16:30 kahve molası 15 dk”" /></div>
       <div className="row1">
         <DayFlow tasks={gev?.tasks || tasks} lists={gev?.lists || lists} act={gev?.act || act} go={go} />
@@ -1025,7 +1012,7 @@ function ProductivityPage({ counts, tasks, lists, openDay, archive = [], habits 
     <>
       <h1 className="rise"><PageMenu />Verimlilik</h1>
       <p className="sub-h rise" style={dly(0.05)}>Tamamlanan görevler ve alışkanlıklar, gün gün</p>
-      <WeeklyReport tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} inline />
+      <WeeklyReport tasks={tasks} habits={habits} notes={notes} lists={lists} counts={counts} act={act} inline />
       <div className="stat-row">
         {stats.map(([l, v, s, tr], i) => (
           <div key={l} className="box stat rise" style={dly(0.1 + i * 0.05)}>
@@ -2112,6 +2099,127 @@ function ArchiveBox({ archive }) {
   );
 }
 
+/* ═════════ FİŞ: günün ve haftanın özeti, yazıcıdan çıkan fiş görünümünde ═════════ */
+const FIS_MAX = 10;
+const fisCode = (k, d, n) => `AKIS-${k}-${d.replace(/-/g, "")}-${String(n).padStart(2, "0")}`;
+// barkod çizgileri koddan türetilir (süs; okutulmak için değil)
+const fisBars = (code) => { let h = 7; const o = []; for (let i = 0; i < 58; i++) { h = (h * 31 + code.charCodeAt(i % code.length) + i) >>> 0; o.push(1 + ((h >> 5) % 3)); } return o; };
+function fisDay({ tasks, habits = [], lists, focusLog = {} }, t = today(), nm = nowMin()) {
+  const L = Object.fromEntries(lists.map((l) => [l.id, l])), td = tasks.filter((x) => x.date === t).sort(sortTasks), dn = td.filter((x) => x.done).length;
+  const late = tasks.filter((x) => !x.done && x.date && x.date < t).length, tm = tasks.filter((x) => !x.done && x.date === addDays(t, 1)).length, d = pd(t);
+  const rows = td.slice(0, FIS_MAX).map((x) => { const st = status(x, t, nm); return { id: x.id, icon: hasIcon(x.icon) ? x.icon : iconGuess(x.title), color: L[x.list]?.color || "#0A84FF", title: x.title, sub: `${L[x.list]?.name || "Görev"} · ${ST_LABEL[st]}`, val: x.time || "Gün içi", tone: st }; });
+  const hb = habits.filter((h) => h.log?.[t]).length;
+  return {
+    head: "Günün fişi", title: `${d.getDate()} ${AY_L[d.getMonth()]} ${GUN_L[dow(t)]}`, cols: ["Görev", "Saat"], rows,
+    more: td.length > FIS_MAX ? `ve ${td.length - FIS_MAX} görev daha` : td.length ? "" : "Bugün için planlanmış görev yok.",
+    total: ["Tamamlanan", `${dn}/${td.length}`],
+    lines: [late ? ["Önceki günlerden geciken", `${late} görev`, "m"] : null, habits.length ? ["Alışkanlık", `${hb}/${habits.length}`] : null, focusLog[t] ? ["Odak süresi", relMin(focusLog[t])] : null, ["Yarın", tm ? `${tm} görev` : "boş"]].filter(Boolean),
+    stamp: !td.length ? "Boş gün" : dn === td.length ? "Tamam" : `%${Math.round((dn / td.length) * 100)} bitti`, code: fisCode("G", t, td.length),
+  };
+}
+function fisWeek({ tasks, habits = [], notes, lists, counts, focusLog = {} }, ws) {
+  const r = weekReport({ tasks, habits, notes, lists, counts, ws }), t = today(), max = Math.max(1, ...r.doneBy), cur = t >= r.ws && t <= r.we, a = pd(r.ws), b = pd(r.we);
+  const foc = r.days.reduce((n, d) => n + (focusLog[d] || 0), 0), diff = r.done - r.prevDone;
+  return {
+    r, cur, head: "Haftanın fişi", title: `${a.getDate()}${a.getMonth() === b.getMonth() ? "" : " " + AY_L[a.getMonth()]} – ${b.getDate()} ${AY_L[b.getMonth()]}`, cols: ["Gün", "Biten"],
+    rows: r.days.map((d, i) => ({ day: pd(d).getDate(), color: "#0A84FF", title: GUN_L[i], bar: r.doneBy[i] / max, val: d > t ? "—" : String(r.doneBy[i]), tone: d > t ? "f" : r.doneBy[i] ? "d" : "u" })),
+    more: "", total: [cur ? "Bu hafta" : "Haftanın toplamı", `${r.done} görev`],
+    lines: [
+      r.prevDone ? [r.span < 7 ? "Geçen haftanın aynı günleri" : "Geçen hafta", `${r.prevDone} (${diff >= 0 ? "+" : "−"}${Math.abs(diff)})`] : null,
+      r.rate != null ? ["Planlanandan biten", `${r.plannedDone}/${r.planned}`] : null,
+      r.done ? ["En verimli gün", GUN_L[r.busiest]] : null,
+      ...r.hab.slice(0, 5).map((h) => [h.name, `${h.n}/7 gün`]),
+      foc ? ["Odak süresi", relMin(foc)] : null,
+      r.left.length ? ["Bitmeyen", `${r.left.length} görev`, "m"] : null,
+      ["Gelecek hafta", r.next.length ? `${r.next.length} görev` : "boş"],
+    ].filter(Boolean),
+    stamp: !cur || dow(t) === 6 ? "Hafta tamam" : "Sürüyor", code: fisCode("H", ws, r.done),
+  };
+}
+const fisText = (m) => [`Akış · ${m.head}`, m.title, "", ...m.rows.map((x) => `${x.title} — ${x.val}${x.sub ? ` (${x.sub})` : ""}`), m.more, "", `${m.total[0]}: ${m.total[1]}`, ...m.lines.map(([a, b]) => `${a}: ${b}`)].filter((x, i, a) => x || a[i - 1]).join("\n");
+// ekrandaki fişi görsele çizer (3 kat çözünürlük); ikonlar ekrandaki SVG'lerden alınır
+async function fisPng(m, printed, el) {
+  await document.fonts?.ready;
+  const W = 340, M = 26, P = 22, S = 3, rh = 42, lh = 24, font = getComputedStyle(document.body).fontFamily, mono = "'IBM Plex Mono',ui-monospace,Menlo,monospace";
+  const H = 104 + 26 + m.rows.length * rh + (m.more ? 24 : 0) + 22 + 34 + m.lines.length * lh + 20 + 74 + 10;
+  const c = document.createElement("canvas"); c.width = (W + M * 2) * S; c.height = (H + M * 2) * S;
+  const g = c.getContext("2d"); g.scale(S, S); g.fillStyle = "#000"; g.fillRect(0, 0, W + M * 2, H + M * 2); g.translate(M, M);
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#1D2230"); bg.addColorStop(1, "#151924");
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H - 7); for (let x = W, k = 0; x > 0; x -= W / 34, k++) g.lineTo(x - W / 68, H), g.lineTo(x - W / 34, H - 7); g.closePath(); g.fillStyle = bg; g.fill();
+  const T = (s, x, y, f, col, al = "left", mw) => { g.font = f; g.fillStyle = col; g.textAlign = al; let v = String(s); if (mw && g.measureText(v).width > mw) { while (v.length > 1 && g.measureText(v + "…").width > mw) v = v.slice(0, -1); v = v.trimEnd() + "…"; } g.fillText(v, x, y); };
+  const dash = (y) => { g.strokeStyle = "rgba(255,255,255,.22)"; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.stroke(); g.setLineDash([]); };
+  const TX = "#F2F5FA", T2 = "#A9B2C3", AC = "#5AB0FF", OR = "#FFB340";
+  T(`✦ AKIŞ · ${m.head.toLocaleUpperCase("tr")} ✦`, W / 2, 32, `11px ${mono}`, AC, "center"); T(m.title, W / 2, 60, `600 22px ${font}`, TX, "center"); T(printed, W / 2, 80, `12px ${font}`, T2, "center");
+  dash(96); let y = 116; T(m.cols[0], P, y, `12px ${font}`, T2); T(m.cols[1], W - P, y, `12px ${font}`, T2, "right"); y += 12;
+  const tiles = [...el.querySelectorAll(".fis-ic")];
+  for (let i = 0; i < m.rows.length; i++) {
+    const x = m.rows[i]; g.globalAlpha = x.tone === "f" ? 0.5 : 1;
+    g.fillStyle = x.day ? "rgba(10,132,255,.22)" : x.color; g.beginPath(); g.roundRect(P, y + 7, 28, 28, 8); g.fill();
+    const svg = tiles[i]?.querySelector("svg");
+    if (x.day) T(x.day, P + 14, y + 26, `600 13px ${font}`, "#9CD0FF", "center");
+    else if (svg) { const n = svg.cloneNode(true); n.setAttribute("xmlns", "http://www.w3.org/2000/svg"); n.setAttribute("stroke", "#fff"); n.setAttribute("width", 64); n.setAttribute("height", 64); n.setAttribute("style", "color:#fff"); const im = new Image(); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(n.outerHTML); try { await im.decode(); g.drawImage(im, P + 6, y + 13, 16, 16); } catch {} }
+    else if (isEmo(x.icon)) T(x.icon, P + 14, y + 27, `16px ${font}`, "#fff", "center");
+    if (x.bar != null) { T(x.title, P + 38, y + 26, `500 14px ${font}`, TX); g.fillStyle = "rgba(255,255,255,.09)"; g.beginPath(); g.roundRect(P + 130, y + 18, 112, 6, 3); g.fill(); if (x.bar) { g.fillStyle = "#0A84FF"; g.beginPath(); g.roundRect(P + 130, y + 18, Math.max(6, 112 * x.bar), 6, 3); g.fill(); } }
+    else { T(x.title, P + 38, y + 19, `600 14px ${font}`, TX, "left", 190); T(x.sub, P + 38, y + 34, `11.5px ${font}`, x.tone === "m" ? OR : T2, "left", 190); }
+    T(x.val, W - P, y + 26, `14px ${mono}`, x.tone === "m" ? OR : TX, "right"); g.globalAlpha = 1; y += rh;
+  }
+  if (m.more) { T(m.more, W / 2, y + 16, `12.5px ${font}`, T2, "center"); y += 24; }
+  y += 10; dash(y); y += 32; T(m.total[0], P, y, `500 15px ${font}`, TX); T(m.total[1], W - P, y, `600 24px ${font}`, TX, "right"); y += 4;
+  for (const [a, b, tn] of m.lines) { y += lh; T(a, P, y, `13px ${font}`, T2, "left", 190); T(b, W - P, y, `13px ${mono}`, tn === "m" ? OR : TX, "right"); }
+  y += 16; dash(y); y += 14; let bx = P; const bars = fisBars(m.code), un = 178 / bars.reduce((a, b) => a + b, 0); bars.forEach((w, i) => { if (i % 2 === 0) { g.fillStyle = "#DCE3EE"; g.fillRect(bx, y, w * un, 30); } bx += w * un; });
+  T(m.code, P + 89, y + 45, `10.5px ${mono}`, T2, "center");
+  g.save(); g.translate(W - P - 45, y + 16); g.rotate(-0.1); g.strokeStyle = AC; g.lineWidth = 1.5; g.beginPath(); g.roundRect(-45, -14, 90, 28, 7); g.stroke(); T(m.stamp, 0, 4.5, `600 12.5px ${font}`, AC, "center", 82); g.restore();
+  return new Promise((ok) => c.toBlob(ok, "image/png"));
+}
+function Receipt({ init, close: close0, act, notify, ...data }) {
+  const [k, setK] = useState(init.k || "gun"), [ws, setWs] = useState(init.ws || weekStart(today())), [busy, setBusy] = useState(false);
+  const close = useCallback(() => { init.done?.(); close0(); }, []);
+  const [swRef] = useSwipeClose(close), paper = useRef(null), body = useRef(null);
+  const [now] = useState(() => new Date());
+  const m = k === "gun" ? fisDay(data) : fisWeek(data, ws), cur = ws === weekStart(today());
+  const printed = `Yazdırıldı: ${now.getDate()} ${AY[now.getMonth()]} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  useEffect(() => { const h = (e) => e.key === "Escape" && close(); addEventListener("keydown", h); return () => removeEventListener("keydown", h); }, []);
+  useEffect(() => { body.current?.scrollTo(0, 0); }, [k, ws]);
+  const save = async () => {
+    if (busy) return; setBusy(true);
+    try {
+      const b = await fisPng(m, printed, paper.current), name = `akis-${k === "gun" ? "gun" : "hafta"}-${k === "gun" ? today() : ws}.png`, f = new File([b], name, { type: "image/png" });
+      if (isTouch() && navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] });
+      else { const u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); notify("Fiş görsel olarak indirildi", null, "ok"); }
+    } catch (e) { if (e?.name !== "AbortError") notify("Fiş görsele çevrilemedi"); }
+    setBusy(false);
+  };
+  const copy = () => navigator.clipboard?.writeText(fisText(m)).then(() => notify("Fiş metin olarak kopyalandı", null, "ok")).catch(() => {});
+  const tap = (id) => { close(); act.edit(id); };
+  return (
+    <div className="fis-wrap" ref={swRef} role="dialog" aria-modal="true" aria-label={k === "gun" ? "Günün özeti" : "Haftalık özet"}>
+      <div className="fis-scrim" onClick={close} />
+      <div className="fis-top">
+        <div className="fis-seg" role="group" aria-label="Fiş türü">{[["gun", "Gün"], ["hafta", "Hafta"]].map(([v, l]) => <button key={v} className={k === v ? "on" : ""} aria-pressed={k === v} onClick={() => setK(v)}>{l}</button>)}</div>
+        {k === "hafta" && <span className="fis-nav"><button onClick={() => setWs(addDays(ws, -7))} aria-label="Önceki hafta"><LuChevronLeft size={18} /></button><button disabled={cur} onClick={() => setWs(addDays(ws, 7))} aria-label="Sonraki hafta"><LuChevronRight size={18} /></button></span>}
+        <button className="fis-x" onClick={close} aria-label="Kapat"><LuX size={18} /></button>
+      </div>
+      <div className="fis-slot" aria-hidden="true"><i key={k + ws} /></div>
+      <div className="fis-body" ref={body} onClick={(e) => e.target === e.currentTarget && close()}>
+        <div className="fis-clip"><div className="fis-out" key={k + ws}><article className="fis" ref={paper}>
+          <header><small>✦ Akış · {m.head} ✦</small><h2>{m.title}</h2><p>{printed}</p></header>
+          <div className="fis-cols"><span>{m.cols[0]}</span><span>{m.cols[1]}</span></div>
+          <ul>{m.rows.map((x, i) => { const R = x.id ? "button" : "div"; return (
+            <li key={x.id || i} className={`t-${x.tone}`}><R {...(x.id ? { onClick: () => tap(x.id) } : {})}>
+              <span className={`fis-ic ${x.day ? "day" : ""}`} style={x.day ? undefined : { background: x.color }}>{x.day || (x.icon ? <IconGlyph k={x.icon} size={16} /> : <LuCheck size={16} strokeWidth={2.6} />)}</span>
+              {x.bar != null ? <><b className="fis-d">{x.title}</b><span className="fis-bar"><i style={{ width: `${x.bar * 100}%` }} /></span></> : <span className="fis-t"><b>{x.title}</b><small>{x.sub}</small></span>}
+              <em>{x.val}</em></R></li>); })}</ul>
+          {m.more && <p className="fis-more">{m.more}</p>}
+          <dl><div className="big"><dt>{m.total[0]}</dt><dd>{m.total[1]}</dd></div>{m.lines.map(([a, b, tn], i) => <div key={i} className={tn ? "t-m" : ""}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
+          <footer><span className="fis-bc" aria-hidden="true"><span>{fisBars(m.code).map((w, i) => <i key={i} className={i % 2 ? "" : "k"} style={{ flexGrow: w }} />)}</span><small>{m.code}</small></span><strong>{m.stamp}</strong></footer>
+        </article></div></div>
+        {k === "gun" && now.getHours() >= 19 && act.closeDay && <div className="fis-after dsum"><DayClose tasks={data.tasks} act={act} onDone={close} /></div>}
+        {k === "hafta" && m.cur && m.r.left.length > 0 && <button className="btn fis-later" onClick={() => { act.postpone(m.r.left); }}>Bitmeyen {m.r.left.length} görevi yarına ertele</button>}
+      </div>
+      <div className="fis-act"><button className="btn" onClick={copy}><LuCopy size={16} />Kopyala</button><button className="btn pri" disabled={busy} onClick={save}>{isTouch() ? <LuShare size={16} /> : <LuDownload size={16} />}{isTouch() ? "Görsel olarak paylaş" : "Görsel olarak kaydet"}</button></div>
+    </div>
+  );
+}
 /* ═════════ SHEETS & SPOTLIGHT ═════════ */
 // @lazy}
 /* plan penceresindeki alt görev düzenleyici: Enter yeni madde açar, çok satırlı yapıştırma maddelere bölünür */

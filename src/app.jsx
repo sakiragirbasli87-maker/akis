@@ -146,7 +146,7 @@ function sampleHistory() {
 /* Bugün dışındaki sayfalar ayrı parçada: ilk açılışta yüklenmez */
 let lazyP = null;
 const lazyPages = () => (lazyP ??= import("./lazy.jsx").catch((e) => { lazyP = null; throw e; }));
-const LZ = Object.fromEntries(["Templates", "CalendarPage", "TasksPage", "HabitsRing", "ProductivityPage", "NotesPage", "Tips", "Settings"]
+const LZ = Object.fromEntries(["Templates", "Receipt", "CalendarPage", "TasksPage", "HabitsRing", "ProductivityPage", "NotesPage", "Tips", "Settings"]
   .map((n) => [n, React.lazy(() => lazyPages().then((m) => ({ default: m[n] })))]));
 
 function App() {
@@ -313,6 +313,7 @@ function App() {
       notify(xs.length > 1 ? `${xs.length} görev eklendi · ${dayLabel(arr[0].date, true)}` : `Eklendi: ${xs[0].title}`, { label: "Geri Al", run: restore }, "ok", name);
     },
     templates: (init) => setTplOpen(init || {}),
+    receipt: (init) => setFis(init || { k: "gun" }),
     focus: (id) => { const x = id ? st.current.tasks.find((y) => y.id === id) : null; setFpop(runRef.current ? "run" : { id: x?.id || null, title: x?.title || "" }); },
     subToggle: (id, sid) => {
       const x = st.current.tasks.find((y) => y.id === id); if (!x) return;
@@ -468,6 +469,7 @@ function App() {
   const setRun = (r) => { store.set("focusRun", r); runRef.current = r; setRunS(r); };
   const [fpop, setFpop] = useState(null); // null | "run" | { id, title } (süre seçimi) | { fin, m } (bitti)
   const [tplOpen, setTplOpen] = useState(null);
+  const [fis, setFis] = useState(null); // günün/haftanın özeti fişi
   const addFocus = (r, ms, day) => {
     const m = Math.round(ms / 6e4); if (r.k !== "odak" || m < 1) return 0;
     setFocusLog((f) => ({ ...f, [day]: (f[day] || 0) + m }));
@@ -866,6 +868,7 @@ function App() {
       </GlassPop>}
       {actSheet && <TaskActions ids={actSheet} tasks={tasks} lists={lists} act={act} close={(done) => { setActSheet(null); if (done === true) setPickIds(null); }} onPick={(id) => { setActSheet(null); setPickIds(new Set([id])); }} />}
       {pickIds && !actSheet && <SelBar ids={pickIds} tasks={tasks} act={act} clear={() => setPickIds(null)} more={() => setActSheet([...pickIds])} />}
+      {fis && <Suspense fallback={null}><LZ.Receipt init={fis} tasks={tasks} habits={habitsA} notes={notes} lists={lists} counts={counts} focusLog={focusLog} act={act} notify={notify} close={() => setFis(null)} /></Suspense>}
       {tplOpen && <Suspense fallback={null}><LZ.Templates init={tplOpen} lists={lists} tpls={tpls} setTpls={setTpls} act={act} notify={notify} close={() => setTplOpen(null)} /></Suspense>}
       {fpop && (fpop !== "run" || run) && <FocusPanel run={fpop === "run" ? run : null} setup={fpop !== "run" ? fpop : null} def={prefs.focusMin || 25} task={tasks.find((x) => x.id === (run?.id || fpop.id || fpop.fin?.id))} ctl={focusCtl} act={act} close={() => setFpop(null)} />}
       {resched && <Reschedule tasks={tasks} lists={lists} act={act} close={() => setResched(false)} />}
