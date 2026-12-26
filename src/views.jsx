@@ -2099,98 +2099,158 @@ function ArchiveBox({ archive }) {
   );
 }
 
-/* ═════════ FİŞ: günün ve haftanın özeti, yazıcıdan çıkan fiş görünümünde ═════════ */
-const FIS_MAX = 10;
-const fisCode = (k, d, n) => `AKIS-${k}-${d.replace(/-/g, "")}-${String(n).padStart(2, "0")}`;
+/* ═════════ FİŞ: günün ve haftanın özeti, yazıcıdan çıkan kasa fişi ═════════ */
+const FIS_MAX = 12, FIS_W = 324, FIS_P = 22;
+const fisUp = (s) => String(s).toLocaleUpperCase("tr");
+const fisCode = (k, d, n) => `AKS${k}${d.replace(/-/g, "")}${String(n).padStart(3, "0")}`;
 // barkod çizgileri koddan türetilir (süs; okutulmak için değil)
-const fisBars = (code) => { let h = 7; const o = []; for (let i = 0; i < 58; i++) { h = (h * 31 + code.charCodeAt(i % code.length) + i) >>> 0; o.push(1 + ((h >> 5) % 3)); } return o; };
+const fisBars = (code) => { let h = 7; const o = []; for (let i = 0; i < 83; i++) { h = (h * 31 + code.charCodeAt(i % code.length) + i) >>> 0; o.push(1 + ((h >>> 5) % 3)); } return o; };
 function fisDay({ tasks, habits = [], lists, focusLog = {} }, t = today(), nm = nowMin()) {
   const L = Object.fromEntries(lists.map((l) => [l.id, l])), td = tasks.filter((x) => x.date === t).sort(sortTasks), dn = td.filter((x) => x.done).length;
   const late = tasks.filter((x) => !x.done && x.date && x.date < t).length, tm = tasks.filter((x) => !x.done && x.date === addDays(t, 1)).length, d = pd(t);
-  const rows = td.slice(0, FIS_MAX).map((x) => { const st = status(x, t, nm); return { id: x.id, icon: hasIcon(x.icon) ? x.icon : iconGuess(x.title), color: L[x.list]?.color || "#0A84FF", title: x.title, sub: `${L[x.list]?.name || "Görev"} · ${ST_LABEL[st]}`, val: x.time || "Gün içi", tone: st }; });
-  const hb = habits.filter((h) => h.log?.[t]).length;
+  const rows = td.slice(0, FIS_MAX).map((x) => { const st = status(x, t, nm); return { id: x.id, title: x.title, sub: `${L[x.list]?.name || "Görev"}${st === "m" ? " / Gecikti" : st === "r" ? " / Şimdi" : ""}`, val: x.time || "--:--", tone: st, done: !!x.done }; });
   return {
-    head: "Günün fişi", title: `${d.getDate()} ${AY_L[d.getMonth()]} ${GUN_L[dow(t)]}`, cols: ["Görev", "Saat"], rows,
-    more: td.length > FIS_MAX ? `ve ${td.length - FIS_MAX} görev daha` : td.length ? "" : "Bugün için planlanmış görev yok.",
-    total: ["Tamamlanan", `${dn}/${td.length}`],
-    lines: [late ? ["Önceki günlerden geciken", `${late} görev`, "m"] : null, habits.length ? ["Alışkanlık", `${hb}/${habits.length}`] : null, focusLog[t] ? ["Odak süresi", relMin(focusLog[t])] : null, ["Yarın", tm ? `${tm} görev` : "boş"]].filter(Boolean),
-    stamp: !td.length ? "Boş gün" : dn === td.length ? "Tamam" : `%${Math.round((dn / td.length) * 100)} bitti`, code: fisCode("G", t, td.length),
+    head: "Günlük özet fişi", meta: [[`Tarih: ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`, GUN_L[dow(t)]]], no: `G-${String(diffDays(`${d.getFullYear()}-01-01`, t) + 1).padStart(4, "0")}`, cols: ["Görev", "Saat"], rows,
+    more: td.length > FIS_MAX ? `+ ${td.length - FIS_MAX} görev daha` : td.length ? "" : "Bugün için planlı görev yok",
+    sub: td.length ? [["Görev adedi", String(td.length)], ["Kalan", String(td.length - dn)]] : [], total: ["Biten", `${dn}/${td.length}`],
+    lines: [late ? ["Önceki günlerden geciken", String(late), "m"] : null, habits.length ? ["Alışkanlık", `${habits.filter((h) => h.log?.[t]).length}/${habits.length}`] : null, focusLog[t] ? ["Odak süresi", relMin(focusLog[t])] : null, ["Yarınki görev", String(tm)]].filter(Boolean),
+    stamp: !td.length ? "Boş gün" : dn === td.length ? "Tamamlandı" : `%${Math.round((dn / td.length) * 100)} bitti`, code: fisCode("G", t, td.length),
   };
 }
 function fisWeek({ tasks, habits = [], notes, lists, counts, focusLog = {} }, ws) {
   const r = weekReport({ tasks, habits, notes, lists, counts, ws }), t = today(), max = Math.max(1, ...r.doneBy), cur = t >= r.ws && t <= r.we, a = pd(r.ws), b = pd(r.we);
-  const foc = r.days.reduce((n, d) => n + (focusLog[d] || 0), 0), diff = r.done - r.prevDone;
+  const foc = r.days.reduce((n, d) => n + (focusLog[d] || 0), 0), diff = r.done - r.prevDone, f = (d) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}`;
   return {
-    r, cur, head: "Haftanın fişi", title: `${a.getDate()}${a.getMonth() === b.getMonth() ? "" : " " + AY_L[a.getMonth()]} – ${b.getDate()} ${AY_L[b.getMonth()]}`, cols: ["Gün", "Biten"],
-    rows: r.days.map((d, i) => ({ day: pd(d).getDate(), color: "#0A84FF", title: GUN_L[i], bar: r.doneBy[i] / max, val: d > t ? "—" : String(r.doneBy[i]), tone: d > t ? "f" : r.doneBy[i] ? "d" : "u" })),
-    more: "", total: [cur ? "Bu hafta" : "Haftanın toplamı", `${r.done} görev`],
+    r, cur, head: "Haftalık özet fişi", meta: [[`Dönem: ${f(a)} - ${f(b)}.${b.getFullYear()}`, ""]], no: `H-${r.ws.slice(2).replace(/-/g, "")}`, cols: ["Gün", "Biten"],
+    rows: r.days.map((d, i) => ({ title: `${pad(pd(d).getDate())} ${GUN_L[i]}`, bar: r.doneBy[i] / max, val: d > t ? "-" : String(r.doneBy[i]), tone: d > t ? "f" : "d" })),
+    more: "", sub: [r.prevDone ? [r.span < 7 ? "Geçen hafta (aynı günler)" : "Geçen hafta", String(r.prevDone)] : null, r.prevDone ? ["Fark", `${diff >= 0 ? "+" : "-"}${Math.abs(diff)}`] : null].filter(Boolean), total: ["Toplam biten", String(r.done)],
     lines: [
-      r.prevDone ? [r.span < 7 ? "Geçen haftanın aynı günleri" : "Geçen hafta", `${r.prevDone} (${diff >= 0 ? "+" : "−"}${Math.abs(diff)})`] : null,
-      r.rate != null ? ["Planlanandan biten", `${r.plannedDone}/${r.planned}`] : null,
-      r.done ? ["En verimli gün", GUN_L[r.busiest]] : null,
-      ...r.hab.slice(0, 5).map((h) => [h.name, `${h.n}/7 gün`]),
-      foc ? ["Odak süresi", relMin(foc)] : null,
-      r.left.length ? ["Bitmeyen", `${r.left.length} görev`, "m"] : null,
-      ["Gelecek hafta", r.next.length ? `${r.next.length} görev` : "boş"],
+      r.rate != null ? ["Planlanandan biten", `${r.plannedDone}/${r.planned}`] : null, r.done ? ["En verimli gün", GUN_L[r.busiest]] : null,
+      ...r.hab.slice(0, 5).map((h) => [h.name, `${h.n}/7`]), foc ? ["Odak süresi", relMin(foc)] : null,
+      r.left.length ? ["Bitmeyen", String(r.left.length), "m"] : null, ["Gelecek haftaki görev", String(r.next.length)],
     ].filter(Boolean),
     stamp: !cur || dow(t) === 6 ? "Hafta tamam" : "Sürüyor", code: fisCode("H", ws, r.done),
   };
 }
-const fisText = (m) => [`Akış · ${m.head}`, m.title, "", ...m.rows.map((x) => `${x.title} — ${x.val}${x.sub ? ` (${x.sub})` : ""}`), m.more, "", `${m.total[0]}: ${m.total[1]}`, ...m.lines.map(([a, b]) => `${a}: ${b}`)].filter((x, i, a) => x || a[i - 1]).join("\n");
-// ekrandaki fişi görsele çizer (3 kat çözünürlük); ikonlar ekrandaki SVG'lerden alınır
-async function fisPng(m, printed, el) {
-  await document.fonts?.ready;
-  const W = 340, M = 26, P = 22, S = 3, rh = 42, lh = 24, font = getComputedStyle(document.body).fontFamily, mono = "'IBM Plex Mono',ui-monospace,Menlo,monospace";
-  const H = 104 + 26 + m.rows.length * rh + (m.more ? 24 : 0) + 22 + 34 + m.lines.length * lh + 20 + 74 + 10;
-  const c = document.createElement("canvas"); c.width = (W + M * 2) * S; c.height = (H + M * 2) * S;
-  const g = c.getContext("2d"); g.scale(S, S); g.fillStyle = "#000"; g.fillRect(0, 0, W + M * 2, H + M * 2); g.translate(M, M);
-  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#1D2230"); bg.addColorStop(1, "#151924");
-  g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(W, H - 7); for (let x = W, k = 0; x > 0; x -= W / 34, k++) g.lineTo(x - W / 68, H), g.lineTo(x - W / 34, H - 7); g.closePath(); g.fillStyle = bg; g.fill();
-  const T = (s, x, y, f, col, al = "left", mw) => { g.font = f; g.fillStyle = col; g.textAlign = al; let v = String(s); if (mw && g.measureText(v).width > mw) { while (v.length > 1 && g.measureText(v + "…").width > mw) v = v.slice(0, -1); v = v.trimEnd() + "…"; } g.fillText(v, x, y); };
-  const dash = (y) => { g.strokeStyle = "rgba(255,255,255,.22)"; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(P, y); g.lineTo(W - P, y); g.stroke(); g.setLineDash([]); };
-  const TX = "#F2F5FA", T2 = "#A9B2C3", AC = "#5AB0FF", OR = "#FFB340";
-  T(`✦ AKIŞ · ${m.head.toLocaleUpperCase("tr")} ✦`, W / 2, 32, `11px ${mono}`, AC, "center"); T(m.title, W / 2, 60, `600 22px ${font}`, TX, "center"); T(printed, W / 2, 80, `12px ${font}`, T2, "center");
-  dash(96); let y = 116; T(m.cols[0], P, y, `12px ${font}`, T2); T(m.cols[1], W - P, y, `12px ${font}`, T2, "right"); y += 12;
-  const tiles = [...el.querySelectorAll(".fis-ic")];
-  for (let i = 0; i < m.rows.length; i++) {
-    const x = m.rows[i]; g.globalAlpha = x.tone === "f" ? 0.5 : 1;
-    g.fillStyle = x.day ? "rgba(10,132,255,.22)" : x.color; g.beginPath(); g.roundRect(P, y + 7, 28, 28, 8); g.fill();
-    const svg = tiles[i]?.querySelector("svg");
-    if (x.day) T(x.day, P + 14, y + 26, `600 13px ${font}`, "#9CD0FF", "center");
-    else if (svg) { const n = svg.cloneNode(true); n.setAttribute("xmlns", "http://www.w3.org/2000/svg"); n.setAttribute("stroke", "#fff"); n.setAttribute("width", 64); n.setAttribute("height", 64); n.setAttribute("style", "color:#fff"); const im = new Image(); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(n.outerHTML); try { await im.decode(); g.drawImage(im, P + 6, y + 13, 16, 16); } catch {} }
-    else if (isEmo(x.icon)) T(x.icon, P + 14, y + 27, `16px ${font}`, "#fff", "center");
-    if (x.bar != null) { T(x.title, P + 38, y + 26, `500 14px ${font}`, TX); g.fillStyle = "rgba(255,255,255,.09)"; g.beginPath(); g.roundRect(P + 130, y + 18, 112, 6, 3); g.fill(); if (x.bar) { g.fillStyle = "#0A84FF"; g.beginPath(); g.roundRect(P + 130, y + 18, Math.max(6, 112 * x.bar), 6, 3); g.fill(); } }
-    else { T(x.title, P + 38, y + 19, `600 14px ${font}`, TX, "left", 190); T(x.sub, P + 38, y + 34, `11.5px ${font}`, x.tone === "m" ? OR : T2, "left", 190); }
-    T(x.val, W - P, y + 26, `14px ${mono}`, x.tone === "m" ? OR : TX, "right"); g.globalAlpha = 1; y += rh;
-  }
-  if (m.more) { T(m.more, W / 2, y + 16, `12.5px ${font}`, T2, "center"); y += 24; }
-  y += 10; dash(y); y += 32; T(m.total[0], P, y, `500 15px ${font}`, TX); T(m.total[1], W - P, y, `600 24px ${font}`, TX, "right"); y += 4;
-  for (const [a, b, tn] of m.lines) { y += lh; T(a, P, y, `13px ${font}`, T2, "left", 190); T(b, W - P, y, `13px ${mono}`, tn === "m" ? OR : TX, "right"); }
-  y += 16; dash(y); y += 14; let bx = P; const bars = fisBars(m.code), un = 178 / bars.reduce((a, b) => a + b, 0); bars.forEach((w, i) => { if (i % 2 === 0) { g.fillStyle = "#DCE3EE"; g.fillRect(bx, y, w * un, 30); } bx += w * un; });
-  T(m.code, P + 89, y + 45, `10.5px ${mono}`, T2, "center");
-  g.save(); g.translate(W - P - 45, y + 16); g.rotate(-0.1); g.strokeStyle = AC; g.lineWidth = 1.5; g.beginPath(); g.roundRect(-45, -14, 90, 28, 7); g.stroke(); T(m.stamp, 0, 4.5, `600 12.5px ${font}`, AC, "center", 82); g.restore();
-  return new Promise((ok) => c.toBlob(ok, "image/png"));
+const fisText = (m) => [`Akış · ${m.head}`, m.meta[0].filter(Boolean).join(" "), "", ...m.rows.map((x) => `${x.id ? (x.done ? "[x] " : "[ ] ") : ""}${x.title} — ${x.val}${x.sub ? ` (${x.sub})` : ""}`), m.more, "", ...m.sub.map(([a, b]) => `${a}: ${b}`), `${m.total[0]}: ${m.total[1]}`, ...m.lines.map(([a, b]) => `${a}: ${b}`)].filter((x, i, a) => x || a[i - 1]).join("\n");
+/* Fişi düz kâğıt olarak çizer. Ekrandaki animasyon da paylaşılan görsel de bu tek çizimi kullanır. */
+function fisPaper(m, now, S) {
+  const W = FIS_W, P = FIS_P, R = W - P, INK = "#26282E", DIM = "#5D6068", RED = "#B3261E", BLUE = "#0B63CE", hit = [];
+  const F = (px, b) => `${b ? 700 : 400} ${px}px 'IBM Plex Mono',ui-monospace,Menlo,monospace`;
+  const c = document.createElement("canvas"); let g = c.getContext("2d"), draw = false, y = 0;
+  const T = (s, x, yy, f, col = INK, al = "left", mw = 0) => { if (!draw) return 0; g.font = f; g.fillStyle = col; g.textAlign = al; let v = String(s); if (mw && g.measureText(v).width > mw) { while (v.length > 1 && g.measureText(v + "…").width > mw) v = v.slice(0, -1); v = v.trimEnd() + "…"; } g.fillText(v, x, yy); return g.measureText(v).width; };
+  const rule = (ch) => { y += 15; if (draw) { g.font = F(12.5); const n = Math.floor((W - 2 * P) / g.measureText(ch).width), w = n * g.measureText(ch).width; T(ch.repeat(n), P + (W - 2 * P - w) / 2, y, F(12.5), DIM); } y += 4; };
+  const pair = (a, b, px = 13, bold = false, col = INK) => { y += Math.round(px * 1.55); const aw = T(fisUp(a), P, y, F(px, bold), col, "left", 208), bw = T(fisUp(b), R, y, F(px, bold), col, "right"); if (draw && !bold) { g.font = F(px); const dw = g.measureText(".").width, from = P + aw + dw, n = Math.floor((R - bw - dw - from) / dw); if (n > 1) T(".".repeat(n), R - bw - dw, y, F(px), "rgba(38,40,46,.38)", "right"); } };
+  const body = () => {
+    y = 50; T("AKIŞ", W / 2, y, F(34, true), INK, "center"); y += 22; T(fisUp(m.head), W / 2, y, F(13.5, true), INK, "center"); y += 8;
+    rule("-");
+    y += 16; T(fisUp(m.meta[0][0]), P, y, F(12.5)); T(fisUp(m.meta[0][1]), R, y, F(12.5), INK, "right");
+    y += 18; T(`SAAT: ${pad(now.getHours())}:${pad(now.getMinutes())}`, P, y, F(12.5)); T(`FİŞ NO: ${m.no}`, R, y, F(12.5), INK, "right");
+    rule("-"); y += 15; T(fisUp(m.cols[0]), P, y, F(12.5, true)); T(fisUp(m.cols[1]), R, y, F(12.5, true), INK, "right"); y += 4;
+    for (const x of m.rows) {
+      const col = x.tone === "m" ? RED : x.tone === "f" ? "#777A82" : INK, y0 = y;
+      if (x.bar != null) { y += 23; T(fisUp(x.title), P, y, F(13), col); T(x.val, R, y, F(13, true), col, "right"); if (draw && x.bar) { g.fillStyle = INK; const n = Math.max(1, Math.round(x.bar * 12)); for (let i = 0; i < n; i++) g.fillRect(P + 128 + i * 9, y - 9.5, 7, 10); } }
+      else {
+        y += 19; if (draw) { g.strokeStyle = col; g.lineWidth = 1.3; g.strokeRect(P + 0.7, y - 10, 10.5, 10.5); if (x.done) { g.lineWidth = 1.9; g.beginPath(); g.moveTo(P + 3, y - 5); g.lineTo(P + 5.4, y - 2.4); g.lineTo(P + 9.4, y - 7.8); g.stroke(); } }
+        T(fisUp(x.title), P + 20, y, F(13, true), col, "left", 206); T(x.val, R, y, F(13, true), col, "right");
+        y += 15; T(fisUp(x.sub), P + 20, y, F(11), x.tone === "m" ? RED : DIM, "left", 206); y += 4;
+      }
+      if (x.id) hit.push({ id: x.id, y: y0, h: y - y0, t: x });
+    }
+    if (m.more) { y += 20; T(fisUp(m.more), W / 2, y, F(12), DIM, "center"); }
+    rule("-"); for (const [a, b] of m.sub) pair(a, b);
+    y += 31; T(fisUp(m.total[0]), P, y, F(19, true)); T(m.total[1], R, y, F(26, true), INK, "right"); y += 2;
+    rule("="); for (const [a, b, tn] of m.lines) pair(a, b, 13, false, tn === "m" ? RED : INK);
+    rule("-"); const sy = y + 34; y += 70; // kaşe yeri
+    const bars = fisBars(m.code), un = (W - 2 * P) / bars.reduce((a, b) => a + b, 0); let bx = P; if (draw) bars.forEach((w, i) => { if (i % 2 === 0) { g.fillStyle = INK; g.fillRect(bx, y, w * un, 42); } bx += w * un; });
+    y += 57; T(m.code.split("").join(" "), W / 2, y, F(11), INK, "center"); y += 25; T("MALİ DEĞERİ YOKTUR", W / 2, y, F(11.5), DIM, "center"); y += 17; T("İYİ GÜNLER DİLERİZ", W / 2, y, F(11.5), DIM, "center"); y += 28;
+    return sy;
+  };
+  body(); const H = Math.ceil(y); hit.length = 0;
+  c.width = W * S; c.height = H * S; g = c.getContext("2d"); g.scale(S, S); draw = true;
+  // tırtıklı kesik kenarlar
+  g.beginPath(); g.moveTo(0, 5); const z = W / 40; for (let i = 0; i < 40; i++) { g.lineTo((i + 0.5) * z, 0); g.lineTo((i + 1) * z, 5); } g.lineTo(W, H - 5); for (let i = 40; i > 0; i--) { g.lineTo((i - 0.5) * z, H); g.lineTo((i - 1) * z, H - 5); } g.closePath(); g.save(); g.clip();
+  g.fillStyle = "#F6F5F0"; g.fillRect(0, 0, W, H);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < W * H / 90; i++) { g.fillStyle = rnd() < 0.5 ? "rgba(90,80,60,.05)" : "rgba(255,255,255,.55)"; g.fillRect(rnd() * W, rnd() * H, 0.6 + rnd() * 1.6, 0.6); } // kâğıt lifi
+  const sy = body();
+  g.globalCompositeOperation = "lighten"; for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(246,245,240,${0.05 + rnd() * 0.12})`; g.fillRect(0, rnd() * H, W, 0.5 + rnd()); } // termal baskı izi
+  g.restore();
+  const sc = document.createElement("canvas"); sc.width = 190 * S; sc.height = 64 * S; const k = sc.getContext("2d"); k.scale(S, S); k.strokeStyle = k.fillStyle = BLUE; k.lineWidth = 2.4; k.beginPath(); k.roundRect(6, 6, 178, 52, 7); k.stroke(); k.lineWidth = 1; k.beginPath(); k.roundRect(10.5, 10.5, 169, 43, 4); k.stroke();
+  k.font = F(20, true); k.textAlign = "center"; const st = fisUp(m.stamp), sw = k.measureText(st).width; k.save(); k.translate(95, 39); if (sw > 156) k.scale(156 / sw, 1); k.fillText(st, 0, 0); k.restore();
+  k.globalCompositeOperation = "destination-out"; for (let i = 0; i < 420; i++) { k.fillStyle = `rgba(0,0,0,${0.25 + rnd() * 0.6})`; k.fillRect(rnd() * 190, rnd() * 64, 0.5 + rnd() * 1.3, 0.5 + rnd() * 1.1); } // mürekkep dökülmeleri
+  return { c, sc, W, H, S, sy, hit };
 }
+const fisStamp = (g, p, x, y, q) => { if (q <= 0) return; const e = 1 - Math.pow(1 - Math.min(1, q), 3), s = 1.7 - 0.7 * e; g.save(); g.translate(x + p.W / 2 + 34, y + p.sy); g.rotate(-0.13); g.scale(s, s); g.globalAlpha = 0.9 * e; g.globalCompositeOperation = "multiply"; g.drawImage(p.sc, -95, -32, 190, 64); g.restore(); };
+/* Kâğıt şeritler hâlinde bükülür: her şeridin açısı toplanarak derinliği bulunur; öne gelen şerit genişler, eğimli olan gölgelenir */
+function fisFrame(g, p, o) {
+  const { len, neck, tip, wave, ph, top, cx } = o, step = 2, f = 760; let y = top, z = 0;
+  for (let d = 0; d < len && y < o.max; d += step) {
+    const h = Math.min(step, len - d), v = p.H - len + d;
+    const th = -neck * Math.exp(-d / 62) + tip * Math.exp(-(len - d) / 46) + wave * Math.sin(d / 74 - ph) * Math.min(1, d / 90);
+    z += Math.sin(th) * h; const dy = Math.cos(th) * h, k = f / (f - (z + neck * 58)), w = p.W * k;
+    g.drawImage(p.c, 0, v * p.S, p.c.width, h * p.S, cx - w / 2, y, w, dy * k + 0.7);
+    const sh = Math.max(-0.12, Math.min(0.5, -th * 0.42)); // aşağı bakan yüz koyulaşır
+    if (sh > 0.012) { g.fillStyle = `rgba(28,34,52,${sh})`; g.fillRect(cx - w / 2, y, w, dy * k + 0.1); }
+    y += dy * k;
+  }
+  return y;
+}
+const FIS_PAD = 34, FIS_TOP = 22;
 function Receipt({ init, close: close0, act, notify, ...data }) {
-  const [k, setK] = useState(init.k || "gun"), [ws, setWs] = useState(init.ws || weekStart(today())), [busy, setBusy] = useState(false);
+  const [k, setK] = useState(init.k || "gun"), [ws, setWs] = useState(init.ws || weekStart(today())), [busy, setBusy] = useState(false), [pap, setPap] = useState(null), [ready, setReady] = useState(false);
   const close = useCallback(() => { init.done?.(); close0(); }, []);
-  const [swRef] = useSwipeClose(close), paper = useRef(null), body = useRef(null);
+  const [swRef] = useSwipeClose(close), cv = useRef(null), body = useRef(null), slot = useRef(null), stampRef = useRef(null), runs = useRef(0);
   const [now] = useState(() => new Date());
-  const m = k === "gun" ? fisDay(data) : fisWeek(data, ws), cur = ws === weekStart(today());
-  const printed = `Yazdırıldı: ${now.getDate()} ${AY[now.getMonth()]} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const m = k === "gun" ? fisDay(data) : fisWeek(data, ws), cur = ws === weekStart(today()), text = fisText(m);
   useEffect(() => { const h = (e) => e.key === "Escape" && close(); addEventListener("keydown", h); return () => removeEventListener("keydown", h); }, []);
-  useEffect(() => { body.current?.scrollTo(0, 0); }, [k, ws]);
+  // veri, tür ya da hafta değişince yeni kâğıt basılır
+  useEffect(() => { let off = false; setReady(false); body.current?.scrollTo(0, 0);
+    const fonts = Promise.all(["400 13px 'IBM Plex Mono'", "700 13px 'IBM Plex Mono'"].map((f) => document.fonts?.load(f, "AŞİ"))).catch(() => {});
+    Promise.race([fonts, new Promise((r) => setTimeout(r, 1200))]).then(() => { if (!off) setPap(fisPaper(m, now, Math.min(3, Math.max(2, window.devicePixelRatio || 1)))); });
+    return () => { off = true; };
+  }, [text]);
+  useEffect(() => {
+    const c = cv.current; if (!c || !pap) return;
+    const D = Math.min(3, window.devicePixelRatio || 1), CW = pap.W + FIS_PAD * 2, CH = pap.H + FIS_TOP + 40, g = c.getContext("2d"); let raf = 0, t0 = 0;
+    c.width = Math.round(CW * D); c.height = Math.round(CH * D);
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches || !!document.querySelector(".nomotion"), PR = runs.current++ ? 1.35 : 2.1, LED = slot.current;
+    const ease = (x) => { const a = 0.16, v = 1 / (1 - a); return x < a ? (v * x * x) / (2 * a) : x > 1 - a ? 1 - (v * (1 - x) * (1 - x)) / (2 * a) : v * (x - a / 2); }; // yumuşak kalkış ve duruş, arada sabit hız
+    const final = () => { g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, CW, CH); g.drawImage(pap.c, FIS_PAD, FIS_TOP, pap.W, pap.H); LED?.classList.remove("on"); setReady(true); };
+    if (still) { final(); return; }
+    LED?.classList.add("on");
+    const tick = (n) => {
+      t0 = t0 || n; const t = (n - t0) / 1000 - 0.15;
+      if (t > PR + 1.35) return final();
+      raf = requestAnimationFrame(tick); if (t < 0) return;
+      const pr = Math.min(1, t / PR), r = Math.max(0, t - PR - 0.12), len = Math.max(1, pap.H * ease(pr)); // r: kopup serbest kalma süresi
+      const damp = Math.exp(-r * 4.6), sw = r ? damp * Math.cos(r * 8.5) : 1, drop = r ? FIS_TOP * (1 - Math.exp(-r * 6) * Math.cos(r * 7.5)) : 0, grow = Math.min(1, len / 110), end = Math.max(0, 1 - Math.max(0, r - 0.9) / 0.3);
+      g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, CW, CH); g.imageSmoothingQuality = "high";
+      fisFrame(g, pap, { len, neck: 0.62 * grow * sw * end, tip: 0.55 * grow * (r ? sw * 0.8 : 1) * end, wave: 0.075 * (r ? damp : 1) * end, ph: t * 3.4, top: drop, cx: CW / 2, max: body.current ? body.current.scrollTop + body.current.clientHeight + 8 : CH });
+      if (damp > 0.03) { const s = g.createLinearGradient(0, 0, 0, 30); s.addColorStop(0, `rgba(6,9,18,${0.62 * (r ? damp : 1)})`); s.addColorStop(1, "rgba(6,9,18,0)"); g.globalCompositeOperation = "source-atop"; g.fillStyle = s; g.fillRect(0, 0, CW, 30); g.globalCompositeOperation = "source-over"; } // yazıcı ağzının gölgesi
+      if (pr >= 1) LED?.classList.remove("on");
+    };
+    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
+  }, [pap]);
+  // kaşe, ekranda göründüğü anda vurulur (uzun fişte aşağı kaydırınca)
+  useEffect(() => {
+    const el = stampRef.current; if (!ready || !el || !pap) return;
+    el.width = pap.sc.width; el.height = pap.sc.height; el.getContext("2d").drawImage(pap.sc, 0, 0);
+    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { el.classList.add("hit"); io.disconnect(); } }, { root: body.current, threshold: 0.9 });
+    io.observe(el); return () => io.disconnect();
+  }, [ready, pap]);
   const save = async () => {
     if (busy) return; setBusy(true);
     try {
-      const b = await fisPng(m, printed, paper.current), name = `akis-${k === "gun" ? "gun" : "hafta"}-${k === "gun" ? today() : ws}.png`, f = new File([b], name, { type: "image/png" });
+      const p = fisPaper(m, now, 3), M = 30, o = document.createElement("canvas"); o.width = (p.W + 2 * M) * 3; o.height = (p.H + 2 * M) * 3;
+      const g = o.getContext("2d"); g.scale(3, 3); g.fillStyle = "#0A0C12"; g.fillRect(0, 0, o.width, o.height); g.drawImage(p.c, M, M, p.W, p.H); fisStamp(g, p, M, M, 1);
+      const b = await new Promise((ok) => o.toBlob(ok, "image/png")), name = `akis-${k === "gun" ? "gun" : "hafta"}-${k === "gun" ? today() : ws}.png`, f = new File([b], name, { type: "image/png" });
       if (isTouch() && navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] });
       else { const u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); notify("Fiş görsel olarak indirildi", null, "ok"); }
     } catch (e) { if (e?.name !== "AbortError") notify("Fiş görsele çevrilemedi"); }
     setBusy(false);
   };
-  const copy = () => navigator.clipboard?.writeText(fisText(m)).then(() => notify("Fiş metin olarak kopyalandı", null, "ok")).catch(() => {});
-  const tap = (id) => { close(); act.edit(id); };
+  const copy = () => navigator.clipboard?.writeText(text).then(() => notify("Fiş metin olarak kopyalandı", null, "ok")).catch(() => {});
   return (
     <div className="fis-wrap" ref={swRef} role="dialog" aria-modal="true" aria-label={k === "gun" ? "Günün özeti" : "Haftalık özet"}>
       <div className="fis-scrim" onClick={close} />
@@ -2199,22 +2259,15 @@ function Receipt({ init, close: close0, act, notify, ...data }) {
         {k === "hafta" && <span className="fis-nav"><button onClick={() => setWs(addDays(ws, -7))} aria-label="Önceki hafta"><LuChevronLeft size={18} /></button><button disabled={cur} onClick={() => setWs(addDays(ws, 7))} aria-label="Sonraki hafta"><LuChevronRight size={18} /></button></span>}
         <button className="fis-x" onClick={close} aria-label="Kapat"><LuX size={18} /></button>
       </div>
-      <div className="fis-slot" aria-hidden="true"><i key={k + ws} /></div>
+      <div className="fis-slot" ref={slot} aria-hidden="true"><i /></div>
       <div className="fis-body" ref={body} onClick={(e) => e.target === e.currentTarget && close()}>
-        <div className="fis-clip"><div className="fis-out" key={k + ws}><article className="fis" ref={paper}>
-          <header><small>✦ Akış · {m.head} ✦</small><h2>{m.title}</h2><p>{printed}</p></header>
-          <div className="fis-cols"><span>{m.cols[0]}</span><span>{m.cols[1]}</span></div>
-          <ul>{m.rows.map((x, i) => { const R = x.id ? "button" : "div"; return (
-            <li key={x.id || i} className={`t-${x.tone}`}><R {...(x.id ? { onClick: () => tap(x.id) } : {})}>
-              <span className={`fis-ic ${x.day ? "day" : ""}`} style={x.day ? undefined : { background: x.color }}>{x.day || (x.icon ? <IconGlyph k={x.icon} size={16} /> : <LuCheck size={16} strokeWidth={2.6} />)}</span>
-              {x.bar != null ? <><b className="fis-d">{x.title}</b><span className="fis-bar"><i style={{ width: `${x.bar * 100}%` }} /></span></> : <span className="fis-t"><b>{x.title}</b><small>{x.sub}</small></span>}
-              <em>{x.val}</em></R></li>); })}</ul>
-          {m.more && <p className="fis-more">{m.more}</p>}
-          <dl><div className="big"><dt>{m.total[0]}</dt><dd>{m.total[1]}</dd></div>{m.lines.map(([a, b, tn], i) => <div key={i} className={tn ? "t-m" : ""}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
-          <footer><span className="fis-bc" aria-hidden="true"><span>{fisBars(m.code).map((w, i) => <i key={i} className={i % 2 ? "" : "k"} style={{ flexGrow: w }} />)}</span><small>{m.code}</small></span><strong>{m.stamp}</strong></footer>
-        </article></div></div>
-        {k === "gun" && now.getHours() >= 19 && act.closeDay && <div className="fis-after dsum"><DayClose tasks={data.tasks} act={act} onDone={close} /></div>}
-        {k === "hafta" && m.cur && m.r.left.length > 0 && <button className="btn fis-later" onClick={() => { act.postpone(m.r.left); }}>Bitmeyen {m.r.left.length} görevi yarına ertele</button>}
+        <div className="fis-stage" style={pap ? { width: pap.W + FIS_PAD * 2, height: pap.H + FIS_TOP + 40 } : { height: 400 }}>
+          <canvas ref={cv} aria-hidden="true" /><p className="fis-sr">{text}</p>
+          {ready && pap && <canvas ref={stampRef} className="fis-st" aria-hidden="true" style={{ left: FIS_PAD + pap.W / 2 + 34 - 95, top: FIS_TOP + pap.sy - 32 }} />}
+          {ready && pap?.hit.map((h) => <button key={h.id} className="fis-hit" style={{ top: h.y + FIS_TOP + 1, height: h.h, left: FIS_PAD + 12, right: FIS_PAD + 12 }} aria-label={`${h.t.title} görevini aç`} onClick={() => { close(); act.edit(h.id); }} />)}
+        </div>
+        {ready && k === "gun" && now.getHours() >= 19 && act.closeDay && <div className="fis-after dsum"><DayClose tasks={data.tasks} act={act} onDone={close} /></div>}
+        {ready && k === "hafta" && m.cur && m.r.left.length > 0 && <button className="btn fis-later" onClick={() => act.postpone(m.r.left)}>Bitmeyen {m.r.left.length} görevi yarına ertele</button>}
       </div>
       <div className="fis-act"><button className="btn" onClick={copy}><LuCopy size={16} />Kopyala</button><button className="btn pri" disabled={busy} onClick={save}>{isTouch() ? <LuShare size={16} /> : <LuDownload size={16} />}{isTouch() ? "Görsel olarak paylaş" : "Görsel olarak kaydet"}</button></div>
     </div>

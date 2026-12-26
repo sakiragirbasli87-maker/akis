@@ -2643,7 +2643,7 @@ html.sheet-up .tabbar,html.sheet-up .tedge{transform:translateY(calc(100% + 24px
 
 /* ───────── fiş: günün/haftanın özeti ───────── */
 .fis-wrap{position:fixed;inset:0;z-index:44;display:flex;flex-direction:column;align-items:center;padding:calc(var(--sat,0px) + 10px) 0 0}
-.fis-scrim{position:absolute;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:fade .2s both}
+.fis-scrim{position:absolute;inset:0;background:rgba(0,0,0,.94);animation:fade .25s both}
 .fis-top,.fis-act{position:relative;z-index:3;width:min(400px,100%);padding:0 16px;display:flex;align-items:center;gap:8px;flex:none}
 .fis-seg{display:flex;padding:3px;border-radius:22px;background:rgba(255,255,255,.1)}
 .fis-seg button{min-width:72px;height:38px;padding:0 14px;border-radius:19px;font-size:15px;font-weight:500;color:var(--tx2);cursor:pointer}
@@ -2651,49 +2651,20 @@ html.sheet-up .tabbar,html.sheet-up .tedge{transform:translateY(calc(100% + 24px
 .fis-nav{display:flex;gap:4px}
 .fis-nav button,.fis-x{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
 .fis-nav button:disabled{opacity:.35}.fis-x{margin-left:auto}
-.fis-slot{position:relative;z-index:2;flex:none;width:min(366px,calc(100% - 24px));height:16px;margin-top:14px;border-radius:8px;background:linear-gradient(#0b0d12,#1a1f2b);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 -5px 6px rgba(0,0,0,.8)}
-.fis-slot i{position:absolute;right:10px;top:5px;width:6px;height:6px;border-radius:3px;background:var(--acc);box-shadow:0 0 8px var(--acc);animation:fisLed .3s steps(2) 6}
-.fis-body{position:relative;z-index:1;flex:1;min-height:0;width:100%;margin-top:-8px;padding:0 0 20px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;align-items:center}
-.fis-clip{flex:none;overflow:hidden;width:min(376px,100%);padding:0 18px 26px;perspective:900px}
-.fis-out{animation:fisPrint 1.7s linear both;filter:drop-shadow(0 14px 22px rgba(0,0,0,.6))}
-.fis{color:#F2F5FA;padding:28px 22px 26px;background:linear-gradient(rgba(0,0,0,.5),transparent 26px),linear-gradient(#1D2230,#151924);transform-origin:top;animation:fisCurl 2.1s ease-out both;
-  -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50% 100%/12px 7px repeat-x,linear-gradient(#000 0 0) 0 0/100% calc(100% - 6.5px) no-repeat;
-  mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50% 100%/12px 7px repeat-x,linear-gradient(#000 0 0) 0 0/100% calc(100% - 6.5px) no-repeat}
-.fis header{text-align:center;padding-bottom:14px;border-bottom:1px dashed rgba(255,255,255,.22)}
-.fis header small{font-family:'IBM Plex Mono',var(--mono);font-size:11.5px;color:#5AB0FF;text-transform:uppercase;letter-spacing:.04em}
-.fis header h2{margin:6px 0 2px;font-size:22px;font-weight:600;letter-spacing:-.01em}
-.fis header p{margin:0;font-size:12.5px;color:#A9B2C3}
-.fis-cols{display:flex;justify-content:space-between;padding:10px 0 2px;font-size:12.5px;color:#A9B2C3}
-.fis ul{list-style:none;margin:0;padding:0}
-.fis li>*{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;text-align:left}
-.fis li>button{cursor:pointer}
-.fis-ic{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:600}
-.fis-ic .iglyph{color:#fff!important;margin:0}.fis-ic.day{background:rgba(10,132,255,.22);color:#9CD0FF}
-.fis-t{flex:1;min-width:0;display:flex;flex-direction:column}
-.fis-t b,.fis-t small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fis-t b{font-size:15px;font-weight:600;line-height:1.25}.fis-t small{font-size:12.5px;color:#A9B2C3}
-.fis em,.fis dd{font-family:'IBM Plex Mono',var(--mono);font-style:normal;font-variant-numeric:tabular-nums}
-.fis li em{flex:none;font-size:14px;margin-left:auto}
-.fis-d{width:86px;flex:none;font-size:15px;font-weight:500}
-.fis-bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden}.fis-bar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
-.fis .t-m small,.fis .t-m em,.fis .t-m dd{color:#FFB340}.fis .t-f{opacity:.5}
-.fis-more{margin:6px 0 2px;text-align:center;font-size:13px;color:#A9B2C3}
-.fis dl{margin:8px 0 0;padding:12px 0 14px;border:dashed rgba(255,255,255,.22);border-width:1px 0}
-.fis dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:3px 0;font-size:14px}
-.fis dt{color:#A9B2C3;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fis dd{margin:0;flex:none}
-.fis .big dt{color:#F2F5FA;font-size:16px;font-weight:500}.fis .big dd{font-family:inherit;font-size:25px;font-weight:600;letter-spacing:-.02em}
-.fis footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-top:14px}
-.fis-bc{width:176px;flex:0 1 auto;text-align:center}.fis-bc>span{display:flex;height:30px}.fis-bc i{flex:1 1 0}.fis-bc i.k{background:#DCE3EE}
-.fis-bc small{font-family:'IBM Plex Mono',var(--mono);font-size:11px;color:#A9B2C3;white-space:nowrap}
-.fis strong{flex:none;padding:5px 10px;border:1.5px solid #5AB0FF;border-radius:7px;color:#5AB0FF;font-size:13px;font-weight:600;transform:rotate(-6deg);animation:fisStamp .3s 1.8s cubic-bezier(.3,1.6,.5,1) both}
-.fis-after{width:min(340px,calc(100% - 36px));margin:0;padding:4px 16px 16px;border-radius:20px;background:#16181d;flex:none;animation:fade .3s 1.6s both}
-.fis-later{flex:none;min-height:44px;animation:fade .3s 1.6s both}
+.fis-slot{position:relative;z-index:2;flex:none;width:min(384px,calc(100% - 8px));height:20px;margin-top:12px;border-radius:10px;background:linear-gradient(#2a2f3b,#14171f 45%,#05060a);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.08),0 6px 14px rgba(0,0,0,.6)}
+.fis-slot::after{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:4px;border-radius:2px;background:#000}
+.fis-slot i{position:absolute;right:14px;top:5px;width:5px;height:5px;border-radius:3px;background:#3b4354;transition:background .3s,box-shadow .3s}
+.fis-slot.on i{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.fis-body{position:relative;z-index:1;flex:1;min-height:0;width:100%;margin-top:-7px;padding:0 0 20px;overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;align-items:center}
+.fis-stage{position:relative;flex:none}.fis-stage canvas{display:block;width:100%;height:100%}
+.fis-stage canvas.fis-st{position:absolute;width:190px;height:64px;opacity:0;transform:rotate(-7.5deg);mix-blend-mode:multiply;pointer-events:none}
+.fis-st.hit{animation:fisStamp .26s .12s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes fisStamp{from{opacity:0;transform:rotate(-7.5deg) scale(1.8)}to{opacity:.9;transform:rotate(-7.5deg)}}
+.fis-hit{position:absolute;border-radius:6px;cursor:pointer}.fis-hit:active{background:rgba(11,99,206,.12)}
+.fis-sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:pre-line}
+.fis-after{width:min(340px,calc(100% - 36px));margin:0;padding:4px 16px 16px;border-radius:20px;background:#16181d;flex:none;animation:fade .35s both}
+.fis-later{flex:none;min-height:44px;animation:fade .35s both}
 .fis-act{padding:12px 16px calc(14px + var(--sab,0px));justify-content:center}
 .fis-act .btn{min-height:46px;height:46px;padding:0 16px;border-radius:23px;font-size:15px;gap:7px;display:inline-flex;align-items:center}.fis-act .btn.pri{flex:1;justify-content:center}
-@keyframes fisPrint{0%{transform:translateY(-100%)}14%{transform:translateY(-84%)}18%{transform:translateY(-84%)}36%{transform:translateY(-60%)}40%{transform:translateY(-60%)}60%{transform:translateY(-34%)}64%{transform:translateY(-34%)}84%{transform:translateY(-9%)}88%{transform:translateY(-9%)}100%{transform:none}}
-@keyframes fisCurl{0%,70%{transform:rotateX(-12deg)}100%{transform:none}}
-@keyframes fisStamp{from{opacity:0;transform:rotate(-6deg) scale(1.7)}}
-@keyframes fisLed{50%{opacity:.2}}
-@media (prefers-reduced-motion:reduce){.fis-out{animation:fade .2s both}.fis,.fis strong,.fis-slot i,.fis-after,.fis-later{animation:none}}
-.nomotion .fis-out,.nomotion .fis,.nomotion .fis strong,.nomotion .fis-slot i,.nomotion .fis-after,.nomotion .fis-later{animation:none}
+@media (prefers-reduced-motion:reduce){.fis-after,.fis-later,.fis-scrim{animation:none}.fis-st.hit{animation:none;opacity:.9}}
 @media (min-width:861px){.fis-wrap{padding-top:44px}}
